@@ -131,6 +131,24 @@ describe('Orders', () => {
   });
 });
 
+describe('Customers (Users) — walk-in (POS) buyers with no account', () => {
+  it('lists the merchant\'s walk-in customers, not another vendor\'s', async () => {
+    const res = await as(ownerToken).get('/vendor/users?limit=100');
+    expect(res.status).toBe(200);
+    const guests = res.body.data.users.filter((u) => u.isGuest);
+    const phones = guests.map((u) => u.phone);
+    expect(guests.length).toBeGreaterThan(0);        // the phone-only orders surface as walk-ins
+    expect(guests[0].id).toMatch(/^guest:/);         // read-only synthetic id, no account
+    expect(phones).toContain(orderA1.customerPhone); // vendor A's buyer
+    expect(phones).not.toContain(orderB.customerPhone); // never vendor B's
+  });
+
+  it('refuses a walk-in id on the detail route (no account to open)', async () => {
+    const res = await as(ownerToken).get(`/vendor/users/guest:${orderA1.customerPhone}`);
+    expect(res.status).toBe(404);
+  });
+});
+
 describe('Stores & store setup', () => {
   it('lists only the vendor\'s stores', async () => {
     const res = await as(ownerToken).get('/vendor/stores');

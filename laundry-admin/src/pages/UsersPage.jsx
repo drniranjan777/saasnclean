@@ -75,7 +75,7 @@ export default function UsersPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
           <h2 className="text-2xl font-bold text-gray-800">Users</h2>
-          <p className="text-sm text-gray-500">{total} registered users</p>
+          <p className="text-sm text-gray-500">{total} {isVendor ? 'customers (incl. walk-ins)' : 'registered users'}</p>
         </div>
       </div>
 
@@ -126,11 +126,15 @@ export default function UsersPage() {
                     <td className="px-4 py-3">{u.phone}</td>
                     <td className="px-4 py-3 hidden md:table-cell text-gray-500">{u.email || '—'}</td>
                     <td className="px-4 py-3 hidden lg:table-cell">
-                      <span className={`px-2 py-1 rounded-full text-xs ${
-                        u.role === 'admin' ? 'bg-purple-50 text-purple-600' :
-                        u.role === 'driver' ? 'bg-blue-50 text-blue-600' :
-                        'bg-gray-100 text-gray-600'
-                      }`}>{u.role}</span>
+                      {u.isGuest ? (
+                        <span className="px-2 py-1 rounded-full text-xs bg-orange-50 text-orange-600" title="Counter (POS) customer — no app account">walk-in</span>
+                      ) : (
+                        <span className={`px-2 py-1 rounded-full text-xs ${
+                          u.role === 'admin' ? 'bg-purple-50 text-purple-600' :
+                          u.role === 'driver' ? 'bg-blue-50 text-blue-600' :
+                          'bg-gray-100 text-gray-600'
+                        }`}>{u.role}</span>
+                      )}
                     </td>
                     <td className="px-4 py-3 hidden lg:table-cell text-xs text-gray-400">
                       {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleDateString() : 'Never'}
@@ -143,14 +147,20 @@ export default function UsersPage() {
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <div className="flex gap-1">
-                        <button onClick={() => viewUserDetail(u.id)} className="p-1 text-gray-400 hover:text-blue-500" title="View Details">
-                          <HiOutlineEye className="w-4 h-4" />
-                        </button>
-                        {!isVendor && u.role !== 'admin' && (
-                          <button onClick={() => toggleBlock(u.id)} className={`p-1 ${u.isActive ? 'text-gray-400 hover:text-red-500' : 'text-gray-400 hover:text-green-500'}`} title={u.isActive ? 'Block' : 'Unblock'}>
-                            {u.isActive ? <HiOutlineBan className="w-4 h-4" /> : <HiOutlineCheckCircle className="w-4 h-4" />}
-                          </button>
+                      <div className="flex gap-1 items-center">
+                        {u.isGuest ? (
+                          <span className="text-xs text-gray-400">{u.ordersCount} order{u.ordersCount === 1 ? '' : 's'}</span>
+                        ) : (
+                          <>
+                            <button onClick={() => viewUserDetail(u.id)} className="p-1 text-gray-400 hover:text-blue-500" title="View Details">
+                              <HiOutlineEye className="w-4 h-4" />
+                            </button>
+                            {!isVendor && u.role !== 'admin' && (
+                              <button onClick={() => toggleBlock(u.id)} className={`p-1 ${u.isActive ? 'text-gray-400 hover:text-red-500' : 'text-gray-400 hover:text-green-500'}`} title={u.isActive ? 'Block' : 'Unblock'}>
+                                {u.isActive ? <HiOutlineBan className="w-4 h-4" /> : <HiOutlineCheckCircle className="w-4 h-4" />}
+                              </button>
+                            )}
+                          </>
                         )}
                       </div>
                     </td>

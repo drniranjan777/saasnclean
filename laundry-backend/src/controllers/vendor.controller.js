@@ -48,21 +48,23 @@ const getDashboard = async (req, res, next) => {
     const where = scopeWhere(req);
     const today = startOfIndiaDay();
 
-    const [totalOrders, todayOrders, pendingOrders, paid, refunds, byStatusRows, customers, drivers] = await Promise.all([
+    const [totalOrders, todayOrders, pendingOrders, paid, refunds, byStatusRows, customersRow, drivers] = await Promise.all([
       Booking.count({ where }),
       Booking.count({ where: { ...where, created_at: { [Op.gte]: today } } }),
       Booking.count({ where: { ...where, status: { [Op.in]: ACTIVE_STATUSES } } }),
       Booking.findOne({ where: { ...where, paymentStatus: 'paid' }, attributes: [[fn('COALESCE', fn('SUM', col('total')), 0), 'sum'], [fn('COUNT', col('id')), 'count']], raw: true }),
       Booking.findOne({ where: { ...where, paymentStatus: 'refunded' }, attributes: [[fn('COALESCE', fn('SUM', col('total')), 0), 'sum'], [fn('COUNT', col('id')), 'count']], raw: true }),
       Booking.findAll({ where, attributes: ['status', [fn('COUNT', col('id')), 'count']], group: ['status'], raw: true }),
-      // Total Users = customers who have ordered from this merchant (distinct across its bookings).
-      Booking.count({ where: { ...where, userId: { [Op.ne]: null } }, distinct: true, col: 'userId' }),
+      // Total Users = distinct customers who have ordered from this merchant — registered accounts (by user
+      // id) plus walk-in POS customers that have no account (by phone), matching the Customers list.
+      Booking.findOne({ where, attributes: [[fn('COUNT', fn('DISTINCT', literal('COALESCE("Booking"."user_id"::text, "Booking"."customer_phone")'))), 'n']], raw: true }),
       // Active Drivers = this merchant's delivery boys.
       User.count({ where: { role: 'driver', isActive: true, ...vendorFilter(req) } }),
     ]);
 
     const byStatus = {};
     for (const row of byStatusRows) byStatus[row.status] = Number(row.count);
+    const customers = Number(customersRow?.n || 0);
 
     // Orders placed on each of the last 7 days (India time), online vs store — vendor-scoped, matching the
     // admin dashboard's trend so the merchant panel has the same view of its own volume.

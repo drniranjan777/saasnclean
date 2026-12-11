@@ -6,7 +6,7 @@ const { Location } = require('../models/location.model');
 const Vendor = require('../models/vendor.model');
 const { generateToken, generateRefreshToken } = require('../config/jwt');
 const { sendSuccess, sendError } = require('../utils/response');
-const { locationFilter } = require('../utils/location-scope');
+const { locationFilter, isUuid } = require('../utils/location-scope');
 const { scopedVendorId } = require('../utils/vendor-scope');
 const { startOfIndiaDay } = require('../utils/booking-filters');
 const { Op, fn, col, literal } = require('sequelize');
@@ -22,6 +22,45 @@ const vendorCustomerIds = async (req) => {
     raw: true,
   });
   return rows.map((r) => r.userId).filter(Boolean);
+};
+
+// Walk-in (POS) customers of a merchant: distinct phone numbers on the merchant's bookings that have NO
+// linked account. Surfaced as read-only rows (id `guest:<phone>`) so the Customers list shows everyone the
+// merchant has served at the counter, not only registered app users. Vendor scope only; [] for an admin.
+const vendorGuestCustomers = async (req, { search, role } = {}) => {
+  const vendorId = scopedVendorId(req);
+  if (!vendorId) return [];
+  if (role && role !== 'customer') return []; // walk-ins are always customers
+  const where = { vendorId, userId: null, customerPhone: { [Op.ne]: null } };
+  if (search) {
+    where[Op.or] = [
+      { customerName: { [Op.iLike]: `%${search}%` } },
+      { customerPhone: { [Op.like]: `%${search}%` } },
+    ];
+  }
+  const rows = await Booking.findAll({
+    where,
+    attributes: [
+      'customerPhone',
+      [fn('MAX', col('customer_name')), 'name'],
+      [fn('COUNT', col('id')), 'orders'],
+      [fn('MAX', col('created_at')), 'lastOrder'],
+    ],
+    group: ['customerPhone'],
+    raw: true,
+  });
+  return rows.map((r) => ({
+    id: `guest:${r.customerPhone}`,
+    name: r.name || null,
+    email: null,
+    phone: r.customerPhone,
+    role: 'customer',
+    isVerified: false,
+    isActive: true,
+    isGuest: true,
+    lastLoginAt: r.lastOrder || null,
+    ordersCount: Number(r.orders),
+  }));
 };
 
 /**
@@ -170,23 +209,35 @@ const getAllUsers = async (req, res, next) => {
       if (toDate) where.created_at[Op.lte] = new Date(toDate + 'T23:59:59');
     }
 
+    const ATTRS = ['id', 'name', 'email', 'phone', 'role', 'isVerified', 'isActive', 'lastLoginAt'];
+
     // A merchant sees only its own customers; a platform admin sees everyone.
     const custIds = await vendorCustomerIds(req);
-    if (custIds) where.id = { [Op.in]: custIds };
 
-    const { rows, count } = await User.findAndCountAll({
-      where,
-      attributes: ['id', 'name', 'email', 'phone', 'role', 'isVerified', 'isActive', 'lastLoginAt'],
-      order: [['created_at', 'DESC']],
-      limit: parseInt(limit),
-      offset,
-    });
+    // Platform admin: straightforward DB-paginated list of accounts.
+    if (!custIds) {
+      const { rows, count } = await User.findAndCountAll({
+        where, attributes: ATTRS, order: [['created_at', 'DESC']], limit: parseInt(limit), offset,
+      });
+      return sendSuccess(res, 200, 'Users fetched', {
+        users: rows, total: count, page: parseInt(page), totalPages: Math.ceil(count / parseInt(limit)),
+      });
+    }
 
+    // Merchant: merge registered customers with walk-in (POS) customers that have no account, then paginate
+    // in memory — a single merchant's customer set is small. Walk-ins are read-only rows (id `guest:<phone>`).
+    where.id = { [Op.in]: custIds };
+    const registered = (await User.findAll({ where, attributes: ATTRS, order: [['created_at', 'DESC']] }))
+      .map((u) => u.toJSON());
+    const regPhones = new Set(registered.map((u) => u.phone).filter(Boolean));
+    const guests = (await vendorGuestCustomers(req, { search, role })).filter((g) => !regPhones.has(g.phone));
+    const merged = registered.concat(guests);
+
+    const total = merged.length;
+    const start = (parseInt(page) - 1) * parseInt(limit);
+    const paged = merged.slice(start, start + parseInt(limit));
     return sendSuccess(res, 200, 'Users fetched', {
-      users: rows,
-      total: count,
-      page: parseInt(page),
-      totalPages: Math.ceil(count / parseInt(limit)),
+      users: paged, total, page: parseInt(page), totalPages: Math.ceil(total / parseInt(limit)) || 1,
     });
   } catch (error) {
     next(error);
@@ -241,6 +292,9 @@ const getUserDetail = async (req, res, next) => {
     const Address = require('../models/address.model');
     const Review = require('../models/review.model');
     const { UserSubscription } = require('../models/subscription.model');
+
+    // Walk-in (POS) customers have no account — their list id is `guest:<phone>`, not a real user id.
+    if (!isUuid(req.params.id)) return sendError(res, 404, 'User not found');
 
     const user = await User.findByPk(req.params.id, {
       attributes: ['id', 'name', 'email', 'phone', 'countryCode', 'role', 'avatar', 'isVerified', 'isActive', 'isProfileComplete', 'lastLoginAt'],
