@@ -2,8 +2,12 @@ import { useState, useEffect } from 'react';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
 import { HiPlus, HiPencil, HiTrash, HiX } from 'react-icons/hi';
+import { useAuth } from '../hooks/useAuth';
 
 export default function ContentPage() {
+  // A merchant manages only its own FAQ; legal content pages (terms/privacy/…) stay platform-owned.
+  const { user } = useAuth();
+  const isVendor = user?.role === 'vendor';
   const [faqs, setFaqs] = useState([]);
   const [contentPages, setContentPages] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -21,12 +25,14 @@ export default function ContentPage() {
 
   useEffect(() => {
     fetchFaqs();
-    fetchAllContent();
+    if (!isVendor) fetchAllContent();
+    else setLoading(false);
   }, []);
 
   const fetchFaqs = async () => {
     try {
-      const res = await api.get('/content/faq');
+      // Vendor-scoped list (the axios interceptor rewrites /admin/faqs → /vendor/faqs for a merchant session).
+      const res = await api.get('/admin/faqs');
       setFaqs(res.data || []);
     } catch (err) { /* empty */ }
   };
@@ -106,13 +112,13 @@ export default function ContentPage() {
     catch (err) { toast.error(err.message || 'Failed'); }
   };
 
-  const tabs = ['faq', 'pages'];
+  const tabs = isVendor ? ['faq'] : ['faq', 'pages'];
 
   return (
     <div>
-      <h2 className="text-2xl font-bold text-gray-800 mb-6">Content Management</h2>
+      <h2 className="text-2xl font-bold text-gray-800 mb-6">{isVendor ? 'FAQ' : 'Content Management'}</h2>
 
-      <div className="flex gap-1 bg-gray-100 rounded-lg p-1 mb-6">
+      <div className={`flex gap-1 bg-gray-100 rounded-lg p-1 mb-6 ${isVendor ? 'hidden' : ''}`}>
         {tabs.map((tab) => (
           <button
             key={tab}

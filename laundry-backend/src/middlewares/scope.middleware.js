@@ -27,4 +27,25 @@ const attachLocationScope = async (req, res, next) => {
   }
 };
 
-module.exports = { attachLocationScope };
+/**
+ * Guardrail for the merchant (vendor) panel. A vendor owner or branch manager must be
+ * linked to a vendor; their requests are pinned to that vendor and cannot be widened.
+ * Platform callers (admin / super_admin) stay unscoped, or narrow to one vendor with the
+ * X-Vendor-Id header. Sets req.scope.vendorId for the handlers that read it.
+ *
+ * Mount this on every /vendor feature router so a new merchant-panel endpoint is scoped by
+ * default — a handler that forgets to filter still cannot be reached without a vendorId.
+ */
+const requireVendorScope = (req, res, next) => {
+  const role = req.user?.role;
+  const vendorId = scopedVendorId(req);
+  if ((role === 'vendor' || role === 'manager') && !vendorId) {
+    const err = new Error('Your account is not linked to a merchant.');
+    err.statusCode = 403;
+    return next(err);
+  }
+  req.scope = { ...(req.scope || {}), vendorId };
+  next();
+};
+
+module.exports = { attachLocationScope, requireVendorScope };

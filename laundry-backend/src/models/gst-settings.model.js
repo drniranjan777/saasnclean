@@ -7,6 +7,12 @@ const GstSettings = sequelize.define('GstSettings', {
     defaultValue: DataTypes.UUIDV4,
     primaryKey: true,
   },
+  // Owning merchant (tenant). One GST settings row per vendor; defaulted to the platform vendor by a hook.
+  vendorId: {
+    type: DataTypes.UUID,
+    allowNull: true,
+    field: 'vendor_id',
+  },
   gstin: {
     type: DataTypes.STRING(15),
     allowNull: true, // e.g., 29ABCDE1234F1ZP

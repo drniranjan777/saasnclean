@@ -1,5 +1,6 @@
 const { Content, FAQ } = require('../models/content.model');
 const { sendSuccess, sendError } = require('../utils/response');
+const { resolveCatalogueVendorId } = require('../services/location.service');
 
 /**
  * GET /api/v1/content/:slug
@@ -26,7 +27,10 @@ const getContentBySlug = async (req, res, next) => {
 const getFAQs = async (req, res, next) => {
   try {
     const { category } = req.query;
-    const where = { isActive: true };
+    // FAQ is per-merchant (MV-4): show the resolved store's merchant FAQ, else the default vendor's — so
+    // customer behaviour is unchanged today (all FAQ belongs to the default vendor).
+    const vendorId = await resolveCatalogueVendorId(req);
+    const where = { isActive: true, ...(vendorId ? { vendorId } : {}) };
     if (category) where.category = category;
 
     const faqs = await FAQ.findAll({

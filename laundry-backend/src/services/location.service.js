@@ -2,6 +2,7 @@ const { sequelize } = require('../config/db');
 const { Location, LocationItemPrice, LocationTimeSlot } = require('../models/location.model');
 const ServiceablePincode = require('../models/serviceable-pincode.model');
 const Address = require('../models/address.model');
+const Vendor = require('../models/vendor.model');
 const { isUuid } = require('../utils/location-scope');
 
 const locationError = (statusCode, message) => {
@@ -31,6 +32,21 @@ const resolveCatalogueLocationId = async (req) => {
     if (address) return (await findLocationByPincode(address.pincode))?.id || null;
   }
   return null;
+};
+
+/**
+ * The vendor whose catalogue a customer request should see: the resolved store's vendor, else the
+ * default (NClean) vendor. Keeps the catalogue single-tenant per request — a customer shopping at a
+ * store sees only that store's merchant's items. With no store resolved the default vendor's catalogue
+ * is shown, which is the whole pre-marketplace catalogue, so behaviour is unchanged for it.
+ */
+const resolveCatalogueVendorId = async (req) => {
+  const locationId = await resolveCatalogueLocationId(req);
+  if (locationId) {
+    const location = await Location.findByPk(locationId, { attributes: ['vendorId'] });
+    if (location?.vendorId) return location.vendorId;
+  }
+  return Vendor.getDefaultVendorId();
 };
 
 /** Price overrides for these items at a location, keyed by item id */
@@ -98,6 +114,7 @@ module.exports = {
   locationError,
   findLocationByPincode,
   resolveCatalogueLocationId,
+  resolveCatalogueVendorId,
   getPriceOverrides,
   getUnavailableItemIds,
   priceAt,

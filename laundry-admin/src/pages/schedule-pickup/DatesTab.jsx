@@ -11,13 +11,17 @@ const DAYS_SHOWN = 42;
  * Calendar of the coming weeks as customers see it: outside the window, closed weekdays, holidays and extra open
  * days. Clicking a date closes or opens it (for all stores or one store).
  */
-export default function DatesTab({ isAdmin }) {
+// storeOnly: a merchant sets holidays per store; the all-stores default is platform-owned and hidden for them.
+export default function DatesTab({ isAdmin, storeOnly = false }) {
   const { locations, isManager, current } = useLocations();
   const [settings, setSettings] = useState(null);
   const [exceptions, setExceptions] = useState([]);
   const [storeWindows, setStoreWindows] = useState({});
   const [scope, setScope] = useState(isManager ? (current?.id || '') : '');
   const [editing, setEditing] = useState(null); // { date, existing }
+
+  // A merchant must always be scoped to one of their own stores (never the all-stores default).
+  useEffect(() => { if (storeOnly && !scope && locations.length) setScope(locations[0].id); }, [storeOnly, scope, locations]);
 
   const load = useCallback(async () => {
     try {
@@ -73,7 +77,7 @@ export default function DatesTab({ isAdmin }) {
           subtitle={`Customers can book up to ${windowDays} days ahead${store ? ` at ${store.name}` : ''}. ${isAdmin ? 'Click a date to close or open it.' : ''}`}
           actions={!isManager && (
             <select value={scope} onChange={(e) => setScope(e.target.value)} className="text-sm border rounded-lg px-2 py-1.5" aria-label="Store">
-              <option value="">All stores</option>
+              {!storeOnly && <option value="">All stores</option>}
               {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select>
           )}

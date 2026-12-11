@@ -12,6 +12,7 @@ const Review = require('./review.model');
 const { Content, FAQ } = require('./content.model');
 const OnboardingSlide = require('./onboarding.model');
 const ServiceablePincode = require('./serviceable-pincode.model');
+const GstSettings = require('./gst-settings.model');
 const Driver = require('./driver.model');
 const Notification = require('./notification.model');
 const { Location, LocationItemPrice, LocationTimeSlot } = require('./location.model');
@@ -40,6 +41,51 @@ Booking.belongsTo(Vendor, { foreignKey: 'vendor_id', as: 'vendor' });
 // A vendor-funded coupon belongs to a vendor; a global coupon has none.
 Vendor.hasMany(PromoCode, { foreignKey: 'vendor_id', as: 'promoCodes' });
 PromoCode.belongsTo(Vendor, { foreignKey: 'vendor_id', as: 'vendor' });
+
+// Catalogue (categories, sub-categories, items) is per-vendor (MV-2).
+Vendor.hasMany(Category, { foreignKey: 'vendor_id', as: 'categories' });
+Category.belongsTo(Vendor, { foreignKey: 'vendor_id', as: 'vendor' });
+Vendor.hasMany(Item, { foreignKey: 'vendor_id', as: 'items' });
+Item.belongsTo(Vendor, { foreignKey: 'vendor_id', as: 'vendor' });
+SubCategory.belongsTo(Vendor, { foreignKey: 'vendor_id', as: 'vendor' });
+
+// Catalogue rows created without a vendor fall to the default vendor, so the pre-marketplace
+// single-business catalogue is never tenant-less. Children inherit their parent's vendor in the
+// controllers; this hook is the last-resort default (mirrors the Location hook above).
+const defaultCatalogueVendor = async (row) => {
+  if (!row.vendorId) {
+    const defaultId = await getDefaultVendorId();
+    if (defaultId) row.vendorId = defaultId;
+  }
+};
+Category.addHook('beforeValidate', defaultCatalogueVendor);
+SubCategory.addHook('beforeValidate', defaultCatalogueVendor);
+Item.addHook('beforeValidate', defaultCatalogueVendor);
+
+// Wallet packages and credit/debit transactions are tagged with the funding merchant (MV-3). The wallet
+// BALANCE stays global (one wallet per user), so Wallet itself is not tenant-scoped. Rows created without a
+// vendor fall to the default vendor (order-payment / recharge transactions that no merchant funds).
+Vendor.hasMany(WalletPackage, { foreignKey: 'vendor_id', as: 'walletPackages' });
+WalletPackage.belongsTo(Vendor, { foreignKey: 'vendor_id', as: 'vendor' });
+WalletTransaction.belongsTo(Vendor, { foreignKey: 'vendor_id', as: 'vendor' });
+WalletPackage.addHook('beforeValidate', defaultCatalogueVendor);
+WalletTransaction.addHook('beforeValidate', defaultCatalogueVendor);
+
+// Settings cluster per-merchant (MV-4): GST settings (one row per vendor), Services (wash types), FAQ, and
+// serviceable pincodes. Invoice-printing settings (invoice_settings) stay keyed by store; legal Content
+// pages stay platform-global. Each falls to the default vendor when created without one.
+Vendor.hasMany(GstSettings, { foreignKey: 'vendor_id', as: 'gstSettings' });
+GstSettings.belongsTo(Vendor, { foreignKey: 'vendor_id', as: 'vendor' });
+Vendor.hasMany(Service, { foreignKey: 'vendor_id', as: 'services' });
+Service.belongsTo(Vendor, { foreignKey: 'vendor_id', as: 'vendor' });
+Vendor.hasMany(FAQ, { foreignKey: 'vendor_id', as: 'faqs' });
+FAQ.belongsTo(Vendor, { foreignKey: 'vendor_id', as: 'vendor' });
+Vendor.hasMany(ServiceablePincode, { foreignKey: 'vendor_id', as: 'serviceableAreas' });
+ServiceablePincode.belongsTo(Vendor, { foreignKey: 'vendor_id', as: 'vendor' });
+GstSettings.addHook('beforeValidate', defaultCatalogueVendor);
+Service.addHook('beforeValidate', defaultCatalogueVendor);
+FAQ.addHook('beforeValidate', defaultCatalogueVendor);
+ServiceablePincode.addHook('beforeValidate', defaultCatalogueVendor);
 
 // SaaS subscription: a vendor is on at most one plan; a plan has many subscribed vendors.
 Vendor.hasOne(VendorSubscription, { foreignKey: 'vendor_id', as: 'subscription' });

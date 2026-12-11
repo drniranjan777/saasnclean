@@ -132,9 +132,9 @@ export const GhostButton = ({ children, onClick }) => (
   <button type="button" onClick={onClick} className="px-4 py-2 border rounded-lg text-sm text-gray-600 hover:bg-gray-50">{children}</button>
 );
 
-export const ReadOnlyNote = () => (
+export const ReadOnlyNote = ({ children }) => (
   <p className="flex items-center gap-2 text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2 mb-4">
-    <HiOutlineLockClosed className="w-4 h-4" /> Only admins can change these settings. You can view them for your store.
+    <HiOutlineLockClosed className="w-4 h-4" /> {children || 'Only admins can change these settings. You can view them for your store.'}
   </p>
 );
 

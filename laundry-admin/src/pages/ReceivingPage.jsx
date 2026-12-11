@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { HiOutlineSearch, HiOutlinePlus, HiOutlineTrash, HiOutlineCheckCircle, HiOutlineExclamation, HiOutlineArrowLeft } from 'react-icons/hi';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
+import { useAreaBase } from '../utils/areaBase';
 import { errMsg, label, badgeClass, loadCatalogue } from '../utils/billing';
 
 const CONDITIONS = ['', 'good', 'stained', 'torn', 'faded', 'button missing', 'damaged'];
@@ -19,6 +20,7 @@ export default function ReceivingPage() {
 
 function ReceivingQueue() {
   const navigate = useNavigate();
+  const base = useAreaBase();
   const [q, setQ] = useState('');
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -28,7 +30,7 @@ function ReceivingQueue() {
     try {
       const res = await api.get('/admin/receiving/search', { params: term ? { q: term } : {} });
       setRows(res.data || []);
-      if (term && res.data?.length === 1) navigate(`/receiving/${res.data[0].id}`);
+      if (term && res.data?.length === 1) navigate(`${base}/receiving/${res.data[0].id}`);
     } catch (err) {
       toast.error(errMsg(err, 'Search failed'));
     } finally {
@@ -80,6 +82,8 @@ function ReceivingQueue() {
 function ReceivingSheet({ id }) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const base = useAreaBase();
+  const isVendor = base === '/vendor';
   const [data, setData] = useState(null);
   const [lines, setLines] = useState({});
   const [extra, setExtra] = useState([]);
@@ -94,7 +98,7 @@ function ReceivingSheet({ id }) {
       setLines(Object.fromEntries(res.data.items.map(i => [i.id, { receivedQuantity: i.receivedQuantity ?? i.expected, condition: i.receiveCondition || '', reason: '', note: i.receiveNote || '' }])));
     } catch (err) {
       toast.error(errMsg(err, 'Could not load the order'));
-      navigate('/receiving');
+      navigate(`${base}/receiving`);
     }
   };
   useEffect(() => { load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -148,7 +152,7 @@ function ReceivingSheet({ id }) {
 
   return (
     <div className="max-w-5xl">
-      <Link to="/receiving" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mb-3"><HiOutlineArrowLeft className="w-4 h-4" />Receiving</Link>
+      <Link to={`${base}/receiving`} className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mb-3"><HiOutlineArrowLeft className="w-4 h-4" />Receiving</Link>
       <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
           <h2 className="text-2xl font-bold text-gray-800">Order #{booking.orderNumber}</h2>
@@ -157,7 +161,7 @@ function ReceivingSheet({ id }) {
         <div className="flex flex-wrap gap-2 items-center">
           <span className="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-600">{label(booking.status)}</span>
           {booking.verificationStatus && <span className={`text-xs px-2 py-1 rounded-full ${badgeClass(booking.verificationStatus)}`}>{label(booking.verificationStatus)}</span>}
-          {done && <Link to={`/billing/${booking.id}`} className="px-3 py-1.5 bg-secondary text-white rounded-lg text-sm font-medium">Garments &amp; billing →</Link>}
+          {done && !isVendor && <Link to={`/billing/${booking.id}`} className="px-3 py-1.5 bg-secondary text-white rounded-lg text-sm font-medium">Garments &amp; billing →</Link>}
         </div>
       </div>
 
@@ -175,7 +179,7 @@ function ReceivingSheet({ id }) {
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4 flex flex-wrap items-center gap-3">
           <HiOutlineExclamation className="w-5 h-5 text-amber-600" />
           <p className="text-sm text-amber-900 flex-1">The pieces received differ from the pickup. {data.requireApproval ? 'A manager or admin must approve before the bill is finalized.' : ''}</p>
-          {['admin', 'manager'].includes(user?.role) && <button onClick={approve} className="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-sm font-medium">Approve difference</button>}
+          {['admin', 'manager', 'vendor'].includes(user?.role) && <button onClick={approve} className="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-sm font-medium">Approve difference</button>}
         </div>
       )}
 

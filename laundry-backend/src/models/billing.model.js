@@ -8,8 +8,10 @@ const money = (field, extra = {}) => ({ type: DataTypes.DECIMAL(10, 2), allowNul
 // Service master: Laundry (catalogue price), Dry Cleaning, Steam Ironing… (admin managed)
 const Service = sequelize.define('Service', {
   id,
+  // Owning merchant (tenant). code is unique per vendor and only one default per vendor (DB indexes).
+  vendorId: uuid('vendor_id'),
   name: { type: DataTypes.STRING(80), allowNull: false },
-  code: { type: DataTypes.STRING(30), allowNull: false, unique: true },
+  code: { type: DataTypes.STRING(30), allowNull: false },
   description: { type: DataTypes.TEXT, allowNull: true },
   icon: { type: DataTypes.STRING(40), allowNull: true },
   isDefault: { type: DataTypes.BOOLEAN, defaultValue: false, field: 'is_default' },

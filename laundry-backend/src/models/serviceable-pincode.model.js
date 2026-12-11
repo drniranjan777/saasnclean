@@ -7,10 +7,16 @@ const ServiceablePincode = sequelize.define('ServiceablePincode', {
     defaultValue: DataTypes.UUIDV4,
     primaryKey: true,
   },
+  // Owning merchant (tenant). A pincode is unique per vendor (a pincode may be served by more than one
+  // merchant), not globally. Defaulted from the serving store's vendor by a hook.
+  vendorId: {
+    type: DataTypes.UUID,
+    allowNull: true,
+    field: 'vendor_id',
+  },
   pincode: {
     type: DataTypes.STRING(6),
     allowNull: false,
-    unique: true,
   },
   city: {
     type: DataTypes.STRING,

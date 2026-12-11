@@ -32,6 +32,34 @@ const isTimezone = (tz) => {
 };
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
 
+// On the /vendor pickup routes attachLocationScope sets req.scope.locationIds to the merchant's
+// stores. These helpers bound a merchant's reads to those stores (admin requests are unscoped, so the
+// returned fragment is empty and behaviour is unchanged). A merchant that has picked one store in the
+// header narrows further to it. Writes are guarded separately with canAccessLocation, which also blocks
+// a merchant from editing a global (location-less) default — canAccessLocation(req, null) is false for them.
+const tenantLocationIds = (req) => (Array.isArray(req.scope?.locationIds) ? req.scope.locationIds : null);
+/**
+ * Store narrowing that honours a picked store (X-Location-Id) for everyone, then a merchant's own stores.
+ * For lists that already respected the store picker (summary, per-store locations, upcoming counts): an admin
+ * with no store picked still gets everything.
+ */
+const tenantLocationScope = (req, column = 'locationId') => {
+  const one = scopedLocationId(req);
+  if (one) return { [column]: one };
+  const ids = tenantLocationIds(req);
+  return ids ? { [column]: { [Op.in]: ids } } : {};
+};
+/**
+ * Merchant-only narrowing: an admin is never scoped here (these lists historically showed every row, global
+ * defaults included), so their behaviour is unchanged; a merchant is bounded to their stores (or a picked one).
+ */
+const tenantOnlyScope = (req, column = 'locationId') => {
+  const ids = tenantLocationIds(req);
+  if (!ids) return {};
+  const one = scopedLocationId(req);
+  return one ? { [column]: one } : { [column]: { [Op.in]: ids } };
+};
+
 // ===== Settings =====
 
 /** GET /api/v1/admin/pickup/settings */
@@ -117,7 +145,7 @@ const listSlotsAdmin = async (req, res, next) => {
     const today = dayIn(new Date(), settings.timezone);
     const slots = await TimeSlot.findAll({ include: [{ model: LocationTimeSlot, as: 'locationCapacities' }], order: [['sortOrder', 'ASC'], ['startTime', 'ASC']] });
     const upcoming = await Booking.findAll({
-      where: { pickupDate: { [Op.gte]: today }, status: { [Op.notIn]: ['cancelled'] }, ...(scopedLocationId(req) ? { locationId: scopedLocationId(req) } : {}) },
+      where: { pickupDate: { [Op.gte]: today }, status: { [Op.notIn]: ['cancelled'] }, ...tenantLocationScope(req) },
       attributes: ['timeSlotId', [sequelize.fn('COUNT', sequelize.col('id')), 'count']],
       group: ['timeSlotId'],
       raw: true,
@@ -258,7 +286,7 @@ const listSlotOverrides = async (req, res, next) => {
   try {
     const settings = await getSettings();
     const from = isDay(req.query.from) ? req.query.from : dayIn(new Date(), settings.timezone);
-    const where = { date: { [Op.gte]: from, ...(isDay(req.query.to) ? { [Op.lte]: req.query.to } : {}) } };
+    const where = { date: { [Op.gte]: from, ...(isDay(req.query.to) ? { [Op.lte]: req.query.to } : {}) }, ...tenantOnlyScope(req) };
     const rows = await SlotDateOverride.findAll({
       where,
       include: [{ model: TimeSlot, as: 'timeSlot', attributes: ['id', 'label'] }, { model: Location, as: 'location', attributes: ['id', 'name'] }],
@@ -280,6 +308,8 @@ const saveSlotOverride = async (req, res, next) => {
   if (!isDay(date)) return sendError(res, 422, 'Choose a date');
   if (locationId && !isUuid(locationId)) return sendError(res, 422, 'Invalid store');
   if (!Number.isInteger(Number(maxBookings)) || Number(maxBookings) < 0 || Number(maxBookings) > 10000) return sendError(res, 422, 'Capacity must be a whole number from 0 to 10000 (0 closes the slot that day)');
+  // A merchant may only set a date override for one of their own stores, never the global (all-stores) default.
+  if (!canAccessLocation(req, locationId || null)) return sendError(res, 403, 'Choose one of your own stores');
   const t = await sequelize.transaction();
   try {
     if (!(await TimeSlot.findByPk(timeSlotId, { transaction: t }))) { await t.rollback(); return sendError(res, 404, 'Time slot not found'); }
@@ -304,6 +334,7 @@ const deleteSlotOverride = async (req, res, next) => {
   try {
     const row = await SlotDateOverride.findByPk(req.params.id, { transaction: t });
     if (!row) { await t.rollback(); return sendError(res, 404, 'Not found'); }
+    if (!canAccessLocation(req, row.locationId)) { await t.rollback(); return sendError(res, 403, 'That store is not yours'); }
     await audit(req, { action: 'slot_override.delete', entity: 'slot_override', entityId: row.id, before: row }, t);
     await row.destroy({ transaction: t });
     await t.commit();
@@ -322,7 +353,7 @@ const listDateExceptions = async (req, res, next) => {
     const settings = await getSettings();
     const from = isDay(req.query.from) ? req.query.from : dayIn(new Date(), settings.timezone);
     const rows = await PickupDateException.findAll({
-      where: { date: { [Op.gte]: from, ...(isDay(req.query.to) ? { [Op.lte]: req.query.to } : {}) } },
+      where: { date: { [Op.gte]: from, ...(isDay(req.query.to) ? { [Op.lte]: req.query.to } : {}) }, ...tenantOnlyScope(req) },
       include: [{ model: Location, as: 'location', attributes: ['id', 'name'] }],
       order: [['date', 'ASC']],
     });
@@ -337,6 +368,8 @@ const saveDateException = async (req, res, next) => {
   const { date, locationId } = req.body || {};
   if (!isDay(date)) return sendError(res, 422, 'Choose a date');
   if (locationId && !isUuid(locationId)) return sendError(res, 422, 'Invalid store');
+  // A merchant may only open/close a date for one of their own stores, never the global default.
+  if (!canAccessLocation(req, locationId || null)) return sendError(res, 403, 'Choose one of your own stores');
   const t = await sequelize.transaction();
   try {
     const where = { date, locationId: locationId || null };
@@ -360,6 +393,7 @@ const deleteDateException = async (req, res, next) => {
   try {
     const row = await PickupDateException.findByPk(req.params.id, { transaction: t });
     if (!row) { await t.rollback(); return sendError(res, 404, 'Not found'); }
+    if (!canAccessLocation(req, row.locationId)) { await t.rollback(); return sendError(res, 403, 'That store is not yours'); }
     await audit(req, { action: 'date_exception.delete', entity: 'date_exception', entityId: row.id, before: row }, t);
     await row.destroy({ transaction: t });
     await t.commit();
@@ -375,8 +409,8 @@ const deleteDateException = async (req, res, next) => {
 /** GET /api/v1/admin/pickup/delivery-charges — all rules, and which one applies today per store */
 const listChargeRules = async (req, res, next) => {
   try {
-    const rules = await DeliveryChargeRule.findAll({ include: [{ model: Location, as: 'location', attributes: ['id', 'name'] }], order: [['location_id', 'ASC NULLS FIRST'], ['effectiveFrom', 'ASC NULLS FIRST']] });
-    const locations = await Location.findAll({ where: { isActive: true }, attributes: ['id', 'name'], order: [['sortOrder', 'ASC']] });
+    const rules = await DeliveryChargeRule.findAll({ where: tenantOnlyScope(req), include: [{ model: Location, as: 'location', attributes: ['id', 'name'] }], order: [['location_id', 'ASC NULLS FIRST'], ['effectiveFrom', 'ASC NULLS FIRST']] });
+    const locations = await Location.findAll({ where: { isActive: true, ...tenantOnlyScope(req, 'id') }, attributes: ['id', 'name'], order: [['sortOrder', 'ASC']] });
     const applying = await Promise.all(locations.map(async (l) => ({ locationId: l.id, name: l.name, rule: summarise(await ruleFor(l.id)) })));
     return sendSuccess(res, 200, 'Delivery charge rules fetched', { rules, applying });
   } catch (error) {
@@ -422,6 +456,8 @@ const overlappingRule = async (values, exceptId, transaction) => {
 const createChargeRule = async (req, res, next) => {
   const { values, error } = ruleInput(req.body || {});
   if (error) return sendError(res, 422, error);
+  // A merchant may only add a charge rule for one of their own stores, never the global default.
+  if (!canAccessLocation(req, values.locationId)) return sendError(res, 403, 'Choose one of your own stores');
   const t = await sequelize.transaction();
   try {
     if (values.locationId && !(await Location.findByPk(values.locationId, { transaction: t }))) { await t.rollback(); return sendError(res, 404, 'Store not found'); }
@@ -446,6 +482,8 @@ const updateChargeRule = async (req, res, next) => {
     if (!rule) { await t.rollback(); return sendError(res, 404, 'Rule not found'); }
     const { values, error } = ruleInput(req.body || {}, rule);
     if (error) { await t.rollback(); return sendError(res, 422, error); }
+    // A merchant may only edit their own store's rule and may not move it to another store / the global default.
+    if (!canAccessLocation(req, rule.locationId) || !canAccessLocation(req, values.locationId)) { await t.rollback(); return sendError(res, 403, 'Choose one of your own stores'); }
     const clash = await overlappingRule(values, rule.id, t);
     if (clash) { await t.rollback(); return sendError(res, 409, `Overlaps the active rule "${clash.name}" for the same ${values.locationId ? 'store' : 'default'} and dates. Change its dates or deactivate it first.`); }
     if (!values.locationId && !values.isActive && rule.isActive) {
@@ -470,6 +508,7 @@ const deleteChargeRule = async (req, res, next) => {
   try {
     const rule = await DeliveryChargeRule.findByPk(req.params.id, { transaction: t });
     if (!rule) { await t.rollback(); return sendError(res, 404, 'Rule not found'); }
+    if (!canAccessLocation(req, rule.locationId)) { await t.rollback(); return sendError(res, 403, 'Choose one of your own stores'); }
     if (!rule.locationId && rule.isActive) {
       const otherDefaults = await DeliveryChargeRule.count({ where: { locationId: null, isActive: true, id: { [Op.ne]: rule.id } }, transaction: t });
       if (otherDefaults === 0) { await t.rollback(); return sendError(res, 409, 'This is the only active default rule. Edit it instead of deleting it.'); }
@@ -489,8 +528,7 @@ const deleteChargeRule = async (req, res, next) => {
 /** GET /api/v1/admin/pickup/locations — stores with their pickup switch, booking window, partners and slot capacities */
 const listPickupLocations = async (req, res, next) => {
   try {
-    const scoped = scopedLocationId(req);
-    const locations = await Location.findAll({ where: scoped ? { id: scoped } : {}, order: [['sortOrder', 'ASC']] });
+    const locations = await Location.findAll({ where: tenantLocationScope(req, 'id'), order: [['sortOrder', 'ASC']] });
     const out = await Promise.all(locations.map(async (l) => ({
       id: l.id,
       name: l.name,
@@ -510,6 +548,7 @@ const listPickupLocations = async (req, res, next) => {
 /** PUT /api/v1/admin/pickup/locations/:id  Body: { pickupEnabled?, maxAdvanceDays? (null = global) } */
 const updatePickupLocation = async (req, res, next) => {
   if (!isUuid(req.params.id)) return sendError(res, 404, 'Store not found');
+  if (!canAccessLocation(req, req.params.id)) return sendError(res, 403, 'That store is not yours');
   const b = req.body || {};
   const changes = {};
   if (b.pickupEnabled !== undefined) changes.pickupEnabled = !!b.pickupEnabled;
@@ -656,7 +695,7 @@ const pickupSummary = async (req, res, next) => {
   try {
     const settings = await getSettings();
     const today = dayIn(new Date(), settings.timezone);
-    const scope = scopedLocationId(req) ? { locationId: scopedLocationId(req) } : {};
+    const scope = tenantLocationScope(req);
     const byStatus = await Booking.findAll({ where: { ...scope, bookingType: 'bulk_pickup' }, attributes: ['status', [sequelize.fn('COUNT', sequelize.col('id')), 'count']], group: ['status'], raw: true });
     const unassigned = await Booking.count({ where: { ...scope, bookingType: 'bulk_pickup', driverId: null, status: ['pending', 'confirmed'] } });
     const upcoming = await Booking.findAll({

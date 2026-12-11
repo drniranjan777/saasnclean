@@ -1,6 +1,8 @@
 const { Wallet, WalletPackage, WalletTransaction } = require('../models/wallet.model');
 const { sendSuccess, sendError } = require('../utils/response');
 const { sequelize } = require('../config/db');
+const { scopedVendorId } = require('../utils/vendor-scope');
+const { resolveCatalogueVendorId } = require('../services/location.service');
 const paymentService = require('../services/payment.service');
 
 /**
@@ -63,8 +65,27 @@ const getTransactions = async (req, res, next) => {
  */
 const getPackages = async (req, res, next) => {
   try {
+    // Top-up packages follow the resolved store's merchant (else the platform default), like the catalogue.
+    const vendorId = await resolveCatalogueVendorId(req);
     const packages = await WalletPackage.findAll({
-      where: { isActive: true },
+      where: { isActive: true, ...(vendorId ? { vendorId } : {}) },
+      order: [['sortOrder', 'ASC'], ['payAmount', 'ASC']],
+    });
+    return sendSuccess(res, 200, 'Packages fetched', packages);
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * GET /api/v1/vendor/wallet/packages
+ * A merchant's own top-up packages (for the merchant panel's Wallet Packages page).
+ */
+const listVendorPackages = async (req, res, next) => {
+  try {
+    const vendorId = scopedVendorId(req);
+    const packages = await WalletPackage.findAll({
+      where: { isActive: true, ...(vendorId ? { vendorId } : {}) },
       order: [['sortOrder', 'ASC'], ['payAmount', 'ASC']],
     });
     return sendSuccess(res, 200, 'Packages fetched', packages);
@@ -84,6 +105,7 @@ const createRechargeOrder = async (req, res, next) => {
 
     let payAmount;
     let creditAmount;
+    let rechargeVendorId = ''; // merchant that funds a package recharge; '' = platform (custom top-up)
     if (packageId) {
       const pkg = await WalletPackage.findByPk(packageId);
       if (!pkg || !pkg.isActive) {
@@ -91,6 +113,7 @@ const createRechargeOrder = async (req, res, next) => {
       }
       payAmount = parseFloat(pkg.payAmount);
       creditAmount = parseFloat(pkg.creditAmount);
+      rechargeVendorId = pkg.vendorId || '';
     } else {
       payAmount = Math.round(parseFloat(amount) * 100) / 100;
       creditAmount = payAmount;
@@ -110,6 +133,7 @@ const createRechargeOrder = async (req, res, next) => {
         packageId: packageId || '',
         payAmount: String(payAmount),
         creditAmount: String(creditAmount),
+        vendorId: rechargeVendorId,
       },
     });
 
@@ -147,6 +171,7 @@ const addMoney = async (req, res, next) => {
     }
     const bonusAmount = Math.round((creditAmount - payAmount) * 100) / 100;
     const packageId = notes.packageId || null;
+    const rechargeVendorId = notes.vendorId || undefined; // tag the funding merchant; undefined → platform default
 
     // Get or create wallet, then lock it so the same payment can't be credited twice
     await Wallet.findOrCreate({ where: { userId: req.user.id }, defaults: { userId: req.user.id }, transaction: t });
@@ -172,6 +197,7 @@ const addMoney = async (req, res, next) => {
     const transaction = await WalletTransaction.create({
       walletId: wallet.id,
       userId: req.user.id,
+      vendorId: rechargeVendorId,
       type: 'credit',
       amount: payAmount,
       balanceAfter: balanceAfterPayment,
@@ -188,6 +214,7 @@ const addMoney = async (req, res, next) => {
       await WalletTransaction.create({
         walletId: wallet.id,
         userId: req.user.id,
+        vendorId: rechargeVendorId,
         type: 'credit',
         amount: bonusAmount,
         balanceAfter: newBalance,
@@ -275,4 +302,4 @@ const refundToWallet = async (userId, amount, orderId, transaction, description 
   return newBalance;
 };
 
-module.exports = { getWallet, getTransactions, getPackages, createRechargeOrder, addMoney, debitWallet, refundToWallet };
+module.exports = { getWallet, getTransactions, getPackages, listVendorPackages, createRechargeOrder, addMoney, debitWallet, refundToWallet };

@@ -1,8 +1,28 @@
 const User = require('../models/user.model');
 const { Wallet, WalletTransaction } = require('../models/wallet.model');
+const { Booking } = require('../models/booking.model');
+const Vendor = require('../models/vendor.model');
 const { sendSuccess, sendError } = require('../utils/response');
+const { scopedVendorId } = require('../utils/vendor-scope');
 const { sequelize } = require('../config/db');
 const { Op } = require('sequelize');
+
+// The merchant a credit is attributed to: the caller's vendor, else the platform default (admin).
+const creditVendorId = async (req) => scopedVendorId(req) || Vendor.getDefaultVendorId();
+
+// The user ids that are the caller-merchant's own customers (placed a booking at the merchant's stores),
+// or null for a platform admin (no restriction). Used so a merchant only credits / lists its own customers.
+const vendorCustomerIds = async (req, transaction) => {
+  const vendorId = scopedVendorId(req);
+  if (!vendorId) return null;
+  const rows = await Booking.findAll({
+    where: { vendorId, userId: { [Op.ne]: null } },
+    attributes: [[sequelize.fn('DISTINCT', sequelize.col('user_id')), 'userId']],
+    raw: true,
+    transaction,
+  });
+  return rows.map((r) => r.userId).filter(Boolean);
+};
 
 /**
  * Credit wallet for a single user
@@ -31,6 +51,7 @@ const creditUser = async (req, res, next) => {
     await WalletTransaction.create({
       walletId: wallet.id,
       userId,
+      vendorId: await creditVendorId(req),
       type: 'credit',
       amount: creditAmount,
       balanceAfter: newBalance,
@@ -94,6 +115,20 @@ const creditBulk = async (req, res, next) => {
         return sendError(res, 422, 'Invalid target. Use: all, new_users, by_date, by_ids');
     }
 
+    // A merchant may only bulk-credit its OWN customers (those who ordered at its stores), never every
+    // platform customer. Admins (null) are unrestricted.
+    const custIds = await vendorCustomerIds(req, t);
+    if (custIds) {
+      if (custIds.length === 0) {
+        await t.rollback();
+        return sendError(res, 404, 'You have no customers yet');
+      }
+      const base = new Set(custIds);
+      where.id = where.id && where.id[Op.in]
+        ? { [Op.in]: where.id[Op.in].filter((id) => base.has(id)) }
+        : { [Op.in]: custIds };
+    }
+
     // Ordered by id so concurrent bulk credits lock wallets in the same order (no deadlocks)
     const users = await User.findAll({ where, attributes: ['id', 'name'], order: [['id', 'ASC']], transaction: t });
 
@@ -102,6 +137,7 @@ const creditBulk = async (req, res, next) => {
       return sendError(res, 404, 'No users found matching the criteria');
     }
 
+    const txnVendorId = await creditVendorId(req);
     const creditAmount = parseFloat(amount);
     let creditedCount = 0;
 
@@ -118,6 +154,7 @@ const creditBulk = async (req, res, next) => {
       await WalletTransaction.create({
         walletId: wallet.id,
         userId: user.id,
+        vendorId: txnVendorId,
         type: 'credit',
         amount: creditAmount,
         balanceAfter: newBalance,
@@ -154,8 +191,9 @@ const getCreditHistory = async (req, res, next) => {
     const { page = 1, limit = 20 } = req.query;
     const offset = (parseInt(page) - 1) * parseInt(limit);
 
+    const vendorId = scopedVendorId(req); // merchant sees only credits it funded; admin sees all
     const { rows, count } = await WalletTransaction.findAndCountAll({
-      where: { referenceType: 'admin_credit' },
+      where: { referenceType: 'admin_credit', ...(vendorId ? { vendorId } : {}) },
       include: [{
         model: Wallet,
         as: 'Wallet',
@@ -227,6 +265,7 @@ const debitUser = async (req, res, next) => {
     await WalletTransaction.create({
       walletId: wallet.id,
       userId,
+      vendorId: await creditVendorId(req),
       type: 'debit',
       amount: debitAmount,
       balanceAfter: newBalance,

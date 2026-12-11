@@ -93,7 +93,9 @@ export default function InvoiceSettingsPage() {
   const { user } = useAuth();
   const { locations, isManager, current } = useLocations();
   const isAdmin = user?.role === 'admin';
-  const [scope, setScope] = useState(isManager ? (current?.id || 'mine') : 'global');
+  // A merchant edits only its own stores' invoice settings; the platform global row is super-admin-only.
+  const isVendor = user?.role === 'vendor';
+  const [scope, setScope] = useState(isManager ? (current?.id || 'mine') : (isVendor ? (current?.id || '') : 'global'));
   const [meta, setMeta] = useState(null); // { defaults, global, override, effective }
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -103,6 +105,8 @@ export default function InvoiceSettingsPage() {
 
   const locationParam = isManager ? undefined : (scope === 'global' ? undefined : scope);
   const load = async () => {
+    // A merchant needs one of its own stores chosen before loading (no global access).
+    if (isVendor && (scope === 'global' || !scope)) return;
     try {
       const res = await api.get('/admin/invoice-settings', { params: locationParam ? { locationId: locationParam } : {} });
       setMeta(res.data);
@@ -112,6 +116,10 @@ export default function InvoiceSettingsPage() {
     }
   };
   useEffect(() => { load(); }, [scope]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Once the merchant's stores load, pin the editor to the first one.
+  useEffect(() => {
+    if (isVendor && (scope === 'global' || !scope) && locations.length) setScope(locations[0].id);
+  }, [isVendor, scope, locations]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const globalEffective = useMemo(() => (meta ? merge(meta.defaults, meta.global || {}) : null), [meta]);
   const editable = (path) => !isManager || MANAGER_KEYS.includes(path);
@@ -184,8 +192,8 @@ export default function InvoiceSettingsPage() {
         <div className="flex flex-wrap items-center gap-2">
           {!isManager ? (
             <select value={scope} onChange={(e) => setScope(e.target.value)} className="border rounded-lg px-3 py-2 text-sm font-medium" aria-label="Settings for">
-              <option value="global">All stores (global)</option>
-              {locations.map(l => <option key={l.id} value={l.id}>{l.name} (override)</option>)}
+              {!isVendor && <option value="global">All stores (global)</option>}
+              {locations.map(l => <option key={l.id} value={l.id}>{l.name}{isVendor ? '' : ' (override)'}</option>)}
             </select>
           ) : <span className="text-sm text-gray-600">{current?.name || 'My store'}: you can change contact details, texts, paper and label size.</span>}
           <button onClick={reset} className="inline-flex items-center gap-1 px-3 py-2 border rounded-lg text-sm"><HiOutlineRefresh className="w-4 h-4" />{scope === 'global' ? 'Restore defaults' : 'Use global settings'}</button>

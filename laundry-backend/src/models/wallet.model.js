@@ -40,6 +40,12 @@ const WalletPackage = sequelize.define('WalletPackage', {
     defaultValue: DataTypes.UUIDV4,
     primaryKey: true,
   },
+  // Offering merchant (tenant). Defaulted to the platform vendor by a model hook for pre-marketplace rows.
+  vendorId: {
+    type: DataTypes.UUID,
+    allowNull: true,
+    field: 'vendor_id',
+  },
   name: {
     type: DataTypes.STRING,
     allowNull: false,
@@ -94,6 +100,14 @@ const WalletTransaction = sequelize.define('WalletTransaction', {
     type: DataTypes.UUID,
     allowNull: false,
     field: 'user_id',
+  },
+  // The merchant this credit/debit is attributed to (admin_credit / package funding). The wallet BALANCE
+  // is global; this tag only drives per-merchant credit history and reporting. Order payments/refunds keep
+  // the default vendor — order money is attributed through the finance ledger, not here.
+  vendorId: {
+    type: DataTypes.UUID,
+    allowNull: true,
+    field: 'vendor_id',
   },
   type: {
     type: DataTypes.ENUM('credit', 'debit'),

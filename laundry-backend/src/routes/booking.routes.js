@@ -4,10 +4,14 @@ const bookingController = require('../controllers/booking.controller');
 const { payBooking } = require('../controllers/pickup.controller');
 const { authenticate } = require('../middlewares/auth.middleware');
 const { authorize } = require('../middlewares/role.middleware');
+const { attachLocationScope } = require('../middlewares/scope.middleware');
 const { body, query } = require('express-validator');
 const { validate } = require('../middlewares/validation.middleware');
 
-router.use(authenticate);
+// attachLocationScope bounds a vendor owner / branch manager to their own stores on these shared
+// booking routes (a no-op for customers and unscoped platform admins), so now that a vendor counts
+// as staff (booking.controller isStaff) they can only ever read/act on their own stores' orders.
+router.use(authenticate, attachLocationScope);
 
 // Scheduling
 router.get('/available-dates', bookingController.getAvailableDates);

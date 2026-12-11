@@ -113,6 +113,25 @@ export default function App() {
         <Route path="pos" element={<VendorPosPage />} />
         <Route path="orders" element={<VendorOrdersPage />} />
         <Route path="orders/:id" element={<VendorOrderDetailPage />} />
+        {/* MV-1 / MV-1b operations — reuse the admin pages, scoped to the merchant by the API-base rewrite. */}
+        <Route path="order-status" element={<OrderStatusPage />} />
+        <Route path="receiving" element={<ReceivingPage />} />
+        <Route path="receiving/:id" element={<ReceivingPage />} />
+        <Route path="delivery-boys" element={<DeliveryBoysPage />} />
+        <Route path="schedule-pickup" element={<SchedulePickupPage />} />
+        {/* MV-2 catalogue — reuse the admin pages, scoped per merchant. */}
+        <Route path="categories" element={<CategoriesPage />} />
+        <Route path="catalogue" element={<CataloguePage />} />
+        {/* MV-3 customers + wallet — reuse the admin pages; balance stays global, packages/credits per merchant. */}
+        <Route path="users" element={<UsersPage />} />
+        <Route path="wallet-credits" element={<WalletCreditsPage />} />
+        <Route path="wallet-packages" element={<WalletPackagesPage />} />
+        {/* MV-4 settings cluster — reuse the admin pages, scoped per merchant (legal content stays platform). */}
+        <Route path="services" element={<ServicesPage />} />
+        <Route path="pincodes" element={<PincodesPage />} />
+        <Route path="gst-settings" element={<GstSettingsPage />} />
+        <Route path="invoice-settings" element={<InvoiceSettingsPage />} />
+        <Route path="content" element={<ContentPage />} />
         <Route path="finance" element={<VendorFinancePage />} />
         <Route path="promos" element={<VendorPromosPage />} />
         <Route path="stores" element={<VendorStoresPage />} />

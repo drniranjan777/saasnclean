@@ -19,7 +19,8 @@ const chargeFor = (rule, subtotal, pieces) => {
  * Pickup & delivery charge rules: the default rule, and store rules that replace it for one store (optionally
  * between dates). Only one active rule can apply to a store on a day.
  */
-export default function ChargesTab({ isAdmin }) {
+// storeOnly: a merchant may only add rules for their own stores (the global default is platform-owned).
+export default function ChargesTab({ isAdmin, storeOnly = false }) {
   const { locations } = useLocations();
   const [data, setData] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -96,7 +97,7 @@ export default function ChargesTab({ isAdmin }) {
             </div>
           )}
         </Card>
-        <p className="text-xs text-gray-500">GST on orders follows <Link to="/gst-settings" className="text-secondary font-medium hover:underline">GST &amp; Invoice</Link> settings. App orders are charged when placed; bulk pickups when billed after pickup.</p>
+        <p className="text-xs text-gray-500">{storeOnly ? 'App orders are charged when placed; bulk pickups when billed after pickup.' : <>GST on orders follows <Link to="/gst-settings" className="text-secondary font-medium hover:underline">GST &amp; Invoice</Link> settings. App orders are charged when placed; bulk pickups when billed after pickup.</>}</p>
       </div>
 
       <Card title="Applying today" subtitle="The rule each store's customers get, with examples." className="h-fit">
@@ -122,16 +123,16 @@ export default function ChargesTab({ isAdmin }) {
         )}
       </Card>
 
-      {editing && <RuleDialog rule={editing.id ? editing : null} locations={locations} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
+      {editing && <RuleDialog rule={editing.id ? editing : null} locations={locations} storeOnly={storeOnly} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
     </div>
   );
 }
 
-function RuleDialog({ rule, locations, onClose, onSaved }) {
+function RuleDialog({ rule, locations, storeOnly = false, onClose, onSaved }) {
   const [form, setForm] = useState(() => (rule ? {
     name: rule.name, locationId: rule.locationId || '', freeAbove: String(Number(rule.freeAbove)), minItemsFree: rule.minItemsFree === null ? '' : String(rule.minItemsFree),
     deliveryCharge: String(Number(rule.deliveryCharge)), pickupCharge: String(Number(rule.pickupCharge)), effectiveFrom: rule.effectiveFrom || '', effectiveTo: rule.effectiveTo || '', isActive: rule.isActive,
-  } : blankRule));
+  } : { ...blankRule, locationId: storeOnly ? (locations[0]?.id || '') : '' }));
   const [busy, setBusy] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const amountsOk = ['freeAbove', 'deliveryCharge', 'pickupCharge'].every(k => form[k] !== '' && Number(form[k]) >= 0) && (form.minItemsFree === '' || Number.isInteger(Number(form.minItemsFree)));
@@ -155,12 +156,12 @@ function RuleDialog({ rule, locations, onClose, onSaved }) {
   };
 
   return (
-    <Modal title={rule ? `Edit ${rule.name}` : 'Add charge rule'} onClose={onClose} wide footer={<><GhostButton onClick={onClose}>Cancel</GhostButton><PrimaryButton busy={busy} disabled={!amountsOk || !datesOk} onClick={save}>Save rule</PrimaryButton></>}>
+    <Modal title={rule ? `Edit ${rule.name}` : 'Add charge rule'} onClose={onClose} wide footer={<><GhostButton onClick={onClose}>Cancel</GhostButton><PrimaryButton busy={busy} disabled={!amountsOk || !datesOk || (storeOnly && !form.locationId)} onClick={save}>Save rule</PrimaryButton></>}>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label="Name"><input value={form.name} maxLength={80} onChange={(e) => set('name', e.target.value)} className={inputClass} placeholder="e.g. Koramangala festive" /></Field>
         <Field label="Applies to">
           <select value={form.locationId} onChange={(e) => set('locationId', e.target.value)} className={inputClass}>
-            <option value="">Default (all stores without their own rule)</option>
+            {!storeOnly && <option value="">Default (all stores without their own rule)</option>}
             {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
         </Field>

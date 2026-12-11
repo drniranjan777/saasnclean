@@ -246,6 +246,7 @@ router.put('/content/:id', adminManage.updateContent);
 router.delete('/content/:id', adminManage.deleteContent);
 
 // FAQ CRUD
+router.get('/faqs', adminManage.listFaqs);
 router.post('/faqs', adminManage.createFaq);
 router.put('/faqs/:id', adminManage.updateFaq);
 router.delete('/faqs/:id', adminManage.deleteFaq);

@@ -113,7 +113,7 @@ const snapshot = async (booking, transaction) => {
   const [location, settings, gst, address, user] = await Promise.all([
     Location.findByPk(booking.locationId, { transaction }),
     getEffectiveSettings(booking.locationId, transaction),
-    GstSettings.findOne({ transaction }),
+    GstSettings.findOne({ where: { vendorId: booking.vendorId }, transaction }),
     booking.addressId ? Address.findByPk(booking.addressId, { transaction }) : null,
     booking.userId ? User.findByPk(booking.userId, { attributes: ['name', 'phone', 'email'], transaction }) : null,
   ]);
@@ -178,7 +178,7 @@ const linesFor = async (booking, transaction) => {
   const [items, garments, services] = await Promise.all([
     BookingItem.findAll({ where: { bookingId: booking.id }, order: [['created_at', 'ASC']], transaction }),
     BookingGarment.findAll({ where: { bookingId: booking.id }, order: [['sequence', 'ASC']], transaction }),
-    Service.findAll({ attributes: ['id', 'name'], transaction }),
+    Service.findAll({ where: { vendorId: booking.vendorId }, attributes: ['id', 'name'], transaction }),
   ]);
   return buildLines(booking, items, garments, new Map(services.map(s => [s.id, s.name])));
 };

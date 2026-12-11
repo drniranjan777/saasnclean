@@ -7,7 +7,10 @@ const ServiceablePincode = require('../models/serviceable-pincode.model');
 const { Location } = require('../models/location.model');
 const { Content, FAQ } = require('../models/content.model');
 const { sendSuccess, sendError } = require('../utils/response');
+const { scopedVendorId, canAccessVendor } = require('../utils/vendor-scope');
 
+// Catalogue is per-vendor (MV-2): a merchant's writes are stamped with and limited to their own vendor;
+// a platform admin (no vendor scope) creates under the default vendor and may edit any.
 // ========== CATEGORIES ==========
 
 const createCategory = async (req, res, next) => {
@@ -15,10 +18,11 @@ const createCategory = async (req, res, next) => {
     const { name, slug, icon, imageUrl } = req.body;
     if (!name || !slug) return sendError(res, 422, 'Name and slug are required');
 
-    const exists = await Category.findOne({ where: { slug } });
+    const vendorId = scopedVendorId(req) || await Vendor.getDefaultVendorId();
+    const exists = await Category.findOne({ where: { slug, vendorId } });
     if (exists) return sendError(res, 409, 'Category with this slug already exists');
 
-    const category = await Category.create({ name, slug, icon, imageUrl });
+    const category = await Category.create({ name, slug, icon, imageUrl, vendorId });
     return sendSuccess(res, 201, 'Category created', category);
   } catch (error) {
     next(error);
@@ -28,9 +32,13 @@ const createCategory = async (req, res, next) => {
 const updateCategory = async (req, res, next) => {
   try {
     const category = await Category.findByPk(req.params.id);
-    if (!category) return sendError(res, 404, 'Category not found');
+    if (!category || !canAccessVendor(req, category.vendorId)) return sendError(res, 404, 'Category not found');
 
     const { name, slug, icon, imageUrl, isActive } = req.body;
+    if (slug && slug !== category.slug) {
+      const dup = await Category.findOne({ where: { slug, vendorId: category.vendorId } });
+      if (dup) return sendError(res, 409, 'Category with this slug already exists');
+    }
     await category.update({ name, slug, icon, imageUrl, isActive });
     return sendSuccess(res, 200, 'Category updated', category);
   } catch (error) {
@@ -41,7 +49,7 @@ const updateCategory = async (req, res, next) => {
 const deleteCategory = async (req, res, next) => {
   try {
     const category = await Category.findByPk(req.params.id);
-    if (!category) return sendError(res, 404, 'Category not found');
+    if (!category || !canAccessVendor(req, category.vendorId)) return sendError(res, 404, 'Category not found');
 
     await category.destroy();
     return sendSuccess(res, 200, 'Category deleted');
@@ -58,9 +66,9 @@ const createSubCategory = async (req, res, next) => {
     if (!categoryId || !name || !slug) return sendError(res, 422, 'Category, name, and slug are required');
 
     const category = await Category.findByPk(categoryId);
-    if (!category) return sendError(res, 404, 'Category not found');
+    if (!category || !canAccessVendor(req, category.vendorId)) return sendError(res, 404, 'Category not found');
 
-    const subCat = await SubCategory.create({ categoryId, name, slug, color, isActive: true });
+    const subCat = await SubCategory.create({ categoryId, name, slug, color, isActive: true, vendorId: category.vendorId });
     return sendSuccess(res, 201, 'Sub-category created', subCat);
   } catch (error) {
     next(error);
@@ -70,7 +78,7 @@ const createSubCategory = async (req, res, next) => {
 const updateSubCategory = async (req, res, next) => {
   try {
     const subCat = await SubCategory.findByPk(req.params.id);
-    if (!subCat) return sendError(res, 404, 'Sub-category not found');
+    if (!subCat || !canAccessVendor(req, subCat.vendorId)) return sendError(res, 404, 'Sub-category not found');
 
     const { name, slug, color, isActive } = req.body;
     await subCat.update({ name, slug, color, isActive });
@@ -83,7 +91,7 @@ const updateSubCategory = async (req, res, next) => {
 const deleteSubCategory = async (req, res, next) => {
   try {
     const subCat = await SubCategory.findByPk(req.params.id);
-    if (!subCat) return sendError(res, 404, 'Sub-category not found');
+    if (!subCat || !canAccessVendor(req, subCat.vendorId)) return sendError(res, 404, 'Sub-category not found');
 
     await subCat.destroy();
     return sendSuccess(res, 200, 'Sub-category deleted');
@@ -105,9 +113,10 @@ const createItem = async (req, res, next) => {
     if (!isIconValue(icon)) return sendError(res, 422, 'Icon must be a key from the icon library');
 
     const category = await Category.findByPk(categoryId);
-    if (!category) return sendError(res, 404, 'Category not found');
+    if (!category || !canAccessVendor(req, category.vendorId)) return sendError(res, 404, 'Category not found');
 
     const item = await Item.create({
+      vendorId: category.vendorId,
       categoryId, subCategoryId: subCategoryId || null, name, brand, description, imageUrl,
       icon: icon || null,
       price: parseFloat(price),
@@ -128,7 +137,7 @@ const createItem = async (req, res, next) => {
 const updateItem = async (req, res, next) => {
   try {
     const item = await Item.findByPk(req.params.id);
-    if (!item) return sendError(res, 404, 'Item not found');
+    if (!item || !canAccessVendor(req, item.vendorId)) return sendError(res, 404, 'Item not found');
 
     const { name, brand, description, imageUrl, icon, price, originalPrice, discountPercent, colors, sizes, isAddOn, isLimitedOffer, isActive, subCategoryId } = req.body;
     if (!isIconValue(icon)) return sendError(res, 422, 'Icon must be a key from the icon library');
@@ -150,7 +159,7 @@ const updateItem = async (req, res, next) => {
 const deleteItem = async (req, res, next) => {
   try {
     const item = await Item.findByPk(req.params.id);
-    if (!item) return sendError(res, 404, 'Item not found');
+    if (!item || !canAccessVendor(req, item.vendorId)) return sendError(res, 404, 'Item not found');
 
     await item.destroy();
     return sendSuccess(res, 200, 'Item deleted');
@@ -214,6 +223,7 @@ const createPackage = async (req, res, next) => {
 
     const pkg = await WalletPackage.create({
       name, payAmount, creditAmount, bonusAmount, description, isActive: true,
+      vendorId: scopedVendorId(req) || await Vendor.getDefaultVendorId(),
     });
     return sendSuccess(res, 201, 'Package created', pkg);
   } catch (error) {
@@ -224,7 +234,7 @@ const createPackage = async (req, res, next) => {
 const updatePackage = async (req, res, next) => {
   try {
     const pkg = await WalletPackage.findByPk(req.params.id);
-    if (!pkg) return sendError(res, 404, 'Package not found');
+    if (!pkg || !canAccessVendor(req, pkg.vendorId)) return sendError(res, 404, 'Package not found');
 
     const { name, payAmount, creditAmount, description, isActive } = req.body;
     const bonusAmount = creditAmount && payAmount ? parseFloat(creditAmount) - parseFloat(payAmount) : pkg.bonusAmount;
@@ -238,7 +248,7 @@ const updatePackage = async (req, res, next) => {
 const deletePackage = async (req, res, next) => {
   try {
     const pkg = await WalletPackage.findByPk(req.params.id);
-    if (!pkg) return sendError(res, 404, 'Package not found');
+    if (!pkg || !canAccessVendor(req, pkg.vendorId)) return sendError(res, 404, 'Package not found');
 
     await pkg.destroy();
     return sendSuccess(res, 200, 'Package deleted');
@@ -325,7 +335,11 @@ const deletePromo = async (req, res, next) => {
 // (The public /location/serviceable-areas list leaves out the store and inactive pincodes.)
 const listPincodes = async (req, res, next) => {
   try {
-    const areas = await ServiceablePincode.findAll({ order: [['city', 'ASC'], ['pincode', 'ASC']] });
+    const vendorId = scopedVendorId(req); // merchant sees only its own serviceable areas; admin sees all
+    const areas = await ServiceablePincode.findAll({
+      where: vendorId ? { vendorId } : {},
+      order: [['city', 'ASC'], ['pincode', 'ASC']],
+    });
     return sendSuccess(res, 200, 'Serviceable areas fetched', areas);
   } catch (error) {
     next(error);
@@ -336,13 +350,21 @@ const createPincode = async (req, res, next) => {
   try {
     const { pincode, city, state, area, deliveryDays, minimumOrder, locationId } = req.body;
     if (!pincode || !city) return sendError(res, 422, 'Pincode and city are required');
-    if (locationId && !(await Location.findByPk(locationId))) return sendError(res, 404, 'Location not found');
 
-    const exists = await ServiceablePincode.findOne({ where: { pincode } });
+    // A chosen store must belong to the caller's vendor; the area is stamped with that vendor.
+    let location = null;
+    if (locationId) {
+      location = await Location.findByPk(locationId);
+      if (!location) return sendError(res, 404, 'Location not found');
+      if (!canAccessVendor(req, location.vendorId)) return sendError(res, 403, 'That store belongs to another vendor');
+    }
+    const vendorId = scopedVendorId(req) || location?.vendorId || await Vendor.getDefaultVendorId();
+
+    const exists = await ServiceablePincode.findOne({ where: { pincode, vendorId } });
     if (exists) return sendError(res, 409, 'Pincode already exists');
 
     const record = await ServiceablePincode.create({
-      pincode, city, state, area,
+      pincode, city, state, area, vendorId,
       locationId: locationId || null,
       deliveryDays: parseInt(deliveryDays) || 2,
       minimumOrder: parseFloat(minimumOrder) || 99,
@@ -357,11 +379,15 @@ const createPincode = async (req, res, next) => {
 const updatePincode = async (req, res, next) => {
   try {
     const record = await ServiceablePincode.findByPk(req.params.id);
-    if (!record) return sendError(res, 404, 'Pincode not found');
+    if (!record || !canAccessVendor(req, record.vendorId)) return sendError(res, 404, 'Pincode not found');
 
     const { pincode, city, state, area, deliveryDays, minimumOrder, isActive, locationId } = req.body;
-    if (locationId && !(await Location.findByPk(locationId))) return sendError(res, 404, 'Location not found');
-    const changes = { pincode, city, state, area, deliveryDays, minimumOrder, isActive };
+    if (locationId) {
+      const location = await Location.findByPk(locationId);
+      if (!location) return sendError(res, 404, 'Location not found');
+      if (!canAccessVendor(req, location.vendorId)) return sendError(res, 403, 'That store belongs to another vendor');
+    }
+    const changes = { pincode, city, state, area, deliveryDays, minimumOrder, isActive }; // vendorId is never reassigned
     if (locationId !== undefined) changes.locationId = locationId || null;
     await record.update(changes);
     return sendSuccess(res, 200, 'Pincode updated', record);
@@ -373,7 +399,7 @@ const updatePincode = async (req, res, next) => {
 const deletePincode = async (req, res, next) => {
   try {
     const record = await ServiceablePincode.findByPk(req.params.id);
-    if (!record) return sendError(res, 404, 'Pincode not found');
+    if (!record || !canAccessVendor(req, record.vendorId)) return sendError(res, 404, 'Pincode not found');
 
     await record.destroy();
     return sendSuccess(res, 200, 'Pincode deleted');
@@ -424,15 +450,29 @@ const deleteContent = async (req, res, next) => {
   }
 };
 
-// ========== FAQs ==========
+// ========== FAQs (per-merchant; legal Content pages above stay platform-global) ==========
+
+const listFaqs = async (req, res, next) => {
+  try {
+    const vendorId = scopedVendorId(req); // merchant manages only its own FAQ; admin sees all
+    const faqs = await FAQ.findAll({
+      where: vendorId ? { vendorId } : {},
+      order: [['sortOrder', 'ASC']],
+    });
+    return sendSuccess(res, 200, 'FAQs fetched', faqs);
+  } catch (error) {
+    next(error);
+  }
+};
 
 const createFaq = async (req, res, next) => {
   try {
     const { question, answer, category } = req.body;
     if (!question || !answer) return sendError(res, 422, 'Question and answer are required');
 
-    const maxOrder = await FAQ.max('sortOrder') || 0;
-    const faq = await FAQ.create({ question, answer, category, sortOrder: maxOrder + 1, isActive: true });
+    const vendorId = scopedVendorId(req) || await Vendor.getDefaultVendorId();
+    const maxOrder = await FAQ.max('sortOrder', { where: { vendorId } }) || 0;
+    const faq = await FAQ.create({ question, answer, category, vendorId, sortOrder: maxOrder + 1, isActive: true });
     return sendSuccess(res, 201, 'FAQ created', faq);
   } catch (error) {
     next(error);
@@ -442,7 +482,7 @@ const createFaq = async (req, res, next) => {
 const updateFaq = async (req, res, next) => {
   try {
     const faq = await FAQ.findByPk(req.params.id);
-    if (!faq) return sendError(res, 404, 'FAQ not found');
+    if (!faq || !canAccessVendor(req, faq.vendorId)) return sendError(res, 404, 'FAQ not found');
 
     const { question, answer, category, sortOrder, isActive } = req.body;
     await faq.update({ question, answer, category, sortOrder, isActive });
@@ -455,7 +495,7 @@ const updateFaq = async (req, res, next) => {
 const deleteFaq = async (req, res, next) => {
   try {
     const faq = await FAQ.findByPk(req.params.id);
-    if (!faq) return sendError(res, 404, 'FAQ not found');
+    if (!faq || !canAccessVendor(req, faq.vendorId)) return sendError(res, 404, 'FAQ not found');
 
     await faq.destroy();
     return sendSuccess(res, 200, 'FAQ deleted');
@@ -473,5 +513,5 @@ module.exports = {
   createPromo, updatePromo, deletePromo,
   listPincodes, createPincode, updatePincode, deletePincode,
   createContent, updateContent, deleteContent,
-  createFaq, updateFaq, deleteFaq,
+  listFaqs, createFaq, updateFaq, deleteFaq,
 };

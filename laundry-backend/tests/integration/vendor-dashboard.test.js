@@ -93,6 +93,16 @@ describe('Context & dashboard', () => {
     expect(res.body.data.orders.total).toBe(2); // only vendor A's two orders
     expect(res.body.data.revenue).toBe(300);    // the one paid order
   });
+
+  it('includes a 7-day orders trend scoped to the vendor (MV-5 parity)', async () => {
+    const res = await as(ownerToken).get('/vendor/dashboard');
+    const week = res.body.data.week;
+    expect(Array.isArray(week)).toBe(true);
+    expect(week).toHaveLength(7);
+    // Only vendor A's two orders (both created today) count — none of vendor B's.
+    const total = week.reduce((s, d) => s + d.online + d.offline, 0);
+    expect(total).toBe(2);
+  });
 });
 
 describe('Orders', () => {

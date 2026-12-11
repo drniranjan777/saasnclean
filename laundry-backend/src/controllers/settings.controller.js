@@ -5,8 +5,10 @@ const { Item, Category } = require('../models/category.model');
 const { BookingItem } = require('../models/booking.model');
 const { Service, ServiceItemPrice, BookingGarment, InvoiceSettings } = require('../models/billing.model');
 const { Location } = require('../models/location.model');
+const Vendor = require('../models/vendor.model');
 const { sendSuccess, sendError } = require('../utils/response');
-const { isUuid, scopedLocationId } = require('../utils/location-scope');
+const { isUuid, scopedLocationId, canAccessLocation } = require('../utils/location-scope');
+const { scopedVendorId, canAccessVendor } = require('../utils/vendor-scope');
 const { audit } = require('../services/audit.service');
 const { saveDataUrlImage } = require('../services/upload.service');
 const settingsService = require('../services/invoice-settings.service');
@@ -31,7 +33,8 @@ const YB_TEST_TTL_MS = 10 * 60 * 1000;
 /** GET /admin/services — all services (inactive ones too) */
 const listServices = async (req, res, next) => {
   try {
-    const services = await Service.findAll({ order: [['sortOrder', 'ASC'], ['name', 'ASC']] });
+    const vendorId = scopedVendorId(req); // merchant sees only its own wash types; admin sees all
+    const services = await Service.findAll({ where: vendorId ? { vendorId } : {}, order: [['sortOrder', 'ASC'], ['name', 'ASC']] });
     const counts = await ServiceItemPrice.findAll({ attributes: ['serviceId', [sequelize.fn('COUNT', sequelize.col('id')), 'count']], group: ['serviceId'], raw: true });
     const byId = new Map(counts.map(c => [c.serviceId, Number(c.count)]));
     return sendSuccess(res, 200, 'Services fetched', services.map(s => ({ ...s.toJSON(), pricedItems: byId.get(s.id) || 0 })));
@@ -62,8 +65,9 @@ const createService = async (req, res, next) => {
   const input = serviceInput(req.body || {});
   if (input.error) return fail(res, 422, input.error);
   try {
-    if (await Service.findOne({ where: { code: input.data.code } })) return fail(res, 409, `Code ${input.data.code} is already used`);
-    const service = await Service.create(input.data);
+    const vendorId = scopedVendorId(req) || await Vendor.getDefaultVendorId();
+    if (await Service.findOne({ where: { code: input.data.code, vendorId } })) return fail(res, 409, `Code ${input.data.code} is already used`);
+    const service = await Service.create({ ...input.data, vendorId });
     await audit(req, { action: 'service.create', entity: 'service', entityId: service.id, after: service });
     return sendSuccess(res, 201, `Service ${service.name} added`, service);
   } catch (error) {
@@ -79,14 +83,14 @@ const updateService = async (req, res, next) => {
   const t = await sequelize.transaction();
   try {
     const service = await Service.findByPk(req.params.id, { lock: t.LOCK.UPDATE, transaction: t });
-    if (!service) { await t.rollback(); return fail(res, 404, 'Service not found'); }
-    if (input.data.code && input.data.code !== service.code && await Service.findOne({ where: { code: input.data.code }, transaction: t })) {
+    if (!service || !canAccessVendor(req, service.vendorId)) { await t.rollback(); return fail(res, 404, 'Service not found'); }
+    if (input.data.code && input.data.code !== service.code && await Service.findOne({ where: { code: input.data.code, vendorId: service.vendorId }, transaction: t })) {
       await t.rollback(); return fail(res, 409, `Code ${input.data.code} is already used`);
     }
     if (service.isDefault && input.data.isActive === false) { await t.rollback(); return fail(res, 422, 'The default service can\'t be turned off. Make another service the default first.'); }
     const before = service.toJSON();
     if (req.body.isDefault === true && !service.isDefault) {
-      await Service.update({ isDefault: false }, { where: { isDefault: true }, transaction: t });
+      await Service.update({ isDefault: false }, { where: { isDefault: true, vendorId: service.vendorId }, transaction: t });
       input.data.isDefault = true;
       input.data.isActive = true;
     }
@@ -105,7 +109,7 @@ const deleteService = async (req, res, next) => {
   if (!isUuid(req.params.id)) return fail(res, 404, 'Service not found');
   try {
     const service = await Service.findByPk(req.params.id);
-    if (!service) return fail(res, 404, 'Service not found');
+    if (!service || !canAccessVendor(req, service.vendorId)) return fail(res, 404, 'Service not found');
     if (service.isDefault) return fail(res, 422, 'The default service can\'t be deleted');
     const used = (await BookingGarment.count({ where: { serviceId: service.id } })) + (await BookingItem.count({ where: { serviceId: service.id } }));
     if (used) {
@@ -126,9 +130,9 @@ const getServicePrices = async (req, res, next) => {
   if (!isUuid(req.params.id)) return fail(res, 404, 'Service not found');
   try {
     const service = await Service.findByPk(req.params.id);
-    if (!service) return fail(res, 404, 'Service not found');
+    if (!service || !canAccessVendor(req, service.vendorId)) return fail(res, 404, 'Service not found');
     const [items, prices] = await Promise.all([
-      Item.findAll({ where: { isActive: true }, include: [{ model: Category, as: 'category', attributes: ['name'] }], order: [['name', 'ASC']] }),
+      Item.findAll({ where: { isActive: true, vendorId: service.vendorId }, include: [{ model: Category, as: 'category', attributes: ['name'] }], order: [['name', 'ASC']] }),
       ServiceItemPrice.findAll({ where: { serviceId: service.id } }),
     ]);
     const byItem = new Map(prices.map(p => [p.itemId, p]));
@@ -156,7 +160,7 @@ const updateServicePrices = async (req, res, next) => {
   const t = await sequelize.transaction();
   try {
     const service = await Service.findByPk(req.params.id, { transaction: t });
-    if (!service) { await t.rollback(); return fail(res, 404, 'Service not found'); }
+    if (!service || !canAccessVendor(req, service.vendorId)) { await t.rollback(); return fail(res, 404, 'Service not found'); }
     let saved = 0;
     for (const r of rows) {
       const hasPrice = r.price !== null && r.price !== undefined && r.price !== '';
@@ -193,6 +197,10 @@ const settingsTarget = (req, raw) => {
 const getInvoiceSettings = async (req, res, next) => {
   const target = settingsTarget(req, req.query.locationId);
   if (target.error) return fail(res, 422, target.error);
+  // A merchant edits only its own stores' invoice settings; the global default stays platform-owned.
+  if (req.user.role === 'vendor' && (!target.locationId || !canAccessLocation(req, target.locationId))) {
+    return fail(res, 403, 'Choose one of your own stores');
+  }
   try {
     const { global, local } = await settingsService.getRows(target.locationId);
     return sendSuccess(res, 200, 'Invoice settings', {
@@ -217,6 +225,10 @@ const getInvoiceSettings = async (req, res, next) => {
 const saveInvoiceSettings = async (req, res, next) => {
   const target = settingsTarget(req, req.body?.locationId);
   if (target.error) return fail(res, 422, target.error);
+  // A merchant may only save its own stores' overrides, never the platform global row.
+  if (req.user.role === 'vendor' && (!target.locationId || !canAccessLocation(req, target.locationId))) {
+    return fail(res, 403, 'Choose one of your own stores');
+  }
   try {
     if (target.locationId && !(await Location.findByPk(target.locationId))) return fail(res, 404, 'Store not found');
     const row = await InvoiceSettings.findOne({ where: { locationId: target.locationId } });

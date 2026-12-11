@@ -7,8 +7,22 @@ const Vendor = require('../models/vendor.model');
 const { generateToken, generateRefreshToken } = require('../config/jwt');
 const { sendSuccess, sendError } = require('../utils/response');
 const { locationFilter } = require('../utils/location-scope');
+const { scopedVendorId } = require('../utils/vendor-scope');
 const { startOfIndiaDay } = require('../utils/booking-filters');
 const { Op, fn, col, literal } = require('sequelize');
+
+// The user ids that are a merchant's own customers (placed a booking at the merchant's stores), or null for
+// a platform admin (no restriction). Lets the merchant panel's Customers list show only the merchant's buyers.
+const vendorCustomerIds = async (req) => {
+  const vendorId = scopedVendorId(req);
+  if (!vendorId) return null;
+  const rows = await Booking.findAll({
+    where: { vendorId, userId: { [Op.ne]: null } },
+    attributes: [[fn('DISTINCT', col('user_id')), 'userId']],
+    raw: true,
+  });
+  return rows.map((r) => r.userId).filter(Boolean);
+};
 
 /**
  * POST /api/v1/admin/login
@@ -156,6 +170,10 @@ const getAllUsers = async (req, res, next) => {
       if (toDate) where.created_at[Op.lte] = new Date(toDate + 'T23:59:59');
     }
 
+    // A merchant sees only its own customers; a platform admin sees everyone.
+    const custIds = await vendorCustomerIds(req);
+    if (custIds) where.id = { [Op.in]: custIds };
+
     const { rows, count } = await User.findAndCountAll({
       where,
       attributes: ['id', 'name', 'email', 'phone', 'role', 'isVerified', 'isActive', 'lastLoginAt'],
@@ -230,10 +248,19 @@ const getUserDetail = async (req, res, next) => {
 
     if (!user) return sendError(res, 404, 'User not found');
 
+    // A merchant may only open its own customer, and sees order stats for its own stores only (the wallet
+    // balance is global by design). A platform admin sees everything.
+    const vendorId = scopedVendorId(req);
+    if (vendorId) {
+      const isCustomer = await Booking.count({ where: { userId: user.id, vendorId } });
+      if (!isCustomer) return sendError(res, 404, 'User not found');
+    }
+    const bWhere = vendorId ? { vendorId } : {};
+
     // Get related data
     const [ordersCount, totalSpent, addresses, wallet, reviewsCount, subscription] = await Promise.all([
-      Booking.count({ where: { userId: user.id } }),
-      Booking.sum('total', { where: { userId: user.id, paymentStatus: 'paid' } }),
+      Booking.count({ where: { userId: user.id, ...bWhere } }),
+      Booking.sum('total', { where: { userId: user.id, paymentStatus: 'paid', ...bWhere } }),
       Address.findAll({ where: { userId: user.id }, attributes: ['id', 'fullName', 'addressLine', 'city', 'pincode', 'isDefault'] }),
       Wallet.findOne({ where: { userId: user.id }, attributes: ['balance', 'totalCredited', 'totalDebited'] }),
       Review.count({ where: { userId: user.id } }),
@@ -242,7 +269,7 @@ const getUserDetail = async (req, res, next) => {
 
     // Recent orders
     const recentOrders = await Booking.findAll({
-      where: { userId: user.id },
+      where: { userId: user.id, ...bWhere },
       attributes: ['id', 'orderNumber', 'total', 'status', 'pickupDate'],
       order: [['created_at', 'DESC']],
       limit: 5,

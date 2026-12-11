@@ -126,7 +126,7 @@ const createOfflineOrder = async (req, res, next) => {
     // Generate order number and the store's next invoice number
     const orderNumber = await generateOrderNumber(t);
     const invoiceNumber = await nextInvoiceNumber(location.id, t);
-    const defaultService = await resolveService(null, t);
+    const defaultService = await resolveService(null, t, location.vendorId);
 
     // Lines and their garments (individual pricing: one line per distinct price so qty × price still holds)
     const orderItems = [];
@@ -158,7 +158,7 @@ const createOfflineOrder = async (req, res, next) => {
     // Totals in paise: subtotal, discount, GST (the store's GST setting), round-off when configured
     const subtotalP = orderItems.reduce((s, i) => s + toPaise(i.lineTotal), 0);
     const discountP = Math.min(subtotalP, toPaise(discount));
-    const gst = await GstSettings.findOne({ transaction: t });
+    const gst = await GstSettings.findOne({ where: { vendorId: location.vendorId }, transaction: t });
     const rate = gst?.isEnabled ? Number(gst.gstRate) || 0 : 0;
     const mode = gst?.gstType === 'inclusive' ? 'inclusive' : 'exclusive';
     const tax = gstOn(subtotalP - discountP, rate, mode);

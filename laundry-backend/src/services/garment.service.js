@@ -138,14 +138,17 @@ const createGarments = async (booking, specs, actorId, transaction, { clonedFrom
   return created;
 };
 
-/** Validate a service id (active) or return the default service id when none is given */
-const resolveService = async (serviceId, transaction) => {
+/**
+ * Validate a service id (active) or return the default service id when none is given. Scoped to the order's
+ * vendor (MV-4): services are per-merchant, so the default and any chosen service must be that merchant's.
+ */
+const resolveService = async (serviceId, transaction, vendorId = null) => {
   if (serviceId) {
-    const service = await Service.findOne({ where: { id: serviceId, isActive: true }, transaction });
+    const service = await Service.findOne({ where: { id: serviceId, isActive: true, ...(vendorId ? { vendorId } : {}) }, transaction });
     if (!service) throw garmentError(422, 'Choose an active service');
     return service.id;
   }
-  const def = await Service.findOne({ where: { isDefault: true }, transaction });
+  const def = await Service.findOne({ where: { isDefault: true, ...(vendorId ? { vendorId } : {}) }, transaction });
   return def?.id || null;
 };
 
@@ -157,7 +160,7 @@ const addGarments = async (booking, input, actorId, transaction) => {
   assertPricingOpen(booking);
   const quantity = input.quantity === undefined ? 1 : Number(input.quantity);
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 50) throw garmentError(422, 'Quantity must be from 1 to 50');
-  const serviceId = await resolveService(input.serviceId, transaction);
+  const serviceId = await resolveService(input.serviceId, transaction, booking.vendorId);
   let name = text(input.name, 120);
   let itemId = null;
   if (input.itemId) {
@@ -194,7 +197,7 @@ const expandItems = async (booking, { bookingItemId = null } = {}, actorId, tran
   const done = new Map();
   for (const c of counts) done.set(c.bookingItemId, (done.get(c.bookingItemId) || 0) + 1);
 
-  const defaultService = await resolveService(null, transaction);
+  const defaultService = await resolveService(null, transaction, booking.vendorId);
   const specs = [];
   let repriced = false;
   for (const item of items) {
@@ -257,7 +260,7 @@ const updateGarment = async (garment, booking, input, actorId, transaction) => {
   if (touchesPrice) {
     assertPricingOpen(booking);
     Object.assign(changes, priceFields(input, garment));
-    if (input.serviceId !== undefined) changes.serviceId = await resolveService(input.serviceId, transaction);
+    if (input.serviceId !== undefined) changes.serviceId = await resolveService(input.serviceId, transaction, booking.vendorId);
   }
   const before = { price: garment.price, discount: garment.discount, extraCharges: garment.extraCharges, serviceId: garment.serviceId };
   Object.assign(garment, changes, { updatedBy: actorId });
@@ -326,7 +329,7 @@ const computeTotals = async (booking, garments, { orderDiscount } = {}, transact
   let gst = { tax: 0, cgst: 0, sgst: 0, rate: 0 };
   let total = base;
   if (booking.orderType === 'offline') {
-    const settings = await GstSettings.findOne({ transaction });
+    const settings = await GstSettings.findOne({ where: { vendorId: booking.vendorId }, transaction });
     if (settings?.isEnabled && Number(settings.gstRate) > 0) {
       const mode = settings.gstType === 'inclusive' ? 'inclusive' : 'exclusive';
       const t = gstOn(subtotal - discount, Number(settings.gstRate), mode);

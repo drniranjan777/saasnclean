@@ -8,14 +8,20 @@ const Category = sequelize.define('Category', {
     defaultValue: DataTypes.UUIDV4,
     primaryKey: true,
   },
+  // Owning vendor (tenant). Filled by a model hook with the default vendor when not set, so the
+  // pre-marketplace single-business catalogue stays under NClean. Slug is unique per vendor, not globally.
+  vendorId: {
+    type: DataTypes.UUID,
+    allowNull: true,
+    field: 'vendor_id',
+  },
   name: {
     type: DataTypes.STRING,
     allowNull: false, // Garment, Bedsheets, Curtains
   },
   slug: {
     type: DataTypes.STRING,
-    allowNull: false,
-    unique: true,
+    allowNull: false, // unique per vendor (see migration 006); not globally unique
   },
   icon: {
     type: DataTypes.STRING,
@@ -52,6 +58,11 @@ const SubCategory = sequelize.define('SubCategory', {
     type: DataTypes.UUID,
     allowNull: false,
     field: 'category_id',
+  },
+  vendorId: {
+    type: DataTypes.UUID,
+    allowNull: true,
+    field: 'vendor_id', // inherited from the parent category
   },
   name: {
     type: DataTypes.STRING,
@@ -91,6 +102,11 @@ const Item = sequelize.define('Item', {
     type: DataTypes.UUID,
     allowNull: false,
     field: 'category_id',
+  },
+  vendorId: {
+    type: DataTypes.UUID,
+    allowNull: true,
+    field: 'vendor_id', // inherited from the parent category
   },
   subCategoryId: {
     type: DataTypes.UUID,

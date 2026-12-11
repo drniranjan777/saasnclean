@@ -1,15 +1,22 @@
 const GstSettings = require('../models/gst-settings.model');
+const Vendor = require('../models/vendor.model');
 const { sendSuccess, sendError } = require('../utils/response');
+const { scopedVendorId } = require('../utils/vendor-scope');
+
+// The vendor whose GST row this request reads/writes: the caller's vendor, else the platform default (admin).
+const gstVendorId = async (req) => scopedVendorId(req) || Vendor.getDefaultVendorId();
 
 /**
  * GET /api/v1/admin/gst
- * Get GST settings (creates default if not exists)
+ * Get the caller-vendor's GST settings (creates a default row if none exists).
  */
 const getGstSettings = async (req, res, next) => {
   try {
-    let settings = await GstSettings.findOne();
+    const vendorId = await gstVendorId(req);
+    let settings = await GstSettings.findOne({ where: { vendorId } });
     if (!settings) {
       settings = await GstSettings.create({
+        vendorId,
         gstRate: 18.00,
         gstType: 'exclusive',
         hsnCode: '9971',
@@ -26,15 +33,16 @@ const getGstSettings = async (req, res, next) => {
 
 /**
  * PUT /api/v1/admin/gst
- * Update GST settings
+ * Update the caller-vendor's GST settings.
  */
 const updateGstSettings = async (req, res, next) => {
   try {
-    let settings = await GstSettings.findOne();
+    const vendorId = await gstVendorId(req);
+    let settings = await GstSettings.findOne({ where: { vendorId } });
+    const { gstin, businessName, businessAddress, businessPhone, gstRate, gstType, hsnCode, isEnabled, invoicePrefix } = req.body;
     if (!settings) {
-      settings = await GstSettings.create(req.body);
+      settings = await GstSettings.create({ vendorId, gstin, businessName, businessAddress, businessPhone, gstRate, gstType, hsnCode, isEnabled, invoicePrefix });
     } else {
-      const { gstin, businessName, businessAddress, businessPhone, gstRate, gstType, hsnCode, isEnabled, invoicePrefix } = req.body;
       await settings.update({ gstin, businessName, businessAddress, businessPhone, gstRate, gstType, hsnCode, isEnabled, invoicePrefix });
     }
     return sendSuccess(res, 200, 'GST settings updated', settings);
@@ -46,10 +54,10 @@ const updateGstSettings = async (req, res, next) => {
 // Invoice numbers come from each location's own series (location.service nextInvoiceNumber)
 
 /**
- * Calculate GST for an amount (internal use)
+ * Calculate GST for an amount (internal use). Pass the order's vendor so the right merchant's GST applies.
  */
-const calculateGst = async (subtotal) => {
-  const settings = await GstSettings.findOne();
+const calculateGst = async (subtotal, vendorId = null) => {
+  const settings = await GstSettings.findOne({ where: vendorId ? { vendorId } : {} });
   if (!settings || !settings.isEnabled) {
     return { gstAmount: 0, cgst: 0, sgst: 0, totalWithGst: subtotal, gstRate: 0 };
   }

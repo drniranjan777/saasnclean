@@ -36,6 +36,12 @@ const FAQ = sequelize.define('FAQ', {
     defaultValue: DataTypes.UUIDV4,
     primaryKey: true,
   },
+  // Owning merchant (tenant). FAQ is per-vendor; legal Content pages (terms/privacy/…) stay platform-global.
+  vendorId: {
+    type: DataTypes.UUID,
+    allowNull: true,
+    field: 'vendor_id',
+  },
   question: {
     type: DataTypes.STRING,
     allowNull: false,

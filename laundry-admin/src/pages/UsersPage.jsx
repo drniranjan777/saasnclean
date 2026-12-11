@@ -2,8 +2,13 @@ import { useState, useEffect } from 'react';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
 import { HiOutlineEye, HiOutlineBan, HiOutlineCheckCircle, HiX } from 'react-icons/hi';
+import { useAuth } from '../hooks/useAuth';
 
 export default function UsersPage() {
+  // Blocking a user is platform-wide, so it stays a super-admin/admin action — a merchant only views its
+  // own customers here (the /vendor/users/:id/block route is deliberately not mounted).
+  const { user: authUser } = useAuth();
+  const isVendor = authUser?.role === 'vendor';
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -142,7 +147,7 @@ export default function UsersPage() {
                         <button onClick={() => viewUserDetail(u.id)} className="p-1 text-gray-400 hover:text-blue-500" title="View Details">
                           <HiOutlineEye className="w-4 h-4" />
                         </button>
-                        {u.role !== 'admin' && (
+                        {!isVendor && u.role !== 'admin' && (
                           <button onClick={() => toggleBlock(u.id)} className={`p-1 ${u.isActive ? 'text-gray-400 hover:text-red-500' : 'text-gray-400 hover:text-green-500'}`} title={u.isActive ? 'Block' : 'Unblock'}>
                             {u.isActive ? <HiOutlineBan className="w-4 h-4" /> : <HiOutlineCheckCircle className="w-4 h-4" />}
                           </button>
@@ -255,7 +260,7 @@ export default function UsersPage() {
                 </p>
 
                 {/* Block/Unblock button */}
-                {userDetail.user.role !== 'admin' && (
+                {!isVendor && userDetail.user.role !== 'admin' && (
                   <button
                     onClick={() => toggleBlock(userDetail.user.id)}
                     className={`w-full py-2 rounded-lg text-sm font-medium ${

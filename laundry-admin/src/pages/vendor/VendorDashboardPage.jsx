@@ -5,7 +5,7 @@ import { rupees, statusLabel, statusBadge } from '../../utils/orderStatus';
 import {
   HiOutlineShoppingBag, HiOutlineClock, HiOutlineCash, HiOutlineReceiptRefund, HiChevronRight, HiOutlineCurrencyRupee,
 } from 'react-icons/hi';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 
 function StatCard({ to, label, value, hint, icon: Icon, tone }) {
   const body = (
@@ -58,6 +58,8 @@ export default function VendorDashboardPage() {
   const statusData = Object.entries(stats.byStatus || {})
     .map(([status, count]) => ({ status, label: statusLabel(status), count }))
     .sort((a, b) => b.count - a.count);
+  const week = stats.week || [];
+  const hasWeek = week.some((d) => d.online || d.offline);
 
   return (
     <div>
@@ -68,6 +70,27 @@ export default function VendorDashboardPage() {
         <StatCard to="/vendor/orders" label="Active Orders" value={orders.pending ?? 0} hint="in progress" icon={HiOutlineClock} tone="bg-amber-50 text-amber-600" />
         <StatCard to="/vendor/orders?payment=paid" label="Revenue (paid)" value={rupees(stats.revenue || 0)} hint={`${stats.paidOrders ?? 0} paid orders`} icon={HiOutlineCash} tone="bg-green-50 text-green-600" />
         <StatCard label="Refunds" value={rupees(stats.refunds?.amount || 0)} hint={`${stats.refunds?.count ?? 0} refunded`} icon={HiOutlineReceiptRefund} tone="bg-rose-50 text-rose-600" />
+      </div>
+
+      <div className="bg-white rounded-xl shadow-sm p-5 mb-6">
+        <h3 className="font-semibold text-gray-800 mb-4">Orders — last 7 days</h3>
+        {!hasWeek ? (
+          <p className="text-sm text-gray-400 py-10 text-center">No orders in the last 7 days.</p>
+        ) : (
+          <div style={{ width: '100%', height: 260 }}>
+            <ResponsiveContainer>
+              <BarChart data={week} margin={{ top: 8, right: 8, left: -16, bottom: 8 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
+                <Tooltip />
+                <Legend />
+                <Bar dataKey="online" name="Online" stackId="a" fill="#00857A" radius={[0, 0, 0, 0]} />
+                <Bar dataKey="offline" name="Store" stackId="a" fill="#F5A623" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

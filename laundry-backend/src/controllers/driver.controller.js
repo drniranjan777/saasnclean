@@ -59,6 +59,8 @@ const createDeliveryBoy = async (req, res, next) => {
 
     const location = await pickDriverLocation(req, locationId);
     if (!location) return sendError(res, 422, 'Choose the location this delivery boy works at');
+    // A tenant-scoped caller (vendor / manager) may only create a delivery boy at one of their own stores.
+    if (!canAccessLocation(req, location.id)) return sendError(res, 403, 'That store is not yours');
 
     const conflict = await accountConflict({ phone, email });
     if (conflict) return sendError(res, 409, conflict);

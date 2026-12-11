@@ -365,7 +365,9 @@ const verifyBookingPayment = async (req, res, next) => {
   }
 };
 
-const isStaff = (user) => ['admin', 'manager'].includes(user.role);
+// A vendor owner is staff of their own stores; the /vendor routes attach req.scope.locationIds
+// (attachLocationScope) so staffOrderFilters / canAccessLocation bound them to that vendor's stores.
+const isStaff = (user) => ['admin', 'manager', 'vendor'].includes(user.role);
 const LOCATION_SUMMARY = { model: Location, as: 'location', attributes: ['id', 'name', 'code'] };
 
 /**

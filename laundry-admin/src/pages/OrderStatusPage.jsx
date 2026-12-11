@@ -8,6 +8,7 @@ import {
 } from 'react-icons/hi';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
+import { useAreaBase } from '../utils/areaBase';
 import { useLocations } from '../context/LocationContext';
 import {
   ConfirmDeliveredDialog, ConfirmCollectedDialog, ReasonDialog, CorrectionDialog, OrderHistoryModal,
@@ -39,7 +40,8 @@ const EMPTY_FILTERS = { search: '', dateFrom: '', dateTo: '', driverId: '', orde
 export default function OrderStatusPage() {
   const { user } = useAuth();
   const { locations, isManager } = useLocations();
-  const isAdmin = user?.role === 'admin';
+  // A vendor owner manages their own stores' orders like an admin does (backend bounds them to their stores).
+  const isAdmin = ['admin', 'vendor'].includes(user?.role);
   const storeName = (id) => locations.find(l => l.id === id)?.name;
 
   const [activeTab, setActiveTab] = useState('in_process');
@@ -302,6 +304,8 @@ const LinkAction = ({ tone = 'ghost', to, children, title }) => (
 );
 
 function OrderCard({ booking, tab, isAdmin, store, drivers, assigning, onAssignStart, onAssignCancel, onAssign, onMove, onDialog }) {
+  const base = useAreaBase();
+  const isVendor = base === '/vendor';
   const s = booking.status;
   const pay = paymentBadge(booking);
   const pieces = (booking.items || []).reduce((n, i) => n + (Number(i.quantity) || 0), 0);
@@ -357,10 +361,10 @@ function OrderCard({ booking, tab, isAdmin, store, drivers, assigning, onAssignS
         <div className="flex items-center gap-2 flex-wrap lg:justify-end">
           <Action tone="ghost" onClick={() => onDialog('history')} title="Order history"><HiOutlineClipboardList className="w-4 h-4" />History</Action>
           {['picked_up', 'in_process'].includes(s) && !booking.verificationStatus && !isStore && (
-            <LinkAction tone="amber" to={`/receiving/${booking.id}`} title="Count the clothes received at the store">Receive</LinkAction>
+            <LinkAction tone="amber" to={`${base}/receiving/${booking.id}`} title="Count the clothes received at the store">Receive</LinkAction>
           )}
-          {booking.verificationStatus === 'discrepancy' && <LinkAction tone="amber" to={`/receiving/${booking.id}`} title="Approve the count difference">Approve count</LinkAction>}
-          {s !== 'cancelled' && <LinkAction to={`/billing/${booking.id}`} title="Garments, tags, invoice and payments">Garments &amp; bill</LinkAction>}
+          {booking.verificationStatus === 'discrepancy' && <LinkAction tone="amber" to={`${base}/receiving/${booking.id}`} title="Approve the count difference">Approve count</LinkAction>}
+          {s !== 'cancelled' && !isVendor && <LinkAction to={`/billing/${booking.id}`} title="Garments, tags, invoice and payments">Garments &amp; bill</LinkAction>}
           {canBill && <Action tone="amber" onClick={() => onDialog('bill')} title="Enter the counted items"><HiOutlineCalculator className="w-4 h-4" />{unbilled ? 'Bill items' : 'Edit bill'}</Action>}
 
           {canAssign && (assigning ? (

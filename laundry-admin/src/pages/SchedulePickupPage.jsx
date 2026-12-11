@@ -6,6 +6,7 @@ import {
 } from 'react-icons/hi';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
+import { useAreaBase } from '../utils/areaBase';
 import BookingsTab from './schedule-pickup/BookingsTab';
 import SettingsTab from './schedule-pickup/SettingsTab';
 import DatesTab from './schedule-pickup/DatesTab';
@@ -29,12 +30,22 @@ const TABS = [
  * book (switches, booking window, working days and holidays, time slots and capacity, charges, per-store rules).
  * Branch managers see their store's bookings and can bill them; the configuration is read-only for them.
  */
+// The master switch / booking window / working days (Settings) and the global time-slot windows (Time slots)
+// are platform-owned and READ-ONLY for a merchant; per-store config (holidays, capacity overrides, delivery
+// charges, per-store pickup settings) is theirs to edit. The Activity log stays admin-only.
+const GLOBAL_TABS = new Set(['settings', 'slots']);
+
 export default function SchedulePickupPage() {
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  const base = useAreaBase();
+  const role = user?.role;
+  const isAdmin = role === 'admin';
+  const canStore = isAdmin || role === 'vendor';
   const [searchParams, setSearchParams] = useSearchParams();
   const tabs = TABS.filter(t => isAdmin || !t.adminOnly);
   const active = tabs.find(t => t.key === searchParams.get('tab')) || tabs[0];
+  // A merchant may edit per-store tabs but only view the platform-owned ones.
+  const canEditActive = GLOBAL_TABS.has(active.key) ? isAdmin : canStore;
   const [summary, setSummary] = useState(null);
 
   const loadSummary = async () => {
@@ -68,7 +79,7 @@ export default function SchedulePickupPage() {
           </div>
           <p className="text-sm text-gray-500">Bulk-order pickups booked in the customer app, and the rules that decide which dates and slots customers can choose.</p>
         </div>
-        <Link to="/delivery-boys" className="self-start lg:self-auto flex items-center gap-1.5 px-3 py-2 text-sm text-gray-600 bg-white rounded-lg shadow-sm hover:bg-gray-50">
+        <Link to={`${base}/delivery-boys`} className="self-start lg:self-auto flex items-center gap-1.5 px-3 py-2 text-sm text-gray-600 bg-white rounded-lg shadow-sm hover:bg-gray-50">
           <HiOutlineIdentification className="w-4 h-4" /> Pickup partners
         </Link>
       </div>
@@ -97,7 +108,12 @@ export default function SchedulePickupPage() {
         })}
       </div>
 
-      <active.Component isAdmin={isAdmin} onChanged={loadSummary} />
+      <active.Component
+        isAdmin={canEditActive}
+        onChanged={loadSummary}
+        {...(active.key === 'slots' ? { canOverride: canStore } : {})}
+        {...(role === 'vendor' ? { storeOnly: true } : {})}
+      />
     </div>
   );
 }

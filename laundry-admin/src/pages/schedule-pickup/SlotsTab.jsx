@@ -11,7 +11,9 @@ const blankSlot = { label: '', startTime: '09:00', endTime: '11:00', maxBookings
  * Time slots customers choose from: times, weekdays, stores and how many pickups each takes per day, plus
  * date-specific capacity (more riders on a busy day, or 0 to mark a slot unavailable / full).
  */
-export default function SlotsTab({ isAdmin }) {
+// isAdmin gates the global slot windows (platform-owned). canOverride gates the per-date, per-store capacity
+// overrides, which a merchant may set for their own stores even though the slot windows are read-only to them.
+export default function SlotsTab({ isAdmin, canOverride = isAdmin }) {
   const { locations } = useLocations();
   const [slots, setSlots] = useState(null);
   const [overrides, setOverrides] = useState([]);
@@ -55,7 +57,8 @@ export default function SlotsTab({ isAdmin }) {
 
   return (
     <div className="space-y-4">
-      {!isAdmin && <ReadOnlyNote />}
+      {!isAdmin && !canOverride && <ReadOnlyNote />}
+      {!isAdmin && canOverride && <ReadOnlyNote>The time-slot windows below are set by the platform. You can adjust capacity for specific dates at your stores.</ReadOnlyNote>}
       <Card
         title="Time slots"
         subtitle="Customers see active slots for the chosen date and store; a full slot is shown but can't be booked."
@@ -115,7 +118,7 @@ export default function SlotsTab({ isAdmin }) {
       <Card
         title="Capacity on specific dates"
         subtitle="Overrides the slot's normal capacity for one date. 0 marks the slot unavailable (shown as closed)."
-        actions={isAdmin && <button onClick={() => setOverrideForm(true)} className="flex items-center gap-1.5 px-3 py-2 border rounded-lg text-sm text-gray-700 hover:bg-gray-50"><HiOutlinePlus className="w-4 h-4" /> Set date capacity</button>}
+        actions={canOverride && <button onClick={() => setOverrideForm(true)} className="flex items-center gap-1.5 px-3 py-2 border rounded-lg text-sm text-gray-700 hover:bg-gray-50"><HiOutlinePlus className="w-4 h-4" /> Set date capacity</button>}
       >
         {overrides.length === 0 ? <Empty>No date-specific capacity set.</Empty> : (
           <ul className="divide-y">
@@ -124,7 +127,7 @@ export default function SlotsTab({ isAdmin }) {
                 <span className="w-28 font-medium text-gray-800">{prettyDay(o.date)}</span>
                 <span className="flex-1 text-gray-600">{o.timeSlot?.label} · {o.location?.name || 'All stores'}{o.reason ? ` · ${o.reason}` : ''}</span>
                 <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${o.maxBookings === 0 ? 'bg-red-50 text-red-600' : 'bg-blue-50 text-blue-600'}`}>{o.maxBookings === 0 ? 'Unavailable' : `${o.maxBookings} pickups`}</span>
-                {isAdmin && <button onClick={() => removeOverride(o)} className="p-1.5 text-gray-400 hover:text-red-500" aria-label="Remove override"><HiOutlineTrash className="w-4 h-4" /></button>}
+                {canOverride && <button onClick={() => removeOverride(o)} className="p-1.5 text-gray-400 hover:text-red-500" aria-label="Remove override"><HiOutlineTrash className="w-4 h-4" /></button>}
               </li>
             ))}
           </ul>
@@ -132,7 +135,7 @@ export default function SlotsTab({ isAdmin }) {
       </Card>
 
       {editing && <SlotDialog slot={editing.id ? editing : null} locations={locations} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
-      {overrideForm && <OverrideDialog slots={slots} locations={locations} onClose={() => setOverrideForm(false)} onSaved={() => { setOverrideForm(false); load(); }} />}
+      {overrideForm && <OverrideDialog slots={slots} locations={locations} storeOnly={!isAdmin} onClose={() => setOverrideForm(false)} onSaved={() => { setOverrideForm(false); load(); }} />}
     </div>
   );
 }
@@ -215,9 +218,10 @@ function SlotDialog({ slot, locations, onClose, onSaved }) {
   );
 }
 
-function OverrideDialog({ slots, locations, onClose, onSaved }) {
+function OverrideDialog({ slots, locations, storeOnly = false, onClose, onSaved }) {
   const tomorrow = addDays(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }), 1);
-  const [form, setForm] = useState({ timeSlotId: slots.find(s => s.isActive)?.id || '', date: tomorrow, locationId: '', maxBookings: '0', reason: '' });
+  // A merchant must pick one of their own stores (the platform-wide "All stores" default is admin-only).
+  const [form, setForm] = useState({ timeSlotId: slots.find(s => s.isActive)?.id || '', date: tomorrow, locationId: storeOnly ? (locations[0]?.id || '') : '', maxBookings: '0', reason: '' });
   const [busy, setBusy] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -232,7 +236,7 @@ function OverrideDialog({ slots, locations, onClose, onSaved }) {
   };
 
   return (
-    <Modal title="Capacity on a date" onClose={onClose} footer={<><GhostButton onClick={onClose}>Cancel</GhostButton><PrimaryButton busy={busy} disabled={!form.timeSlotId || !form.date} onClick={save}>Save</PrimaryButton></>}>
+    <Modal title="Capacity on a date" onClose={onClose} footer={<><GhostButton onClick={onClose}>Cancel</GhostButton><PrimaryButton busy={busy} disabled={!form.timeSlotId || !form.date || (storeOnly && !form.locationId)} onClick={save}>Save</PrimaryButton></>}>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Time slot" className="col-span-2">
           <select value={form.timeSlotId} onChange={(e) => set('timeSlotId', e.target.value)} className={inputClass}>
@@ -242,7 +246,7 @@ function OverrideDialog({ slots, locations, onClose, onSaved }) {
         <Field label="Date"><input type="date" min={tomorrow} value={form.date} onChange={(e) => set('date', e.target.value)} className={inputClass} /></Field>
         <Field label="Store">
           <select value={form.locationId} onChange={(e) => set('locationId', e.target.value)} className={inputClass}>
-            <option value="">All stores</option>
+            {!storeOnly && <option value="">All stores</option>}
             {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
         </Field>
