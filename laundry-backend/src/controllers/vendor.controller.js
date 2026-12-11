@@ -48,13 +48,17 @@ const getDashboard = async (req, res, next) => {
     const where = scopeWhere(req);
     const today = startOfIndiaDay();
 
-    const [totalOrders, todayOrders, pendingOrders, paid, refunds, byStatusRows] = await Promise.all([
+    const [totalOrders, todayOrders, pendingOrders, paid, refunds, byStatusRows, customers, drivers] = await Promise.all([
       Booking.count({ where }),
       Booking.count({ where: { ...where, created_at: { [Op.gte]: today } } }),
       Booking.count({ where: { ...where, status: { [Op.in]: ACTIVE_STATUSES } } }),
       Booking.findOne({ where: { ...where, paymentStatus: 'paid' }, attributes: [[fn('COALESCE', fn('SUM', col('total')), 0), 'sum'], [fn('COUNT', col('id')), 'count']], raw: true }),
       Booking.findOne({ where: { ...where, paymentStatus: 'refunded' }, attributes: [[fn('COALESCE', fn('SUM', col('total')), 0), 'sum'], [fn('COUNT', col('id')), 'count']], raw: true }),
       Booking.findAll({ where, attributes: ['status', [fn('COUNT', col('id')), 'count']], group: ['status'], raw: true }),
+      // Total Users = customers who have ordered from this merchant (distinct across its bookings).
+      Booking.count({ where: { ...where, userId: { [Op.ne]: null } }, distinct: true, col: 'userId' }),
+      // Active Drivers = this merchant's delivery boys.
+      User.count({ where: { role: 'driver', isActive: true, ...vendorFilter(req) } }),
     ]);
 
     const byStatus = {};
@@ -84,6 +88,8 @@ const getDashboard = async (req, res, next) => {
       orders: { total: totalOrders, today: todayOrders, pending: pendingOrders },
       revenue: Math.round(Number(paid.sum) * 100) / 100,
       paidOrders: Number(paid.count),
+      customers,
+      drivers,
       refunds: { count: Number(refunds.count), amount: Math.round(Number(refunds.sum) * 100) / 100 },
       byStatus,
       week,

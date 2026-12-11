@@ -9,6 +9,7 @@ import {
   HiOutlineRefresh, HiOutlineCalendar, HiOutlineInboxIn, HiOutlineUsers, HiOutlineTag,
   HiOutlineCollection, HiOutlineSparkles, HiOutlineUserGroup, HiOutlineCreditCard,
   HiOutlineLocationMarker, HiOutlineCash, HiOutlineCog, HiOutlinePrinter, HiOutlineDocumentText,
+  HiOutlineStar,
 } from 'react-icons/hi';
 import logoWordmark from '../assets/brand/logo_wordmark.png';
 import logoMark from '../assets/brand/logo_mark.png';
@@ -40,6 +41,7 @@ const navSections = [
     { path: '/vendor/stores', label: 'Stores', icon: HiOutlineOfficeBuilding },
     { path: '/vendor/staff', label: 'Staff', icon: HiOutlineUserGroup },
     { path: '/vendor/wallet-packages', label: 'Wallet Packages', icon: HiOutlineCreditCard },
+    { path: '/vendor/subscriptions', label: 'Subscriptions', icon: HiOutlineStar },
     { path: '/vendor/promos', label: 'Promotions', icon: HiOutlineGift },
     { path: '/vendor/pincodes', label: 'Serviceable Areas', icon: HiOutlineLocationMarker },
   ] },

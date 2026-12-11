@@ -4,6 +4,7 @@ import { vendorApi } from '../../api/vendor';
 import { rupees, statusLabel, statusBadge } from '../../utils/orderStatus';
 import {
   HiOutlineShoppingBag, HiOutlineClock, HiOutlineCash, HiOutlineReceiptRefund, HiChevronRight, HiOutlineCurrencyRupee,
+  HiOutlineUsers, HiOutlineTruck, HiOutlineDesktopComputer, HiOutlineDeviceMobile, HiOutlineCalendar,
 } from 'react-icons/hi';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 
@@ -29,8 +30,22 @@ function StatCard({ to, label, value, hint, icon: Icon, tone }) {
   return to ? <Link to={to} className={cls}>{body}</Link> : <div className={cls}>{body}</div>;
 }
 
+function SplitCard({ to, tone, accent, icon: Icon, title, big, sub }) {
+  return (
+    <Link to={to} className={`group block bg-white rounded-xl shadow-sm p-4 border-l-4 ${tone} transition-all hover:shadow-md hover:-translate-y-0.5`}>
+      <div className="flex items-center justify-between mb-1">
+        <span className={`flex items-center gap-2 text-xs font-medium ${accent}`}><Icon className="w-4 h-4" />{title}</span>
+        <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-gray-400 group-hover:text-primary transition-colors">View <HiChevronRight className="w-3.5 h-3.5" /></span>
+      </div>
+      <p className="text-xl font-bold text-gray-800">{big}</p>
+      <p className="text-xs text-gray-400">{sub}</p>
+    </Link>
+  );
+}
+
 export default function VendorDashboardPage() {
   const [stats, setStats] = useState(null);
+  const [pos, setPos] = useState(null);
   const [balance, setBalance] = useState(null);
   const [ent, setEnt] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -39,11 +54,13 @@ export default function VendorDashboardPage() {
     let alive = true;
     Promise.all([
       vendorApi.dashboard().then((r) => r.data).catch(() => null),
+      vendorApi.posStats().then((r) => r.data).catch(() => null),
       vendorApi.balance().then((r) => r.data).catch(() => null),
       vendorApi.entitlements().then((r) => r.data).catch(() => null),
-    ]).then(([d, b, e]) => {
+    ]).then(([d, p, b, e]) => {
       if (!alive) return;
       setStats(d);
+      setPos(p);
       setBalance(b);
       setEnt(e);
       setLoading(false);
@@ -61,15 +78,47 @@ export default function VendorDashboardPage() {
   const week = stats.week || [];
   const hasWeek = week.some((d) => d.online || d.offline);
 
+  // Online vs store (POS) split — mirrors the admin dashboard; derived the same way.
+  const offline = pos || {};
+  const onlineOrders = Math.max(0, (orders.total || 0) - (offline.totalOfflineOrders || 0));
+  const onlineRevenue = Math.max(0, (stats.revenue || 0) - (offline.offlineRevenue || 0));
+  const methods = [
+    { key: 'cash', label: 'Cash', value: offline.paymentBreakdown?.cash || 0 },
+    { key: 'upi', label: 'UPI', value: offline.paymentBreakdown?.upi || 0 },
+    { key: 'card', label: 'Card', value: offline.paymentBreakdown?.card || 0 },
+  ];
+
   return (
     <div>
       <h2 className="text-2xl font-bold text-gray-800 mb-6">Dashboard</h2>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard to="/vendor/orders" label="Total Orders" value={orders.total ?? 0} hint={`${orders.today ?? 0} today`} icon={HiOutlineShoppingBag} tone="bg-blue-50 text-blue-600" />
-        <StatCard to="/vendor/orders" label="Active Orders" value={orders.pending ?? 0} hint="in progress" icon={HiOutlineClock} tone="bg-amber-50 text-amber-600" />
-        <StatCard to="/vendor/orders?payment=paid" label="Revenue (paid)" value={rupees(stats.revenue || 0)} hint={`${stats.paidOrders ?? 0} paid orders`} icon={HiOutlineCash} tone="bg-green-50 text-green-600" />
-        <StatCard label="Refunds" value={rupees(stats.refunds?.amount || 0)} hint={`${stats.refunds?.count ?? 0} refunded`} icon={HiOutlineReceiptRefund} tone="bg-rose-50 text-rose-600" />
+        <StatCard to="/vendor/orders?payment=paid" label="Total Revenue" value={rupees(stats.revenue || 0)} hint={`${stats.paidOrders ?? 0} paid orders`} icon={HiOutlineCash} tone="bg-yellow-50 text-yellow-600" />
+        <StatCard to="/vendor/users" label="Total Users" value={stats.customers ?? 0} hint="customers" icon={HiOutlineUsers} tone="bg-green-50 text-green-600" />
+        <StatCard to="/vendor/delivery-boys" label="Active Drivers" value={stats.drivers ?? 0} hint="delivery boys" icon={HiOutlineTruck} tone="bg-purple-50 text-purple-600" />
+      </div>
+
+      {/* Online vs store (POS) — same split as the admin dashboard */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <SplitCard to="/vendor/orders?type=online" tone="border-blue-400" accent="text-blue-600" icon={HiOutlineDeviceMobile} title="ONLINE"
+          big={`${onlineOrders} orders`} sub={`${rupees(onlineRevenue)} revenue`} />
+        <SplitCard to="/vendor/pos" tone="border-orange-400" accent="text-orange-600" icon={HiOutlineDesktopComputer} title="OFFLINE (POS)"
+          big={`${offline.totalOfflineOrders ?? 0} orders`} sub={`${rupees(offline.offlineRevenue || 0)} revenue`} />
+        <SplitCard to="/vendor/pos" tone="border-green-400" accent="text-green-600" icon={HiOutlineCalendar} title="TODAY (OFFLINE)"
+          big={`${offline.todayOfflineOrders ?? 0}`} sub="orders taken at counter" />
+        <SplitCard to="/vendor/orders?payment=pending" tone="border-red-400" accent="text-red-600" icon={HiOutlineClock} title="PENDING PAYMENTS"
+          big={`${offline.pendingPayments ?? 0}`} sub="pay later orders" />
+      </div>
+
+      {/* Store-order payment breakdown */}
+      <div className="grid grid-cols-3 gap-4 mb-6">
+        {methods.map((m) => (
+          <div key={m.key} className="bg-white rounded-xl shadow-sm p-4 text-center">
+            <p className="text-xs text-gray-500">{m.label}</p>
+            <p className="text-lg font-bold text-gray-800">{m.value}</p>
+          </div>
+        ))}
       </div>
 
       <div className="bg-white rounded-xl shadow-sm p-5 mb-6">
@@ -95,7 +144,14 @@ export default function VendorDashboardPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 bg-white rounded-xl shadow-sm p-5">
-          <h3 className="font-semibold text-gray-800 mb-4">Orders by status</h3>
+          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+            <h3 className="font-semibold text-gray-800">Orders by status</h3>
+            <p className="text-xs text-gray-400 inline-flex items-center gap-1">
+              <HiOutlineClock className="w-3.5 h-3.5" />{orders.pending ?? 0} active
+              <span className="mx-1 text-gray-300">·</span>
+              <HiOutlineReceiptRefund className="w-3.5 h-3.5" />{stats.refunds?.count ?? 0} refunds ({rupees(stats.refunds?.amount || 0)})
+            </p>
+          </div>
           {statusData.length === 0 ? (
             <p className="text-sm text-gray-400 py-10 text-center">No orders yet.</p>
           ) : (

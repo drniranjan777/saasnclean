@@ -87,6 +87,14 @@ Service.addHook('beforeValidate', defaultCatalogueVendor);
 FAQ.addHook('beforeValidate', defaultCatalogueVendor);
 ServiceablePincode.addHook('beforeValidate', defaultCatalogueVendor);
 
+// MV-6: customer subscription (wash) plans are per-merchant; a bought subscription is tagged with the plan's vendor.
+Vendor.hasMany(SubscriptionPlan, { foreignKey: 'vendor_id', as: 'subscriptionPlans' });
+SubscriptionPlan.belongsTo(Vendor, { foreignKey: 'vendor_id', as: 'vendor' });
+Vendor.hasMany(UserSubscription, { foreignKey: 'vendor_id', as: 'userSubscriptions' });
+UserSubscription.belongsTo(Vendor, { foreignKey: 'vendor_id', as: 'vendor' });
+SubscriptionPlan.addHook('beforeValidate', defaultCatalogueVendor);
+UserSubscription.addHook('beforeValidate', defaultCatalogueVendor);
+
 // SaaS subscription: a vendor is on at most one plan; a plan has many subscribed vendors.
 Vendor.hasOne(VendorSubscription, { foreignKey: 'vendor_id', as: 'subscription' });
 VendorSubscription.belongsTo(Vendor, { foreignKey: 'vendor_id', as: 'vendor' });

@@ -8,6 +8,11 @@ const SubscriptionPlan = sequelize.define('SubscriptionPlan', {
     defaultValue: DataTypes.UUIDV4,
     primaryKey: true,
   },
+  vendorId: {
+    type: DataTypes.UUID,
+    allowNull: true, // the merchant that offers this plan (MV-6); defaulted to NCLEAN by a model hook
+    field: 'vendor_id',
+  },
   name: {
     type: DataTypes.STRING,
     allowNull: false, // Basic, Starter, Standard, Platinum
@@ -74,6 +79,11 @@ const UserSubscription = sequelize.define('UserSubscription', {
     type: DataTypes.UUID,
     allowNull: false,
     field: 'user_id',
+  },
+  vendorId: {
+    type: DataTypes.UUID,
+    allowNull: true, // the merchant whose plan was bought (MV-6); stamped from the plan on subscribe
+    field: 'vendor_id',
   },
   planId: {
     type: DataTypes.UUID,

@@ -176,6 +176,8 @@ const createPlan = async (req, res, next) => {
     if (!name || !price) return sendError(res, 422, 'Name and price are required');
 
     const plan = await SubscriptionPlan.create({
+      // Stamp the caller's vendor; a platform admin (no scope) falls through to NCLEAN via the model hook.
+      vendorId: scopedVendorId(req) || undefined,
       name, price, duration: duration || 30, durationType: durationType || 'month',
       description, features: features || [], freeDelivery: freeDelivery || false,
       discountPercent: discountPercent || 0, trialDays: trialDays || 0, isActive: true,
@@ -189,7 +191,7 @@ const createPlan = async (req, res, next) => {
 const updatePlan = async (req, res, next) => {
   try {
     const plan = await SubscriptionPlan.findByPk(req.params.id);
-    if (!plan) return sendError(res, 404, 'Plan not found');
+    if (!plan || !canAccessVendor(req, plan.vendorId)) return sendError(res, 404, 'Plan not found');
 
     const { name, price, duration, durationType, description, features, freeDelivery, discountPercent, trialDays, isActive } = req.body;
     await plan.update({ name, price, duration, durationType, description, features, freeDelivery, discountPercent, trialDays, isActive });
@@ -202,7 +204,7 @@ const updatePlan = async (req, res, next) => {
 const deletePlan = async (req, res, next) => {
   try {
     const plan = await SubscriptionPlan.findByPk(req.params.id);
-    if (!plan) return sendError(res, 404, 'Plan not found');
+    if (!plan || !canAccessVendor(req, plan.vendorId)) return sendError(res, 404, 'Plan not found');
 
     await plan.destroy();
     return sendSuccess(res, 200, 'Plan deleted');

@@ -3,6 +3,15 @@ const { sendSuccess, sendError } = require('../utils/response');
 const { sequelize } = require('../config/db');
 const { currentSubscription } = require('../services/subscription.service');
 const { debitWallet } = require('./wallet.controller');
+const { scopedVendorId } = require('../utils/vendor-scope');
+const { resolveCatalogueVendorId } = require('../services/location.service');
+
+// The merchant whose plans this request concerns: a vendor/manager sees their own; a customer sees the
+// plans of the merchant they are ordering from (by location / pincode / default), like the catalogue.
+const subscriptionVendorId = async (req) => {
+  if (req.user && (req.user.role === 'vendor' || req.user.role === 'manager')) return scopedVendorId(req);
+  return resolveCatalogueVendorId(req);
+};
 
 const formatDate = (d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -18,8 +27,9 @@ const plansUsed = async (userId, transaction) => {
  */
 const getPlans = async (req, res, next) => {
   try {
+    const vendorId = await subscriptionVendorId(req);
     const plans = await SubscriptionPlan.findAll({
-      where: { isActive: true },
+      where: { isActive: true, ...(vendorId ? { vendorId } : {}) },
       order: [['sortOrder', 'ASC'], ['price', 'ASC']],
     });
 
@@ -96,6 +106,7 @@ const subscribe = async (req, res, next) => {
     const subscription = await UserSubscription.create({
       userId: req.user.id,
       planId,
+      vendorId: plan.vendorId, // tag the subscription with the merchant whose plan was bought
       status: isTrial ? 'trial' : 'active',
       startDate,
       endDate,

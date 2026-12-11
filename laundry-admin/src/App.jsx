@@ -126,6 +126,8 @@ export default function App() {
         <Route path="users" element={<UsersPage />} />
         <Route path="wallet-credits" element={<WalletCreditsPage />} />
         <Route path="wallet-packages" element={<WalletPackagesPage />} />
+        {/* MV-6 subscriptions — reuse the admin page, scoped per merchant. */}
+        <Route path="subscriptions" element={<SubscriptionsPage />} />
         {/* MV-4 settings cluster — reuse the admin pages, scoped per merchant (legal content stays platform). */}
         <Route path="services" element={<ServicesPage />} />
         <Route path="pincodes" element={<PincodesPage />} />

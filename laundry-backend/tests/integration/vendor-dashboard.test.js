@@ -60,6 +60,11 @@ beforeAll(async () => {
   created.users.push(manager.id);
   managerToken = generateToken({ id: manager.id, role: 'manager' });
 
+  // One delivery boy per vendor — the dashboard's Active Drivers tile must count only vendor A's.
+  const driverA = await User.create({ phone: phone(), role: 'driver', vendorId: vendorA.id, locationId: storeA.id, name: 'Driver A', isActive: true, isVerified: true });
+  const driverB = await User.create({ phone: phone(), role: 'driver', vendorId: vendorB.id, locationId: storeB.id, name: 'Driver B', isActive: true, isVerified: true });
+  created.users.push(driverA.id, driverB.id);
+
   orderA1 = await mkOrder(storeA.id, { paymentStatus: 'paid', total: 300 });
   await mkOrder(storeA.id, { status: 'confirmed' });
   orderB = await mkOrder(storeB.id);
@@ -92,6 +97,12 @@ describe('Context & dashboard', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.orders.total).toBe(2); // only vendor A's two orders
     expect(res.body.data.revenue).toBe(300);    // the one paid order
+  });
+
+  it('counts customers and drivers scoped to the vendor (parity tiles)', async () => {
+    const res = await as(ownerToken).get('/vendor/dashboard');
+    expect(typeof res.body.data.customers).toBe('number');
+    expect(res.body.data.drivers).toBe(1); // vendor A's one delivery boy, not vendor B's
   });
 
   it('includes a 7-day orders trend scoped to the vendor (MV-5 parity)', async () => {

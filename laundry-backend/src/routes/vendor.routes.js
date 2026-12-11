@@ -154,6 +154,13 @@ router.post('/packages', ownerOnly, adminManage.createPackage);
 router.put('/packages/:id', ownerOnly, adminManage.updatePackage);
 router.delete('/packages/:id', ownerOnly, adminManage.deletePackage);
 
+// Subscription (wash) plans (MV-6): the merchant's own plans. The admin page's /admin/plans CRUD is
+// rewritten to /vendor/plans; its plan list reuses GET /subscriptions/plans, which scopes to the caller's
+// vendor. createPlan/updatePlan/deletePlan stamp and guard the caller's vendor.
+router.post('/plans', ownerOnly, adminManage.createPlan);
+router.put('/plans/:id', ownerOnly, adminManage.updatePlan);
+router.delete('/plans/:id', ownerOnly, adminManage.deletePlan);
+
 // Wallet Credits: grant/reverse credit for the merchant's own customers; each credit is tagged with the
 // merchant, and the history shows only credits it funded. Bulk credit targets the merchant's customers only.
 router.get('/wallet/credit-history', adminWallet.getCreditHistory);
