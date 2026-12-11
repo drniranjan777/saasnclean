@@ -14,10 +14,8 @@ import {
 import logoWordmark from '../assets/brand/logo_wordmark.png';
 import logoMark from '../assets/brand/logo_mark.png';
 
-// The merchant portal mirrors the operations panel's feature set, scoped to this merchant.
-// Items flagged `soon` are placeholders for later merchant-parity phases and render disabled;
-// each phase turns its items into live links as the scoped pages land. Integrations (payment /
-// SMS keys) is deliberately absent — it stays in the Platform (super-admin) console.
+// The merchant portal has the full operations feature set, scoped to this merchant. Payment gateway and
+// OTP/SMS settings are deliberately absent — they are managed only in the Platform (super-admin) console.
 const navSections = [
   { title: 'Operations', items: [
     { path: '/vendor', label: 'Dashboard', icon: HiOutlineHome, end: true },
@@ -99,13 +97,7 @@ function LayoutShell({ auth }) {
           {navSections.map((section) => (
             <div key={section.title} className="mb-2">
               <p className="px-2 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider">{section.title}</p>
-              {section.items.map((item) => item.soon ? (
-                <div key={item.path} title="Coming in a later merchant-panel phase"
-                  className="flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-[13px] text-gray-400 cursor-not-allowed select-none mb-0.5">
-                  <span className="flex items-center gap-2.5 truncate"><item.icon className="w-[18px] h-[18px] flex-shrink-0" /><span className="truncate">{item.label}</span></span>
-                  <span className="text-[9px] font-semibold bg-gray-100 text-gray-400 px-1.5 py-0.5 rounded">SOON</span>
-                </div>
-              ) : (
+              {section.items.map((item) => (
                 <NavLink key={item.path} to={item.path} end={item.end} onClick={() => setSidebarOpen(false)}
                   className={({ isActive }) => `flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors mb-0.5 ${isActive ? 'bg-primary/10 text-secondary' : 'text-gray-600 hover:bg-gray-100'}`}>
                   <item.icon className="w-[18px] h-[18px] flex-shrink-0" />

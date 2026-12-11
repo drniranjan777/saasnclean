@@ -35,7 +35,6 @@ const navSections = [
   { title: 'Settings', items: [
     { path: '/gst-settings', label: 'GST', icon: HiOutlineCog },
     { path: '/invoice-settings', label: 'Invoice & Printing', icon: HiOutlinePrinter, managerToo: true },
-    { path: '/integrations', label: 'Integrations', icon: HiOutlineKey },
     { path: '/content', label: 'Content & FAQ', icon: HiOutlineDocumentText },
   ]},
 ];

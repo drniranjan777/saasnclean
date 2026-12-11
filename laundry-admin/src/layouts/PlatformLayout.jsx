@@ -4,7 +4,7 @@ import { useAuth } from '../hooks/useAuth';
 import {
   HiOutlineViewGrid, HiOutlineOfficeBuilding, HiOutlineCreditCard, HiOutlineCurrencyRupee,
   HiOutlineGift, HiOutlineChartBar, HiOutlineLogout, HiOutlineMenu, HiOutlineX,
-  HiOutlineExternalLink, HiOutlineSparkles,
+  HiOutlineExternalLink, HiOutlineSparkles, HiOutlineKey,
 } from 'react-icons/hi';
 import logoMark from '../assets/brand/logo_mark.png';
 
@@ -18,6 +18,7 @@ const navItems = [
   { path: '/platform/finance', label: 'Finance & Payouts', icon: HiOutlineCurrencyRupee },
   { path: '/platform/offers', label: 'Platform Offers', icon: HiOutlineGift },
   { path: '/platform/reports', label: 'Reports', icon: HiOutlineChartBar },
+  { path: '/platform/integrations', label: 'Payment & OTP', icon: HiOutlineKey },
 ];
 
 export default function PlatformLayout() {

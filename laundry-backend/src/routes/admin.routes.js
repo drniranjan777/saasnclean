@@ -156,9 +156,11 @@ router.post('/invoices/backfill', billing.backfillInvoices);
 router.post('/bookings/:id/refund-credit', billing.refundCredit);
 
 // Integrations: Razorpay and Twilio (secrets encrypted, never returned)
-router.get('/integrations', settings.getIntegrations);
-router.put('/integrations/:provider', settings.saveIntegration);
-router.post('/integrations/:provider/test', settings.testIntegration);
+// Payment gateway + OTP/SMS secrets are a platform-owner concern — super admin only (managed from the
+// Platform console, never the vendor or the regular admin panel).
+router.get('/integrations', authorize('super_admin'), settings.getIntegrations);
+router.put('/integrations/:provider', authorize('super_admin'), settings.saveIntegration);
+router.post('/integrations/:provider/test', authorize('super_admin'), settings.testIntegration);
 
 // Vendors (tenants): onboarding and management by the platform admin
 router.get('/vendors', vendorAdmin.getVendors);

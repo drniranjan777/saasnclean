@@ -98,6 +98,8 @@ export default function App() {
         <Route path="finance" element={<PlatformFinancePage />} />
         <Route path="offers" element={<PlatformOffersPage />} />
         <Route path="reports" element={<PlatformReportsPage />} />
+        {/* Payment gateway + OTP/SMS secrets are a platform-owner concern — super admin only. */}
+        <Route path="integrations" element={<IntegrationsPage />} />
       </Route>
       <Route
         path="/vendor"
@@ -171,7 +173,6 @@ export default function App() {
         <Route path="billing/:id" element={<GarmentBillingPage />} />
         <Route path="invoice-settings" element={<InvoiceSettingsPage />} />
         <Route path="services" element={<AdminOnly><ServicesPage /></AdminOnly>} />
-        <Route path="integrations" element={<AdminOnly><IntegrationsPage /></AdminOnly>} />
       </Route>
     </Routes>
   );
