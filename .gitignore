@@ -1,0 +1,51 @@
+# ── Secrets ─────────────────────────────────────────────
+# Real environment files (keep .env.example, which has placeholders only)
+.env
+**/.env
+!.env.example
+!**/.env.example
+*.pem
+*.key
+*.keystore
+*.jks
+
+# ── Dependencies ────────────────────────────────────────
+node_modules/
+**/node_modules/
+.pub-cache/
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+
+# ── Build output / artifacts ────────────────────────────
+dist/
+**/dist/
+build/
+**/build/
+**/.next/
+**/out/
+**/coverage/
+**/ios/Pods/
+**/ios/.symlinks/
+
+# ── Large local-only dirs (not source) ──────────────────
+# Built mobile binaries and database/source backups stay out of the repo.
+/apk/
+*.apk
+*.aab
+/backups/
+
+# ── Logs ────────────────────────────────────────────────
+*.log
+logs/
+npm-debug.log*
+
+# ── OS / editor ─────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.iml
+.idea/
+*.swp
+
+# ── Claude Code local session state ─────────────────────
+.claude/settings.local.json

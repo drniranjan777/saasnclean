@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "laundry-backend",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--env-file=G:/Client-Project/Laundry-Client-App/SaaS-Laundry/laundry-backend/.env",
+        "G:/Client-Project/Laundry-Client-App/SaaS-Laundry/laundry-backend/server.js"
+      ],
+      "port": 5002
+    },
+    {
+      "name": "laundry-admin",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "G:/Client-Project/Laundry-Client-App/SaaS-Laundry/laundry-admin/node_modules/vite/bin/vite.js",
+        "G:/Client-Project/Laundry-Client-App/SaaS-Laundry/laundry-admin"
+      ],
+      "port": 5173
+    }
+  ]
+}

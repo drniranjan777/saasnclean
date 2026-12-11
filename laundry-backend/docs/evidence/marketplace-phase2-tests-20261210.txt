@@ -1,0 +1,478 @@
+npm notice run laundry-backend@1.0.0 npx
+npm notice run jest --runInBand
+(node:11236) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+PASS tests/integration/enhancement.test.js (8.071 s)
+  ● Console
+
+    console.warn
+      [WARN] 2026-12-10T09:56:05.789Z - Razorpay webhook with an invalid signature was rejected {}
+
+    [0m [90m  7 |[39m   }[33m,[39m
+     [90m  8 |[39m   warn[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+    [31m[1m>[22m[39m[90m  9 |[39m     console[33m.[39mwarn([32m`[WARN] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m
+     [90m    |[39m             [31m[1m^[22m[39m
+     [90m 10 |[39m   }[33m,[39m
+     [90m 11 |[39m   debug[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+     [90m 12 |[39m     [36mif[39m (process[33m.[39menv[33m.[39m[33mNODE_ENV[39m [33m===[39m [32m'development'[39m) {[0m
+
+      at Object.warn (src/utils/logger.js:9:13)
+      at warn (src/controllers/webhook.controller.js:77:12)
+      at Layer.handle [as handle_request] (node_modules/express/lib/router/layer.js:95:5)
+      at next (node_modules/express/lib/router/route.js:149:13)
+      at node_modules/body-parser/lib/read.js:137:5
+      at invokeCallback (node_modules/raw-body/index.js:238:16)
+      at done (node_modules/raw-body/index.js:227:7)
+      at IncomingMessage.onEnd (node_modules/raw-body/index.js:287:7)
+
+    console.log
+      [INFO] 2026-12-10T09:56:05.973Z - [DEV] OTP for 9254652543: 6058 {}
+
+      at Object.log [as info] (src/utils/logger.js:3:13)
+
+    console.error
+      [ERROR] 2026-12-10T09:56:06.010Z - Invalid OTP. 4 attempts remaining. {
+        stack: 'Error: Invalid OTP. 4 attempts remaining.\n' +
+          '    at Object.verifyOtp (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\services\\auth.service.js:169:19)\n' +
+          '    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n' +
+          '    at verifyOtp (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\controllers\\auth.controller.js:23:20)'
+      }
+
+    [0m [90m 4 |[39m   }[33m,[39m
+     [90m 5 |[39m   error[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+    [31m[1m>[22m[39m[90m 6 |[39m     console[33m.[39merror([32m`[ERROR] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m
+     [90m   |[39m             [31m[1m^[22m[39m
+     [90m 7 |[39m   }[33m,[39m
+     [90m 8 |[39m   warn[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+     [90m 9 |[39m     console[33m.[39mwarn([32m`[WARN] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m[0m
+
+      at Object.error (src/utils/logger.js:6:13)
+      at error (src/middlewares/error.middleware.js:4:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:71:5)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at node_modules/express/lib/router/index.js:646:15
+      at next (node_modules/express/lib/router/index.js:265:14)
+      at node_modules/express/lib/router/index.js:646:15
+      at next (node_modules/express/lib/router/index.js:265:14)
+      at next (node_modules/express/lib/router/route.js:141:14)
+      at next (src/controllers/auth.controller.js:26:5)
+
+    console.error
+      [ERROR] 2026-12-10T09:56:06.046Z - No OTP requested. Please request a new OTP. {
+        stack: 'Error: No OTP requested. Please request a new OTP.\n' +
+          '    at Object.verifyOtp (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\services\\auth.service.js:141:19)\n' +
+          '    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n' +
+          '    at verifyOtp (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\controllers\\auth.controller.js:23:20)'
+      }
+
+    [0m [90m 4 |[39m   }[33m,[39m
+     [90m 5 |[39m   error[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+    [31m[1m>[22m[39m[90m 6 |[39m     console[33m.[39merror([32m`[ERROR] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m
+     [90m   |[39m             [31m[1m^[22m[39m
+     [90m 7 |[39m   }[33m,[39m
+     [90m 8 |[39m   warn[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+     [90m 9 |[39m     console[33m.[39mwarn([32m`[WARN] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m[0m
+
+      at Object.error (src/utils/logger.js:6:13)
+      at error (src/middlewares/error.middleware.js:4:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:71:5)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at node_modules/express/lib/router/index.js:646:15
+      at next (node_modules/express/lib/router/index.js:265:14)
+      at node_modules/express/lib/router/index.js:646:15
+      at next (node_modules/express/lib/router/index.js:265:14)
+      at next (node_modules/express/lib/router/route.js:141:14)
+      at next (src/controllers/auth.controller.js:26:5)
+
+    console.error
+      [ERROR] 2026-12-10T09:56:06.060Z - OTP requested but no SMS provider is enabled (Settings → Integrations → Twilio) {}
+
+    [0m [90m 4 |[39m   }[33m,[39m
+     [90m 5 |[39m   error[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+    [31m[1m>[22m[39m[90m 6 |[39m     console[33m.[39merror([32m`[ERROR] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m
+     [90m   |[39m             [31m[1m^[22m[39m
+     [90m 7 |[39m   }[33m,[39m
+     [90m 8 |[39m   warn[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+     [90m 9 |[39m     console[33m.[39mwarn([32m`[WARN] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m[0m
+
+      at Object.error (src/utils/logger.js:6:13)
+      at Object.error [as dispatchOtp] (src/services/sms.service.js:50:10)
+      at Object.dispatchOtp [as sendOtp] (src/services/auth.service.js:105:33)
+      at sendOtp (src/controllers/auth.controller.js:10:20)
+
+    console.error
+      [ERROR] 2026-12-10T09:56:06.063Z - OTP service is not available right now. Please try again later. {
+        stack: 'Error: OTP service is not available right now. Please try again later.\n' +
+          '    at Object.dispatchOtp (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\services\\sms.service.js:51:23)\n' +
+          '    at Object.dispatchOtp [as sendOtp] (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\services\\auth.service.js:105:33)\n' +
+          '    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n' +
+          '    at sendOtp (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\controllers\\auth.controller.js:10:20)'
+      }
+
+    [0m [90m 4 |[39m   }[33m,[39m
+     [90m 5 |[39m   error[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+    [31m[1m>[22m[39m[90m 6 |[39m     console[33m.[39merror([32m`[ERROR] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m
+     [90m   |[39m             [31m[1m^[22m[39m
+     [90m 7 |[39m   }[33m,[39m
+     [90m 8 |[39m   warn[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+     [90m 9 |[39m     console[33m.[39mwarn([32m`[WARN] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m[0m
+
+      at Object.error (src/utils/logger.js:6:13)
+      at error (src/middlewares/error.middleware.js:4:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:71:5)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at node_modules/express/lib/router/index.js:646:15
+      at next (node_modules/express/lib/router/index.js:265:14)
+      at node_modules/express/lib/router/index.js:646:15
+      at next (node_modules/express/lib/router/index.js:265:14)
+      at next (node_modules/express/lib/router/route.js:141:14)
+      at next (src/controllers/auth.controller.js:13:5)
+
+    console.error
+      [ERROR] 2026-12-10T09:56:06.087Z - This number isn't registered as a delivery partner. Please contact your store. {
+        stack: "Error: This number isn't registered as a delivery partner. Please contact your store.\n" +
+          '    at httpError (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\services\\auth.service.js:31:58)\n' +
+          '    at Object.httpError [as sendOtp] (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\services\\auth.service.js:99:11)\n' +
+          '    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n' +
+          '    at driverSendOtp (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\controllers\\driver.controller.js:245:20)'
+      }
+
+    [0m [90m 4 |[39m   }[33m,[39m
+     [90m 5 |[39m   error[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+    [31m[1m>[22m[39m[90m 6 |[39m     console[33m.[39merror([32m`[ERROR] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m
+     [90m   |[39m             [31m[1m^[22m[39m
+     [90m 7 |[39m   }[33m,[39m
+     [90m 8 |[39m   warn[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+     [90m 9 |[39m     console[33m.[39mwarn([32m`[WARN] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m[0m
+
+      at Object.error (src/utils/logger.js:6:13)
+      at error (src/middlewares/error.middleware.js:4:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:71:5)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at node_modules/express/lib/router/index.js:646:15
+      at next (node_modules/express/lib/router/index.js:265:14)
+      at node_modules/express/lib/router/index.js:646:15
+      at next (node_modules/express/lib/router/index.js:265:14)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at next (node_modules/express/lib/router/route.js:141:14)
+      at next (src/controllers/driver.controller.js:248:5)
+
+    console.error
+      [ERROR] 2026-12-10T09:56:06.107Z - This number isn't registered as a delivery partner. Please contact your store. {
+        stack: "Error: This number isn't registered as a delivery partner. Please contact your store.\n" +
+          '    at httpError (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\services\\auth.service.js:31:58)\n' +
+          '    at Object.httpError [as sendOtp] (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\services\\auth.service.js:99:11)\n' +
+          '    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n' +
+          '    at driverSendOtp (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\controllers\\driver.controller.js:245:20)'
+      }
+
+    [0m [90m 4 |[39m   }[33m,[39m
+     [90m 5 |[39m   error[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+    [31m[1m>[22m[39m[90m 6 |[39m     console[33m.[39merror([32m`[ERROR] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m
+     [90m   |[39m             [31m[1m^[22m[39m
+     [90m 7 |[39m   }[33m,[39m
+     [90m 8 |[39m   warn[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+     [90m 9 |[39m     console[33m.[39mwarn([32m`[WARN] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m[0m
+
+      at Object.error (src/utils/logger.js:6:13)
+      at error (src/middlewares/error.middleware.js:4:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:71:5)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at node_modules/express/lib/router/index.js:646:15
+      at next (node_modules/express/lib/router/index.js:265:14)
+      at node_modules/express/lib/router/index.js:646:15
+      at next (node_modules/express/lib/router/index.js:265:14)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at next (node_modules/express/lib/router/route.js:141:14)
+      at next (src/controllers/driver.controller.js:248:5)
+
+    console.error
+      [ERROR] 2026-12-10T09:56:06.123Z - This number isn't registered as a delivery partner. Please contact your store. {
+        stack: "Error: This number isn't registered as a delivery partner. Please contact your store.\n" +
+          '    at httpError (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\services\\auth.service.js:31:58)\n' +
+          '    at Object.httpError [as sendOtp] (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\services\\auth.service.js:99:11)\n' +
+          '    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n' +
+          '    at driverSendOtp (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\controllers\\driver.controller.js:245:20)'
+      }
+
+    [0m [90m 4 |[39m   }[33m,[39m
+     [90m 5 |[39m   error[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+    [31m[1m>[22m[39m[90m 6 |[39m     console[33m.[39merror([32m`[ERROR] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m
+     [90m   |[39m             [31m[1m^[22m[39m
+     [90m 7 |[39m   }[33m,[39m
+     [90m 8 |[39m   warn[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+     [90m 9 |[39m     console[33m.[39mwarn([32m`[WARN] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m[0m
+
+      at Object.error (src/utils/logger.js:6:13)
+      at error (src/middlewares/error.middleware.js:4:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:71:5)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at node_modules/express/lib/router/index.js:646:15
+      at next (node_modules/express/lib/router/index.js:265:14)
+      at node_modules/express/lib/router/index.js:646:15
+      at next (node_modules/express/lib/router/index.js:265:14)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at next (node_modules/express/lib/router/route.js:141:14)
+      at next (src/controllers/driver.controller.js:248:5)
+
+    console.error
+      [ERROR] 2026-12-10T09:56:06.140Z - This number isn't registered as a delivery partner. Please contact your store. {
+        stack: "Error: This number isn't registered as a delivery partner. Please contact your store.\n" +
+          '    at httpError (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\services\\auth.service.js:31:58)\n' +
+          '    at Object.httpError [as sendOtp] (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\services\\auth.service.js:99:11)\n' +
+          '    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n' +
+          '    at driverSendOtp (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\controllers\\driver.controller.js:245:20)'
+      }
+
+    [0m [90m 4 |[39m   }[33m,[39m
+     [90m 5 |[39m   error[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+    [31m[1m>[22m[39m[90m 6 |[39m     console[33m.[39merror([32m`[ERROR] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m
+     [90m   |[39m             [31m[1m^[22m[39m
+     [90m 7 |[39m   }[33m,[39m
+     [90m 8 |[39m   warn[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+     [90m 9 |[39m     console[33m.[39mwarn([32m`[WARN] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m[0m
+
+      at Object.error (src/utils/logger.js:6:13)
+      at error (src/middlewares/error.middleware.js:4:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:71:5)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at node_modules/express/lib/router/index.js:646:15
+      at next (node_modules/express/lib/router/index.js:265:14)
+      at node_modules/express/lib/router/index.js:646:15
+      at next (node_modules/express/lib/router/index.js:265:14)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at next (node_modules/express/lib/router/route.js:141:14)
+      at next (src/controllers/driver.controller.js:248:5)
+
+    console.error
+      [ERROR] 2026-12-10T09:56:06.158Z - This number isn't registered as a delivery partner. Please contact your store. {
+        stack: "Error: This number isn't registered as a delivery partner. Please contact your store.\n" +
+          '    at httpError (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\services\\auth.service.js:31:58)\n' +
+          '    at Object.httpError [as sendOtp] (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\services\\auth.service.js:99:11)\n' +
+          '    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n' +
+          '    at driverSendOtp (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\controllers\\driver.controller.js:245:20)'
+      }
+
+    [0m [90m 4 |[39m   }[33m,[39m
+     [90m 5 |[39m   error[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+    [31m[1m>[22m[39m[90m 6 |[39m     console[33m.[39merror([32m`[ERROR] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m
+     [90m   |[39m             [31m[1m^[22m[39m
+     [90m 7 |[39m   }[33m,[39m
+     [90m 8 |[39m   warn[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+     [90m 9 |[39m     console[33m.[39mwarn([32m`[WARN] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m[0m
+
+      at Object.error (src/utils/logger.js:6:13)
+      at error (src/middlewares/error.middleware.js:4:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:71:5)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at node_modules/express/lib/router/index.js:646:15
+      at next (node_modules/express/lib/router/index.js:265:14)
+      at node_modules/express/lib/router/index.js:646:15
+      at next (node_modules/express/lib/router/index.js:265:14)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at next (node_modules/express/lib/router/route.js:141:14)
+      at next (src/controllers/driver.controller.js:248:5)
+
+    console.error
+      [ERROR] 2026-12-10T09:56:06.172Z - This number isn't registered as a delivery partner. Please contact your store. {
+        stack: "Error: This number isn't registered as a delivery partner. Please contact your store.\n" +
+          '    at httpError (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\services\\auth.service.js:31:58)\n' +
+          '    at Object.httpError [as sendOtp] (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\services\\auth.service.js:99:11)\n' +
+          '    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n' +
+          '    at driverSendOtp (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\controllers\\driver.controller.js:245:20)'
+      }
+
+    [0m [90m 4 |[39m   }[33m,[39m
+     [90m 5 |[39m   error[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+    [31m[1m>[22m[39m[90m 6 |[39m     console[33m.[39merror([32m`[ERROR] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m
+     [90m   |[39m             [31m[1m^[22m[39m
+     [90m 7 |[39m   }[33m,[39m
+     [90m 8 |[39m   warn[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+     [90m 9 |[39m     console[33m.[39mwarn([32m`[WARN] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m[0m
+
+      at Object.error (src/utils/logger.js:6:13)
+      at error (src/middlewares/error.middleware.js:4:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:71:5)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at node_modules/express/lib/router/index.js:646:15
+      at next (node_modules/express/lib/router/index.js:265:14)
+      at node_modules/express/lib/router/index.js:646:15
+      at next (node_modules/express/lib/router/index.js:265:14)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at next (node_modules/express/lib/router/route.js:141:14)
+      at next (src/controllers/driver.controller.js:248:5)
+
+PASS tests/integration/marketplace.test.js
+  ● Console
+
+    console.error
+      [ERROR] 2026-12-10T09:56:09.070Z - This coupon is not valid for this store {
+        stack: 'Error: This coupon is not valid for this store\n' +
+          '    at promoError (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\controllers\\promocode.controller.js:76:17)\n' +
+          '    at promoError (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\controllers\\promocode.controller.js:104:44)\n' +
+          '    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n' +
+          '    at applyPromoCode (G:\\Client-Project\\Laundry-Client-App\\SaaS-Laundry\\laundry-backend\\src\\controllers\\promocode.controller.js:177:33)'
+      }
+
+    [0m [90m 4 |[39m   }[33m,[39m
+     [90m 5 |[39m   error[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+    [31m[1m>[22m[39m[90m 6 |[39m     console[33m.[39merror([32m`[ERROR] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m
+     [90m   |[39m             [31m[1m^[22m[39m
+     [90m 7 |[39m   }[33m,[39m
+     [90m 8 |[39m   warn[33m:[39m (message[33m,[39m meta [33m=[39m {}) [33m=>[39m {
+     [90m 9 |[39m     console[33m.[39mwarn([32m`[WARN] ${new Date().toISOString()} - ${message}`[39m[33m,[39m meta)[33m;[39m[0m
+
+      at Object.error (src/utils/logger.js:6:13)
+      at error (src/middlewares/error.middleware.js:4:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:71:5)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at Layer.handle_error (node_modules/express/lib/router/layer.js:67:12)
+      at trim_prefix (node_modules/express/lib/router/index.js:326:13)
+      at node_modules/express/lib/router/index.js:286:9
+      at router.process_params (node_modules/express/lib/router/index.js:346:12)
+      at next (node_modules/express/lib/router/index.js:280:10)
+      at node_modules/express/lib/router/index.js:646:15
+      at Immediate.next (node_modules/express/lib/router/index.js:265:14)
+      at Immediate._onImmediate (node_modules/express/lib/router/index.js:646:15)
+
+PASS tests/integration/vendor.test.js
+PASS tests/integration/order.test.js
+PASS tests/unit/auth.test.js
+
+Test Suites: 5 passed, 5 total
+Tests:       102 passed, 102 total
+Snapshots:   0 total
+Time:        12.906 s, estimated 13 s
+Ran all test suites.
+Jest did not exit one second after the test run has completed.
+
+'This usually means that there are asynchronous operations that weren't stopped in your tests. Consider running Jest with `--detectOpenHandles` to troubleshoot this issue.

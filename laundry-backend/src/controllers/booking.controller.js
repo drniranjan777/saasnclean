@@ -1,0 +1,628 @@
+const { TimeSlot, Booking, BookingItem } = require('../models/booking.model');
+const { CartItem } = require('../models/cart.model');
+const { Item } = require('../models/category.model');
+const Address = require('../models/address.model');
+const User = require('../models/user.model');
+const { sendSuccess, sendError } = require('../utils/response');
+const { sequelize } = require('../config/db');
+const { generateOrderNumber, canChangeStatus } = require('../utils/helpers');
+const { Op } = require('sequelize');
+const { calculatePromoDiscount, markPromoUsed } = require('./promocode.controller');
+const { debitWallet, refundToWallet } = require('./wallet.controller');
+const { findLocationByPincode, getPriceOverrides, priceAt } = require('../services/location.service');
+const { canAccessLocation } = require('../utils/location-scope');
+const { Location } = require('../models/location.model');
+const Vendor = require('../models/vendor.model');
+const paymentService = require('../services/payment.service');
+const { failureSummaries, recordStaffEvent, customerTimeline } = require('./booking-event.controller');
+const { memberBenefits, memberDiscountOn } = require('../services/subscription.service');
+const { staffOrderFilters } = require('../utils/booking-filters');
+const { listDates, listSlots, assertBookable } = require('../services/pickup-availability.service');
+const { ruleFor, chargesFor } = require('../services/delivery-charge.service');
+const { ORDER_STATUS, ORDER_STATUS_BACKWARD } = require('../utils/constants');
+const ledger = require('../services/payment-ledger.service');
+const { issueInvoice, invoiceBlocker, invoiceView } = require('../services/invoice.service');
+const { Invoice } = require('../models/billing.model');
+const { toPaise } = require('../utils/money');
+const logger = require('../utils/logger');
+
+/** Issue an order's invoice after its transaction commits; a failure is logged, never fails the order */
+const autoInvoice = async (booking) => {
+  if (invoiceBlocker(booking)) return null;
+  try {
+    return (await issueInvoice(booking.id)).invoice;
+  } catch (error) {
+    logger.warn(`Invoice for order ${booking.orderNumber} not issued: ${error.message}`);
+    return null;
+  }
+};
+
+/**
+ * GET /api/v1/bookings/available-dates[?addressId=|?pincode=]
+ * Bookable pickup dates for the customer's store: the admin's booking window (tomorrow onward by default),
+ * working days and holidays (see pickup-availability.service). Each: { date, day, display }.
+ */
+const getAvailableDates = async (req, res, next) => {
+  try {
+    const location = await resolveSlotLocation(req);
+    const { dates } = await listDates(location);
+    return sendSuccess(res, 200, 'Available dates fetched', dates
+      .filter(d => d.available)
+      .map(d => ({ date: d.date, day: d.day, display: d.display })));
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Store whose pickup slots a customer is shown: the one serving ?addressId, else ?pincode,
+ * else the customer's default address (as the cart does). null when none applies.
+ */
+const resolveSlotLocation = async (req) => {
+  if (!req.query.addressId && req.query.pincode) return findLocationByPincode(req.query.pincode);
+  const address = await Address.findOne({
+    where: req.query.addressId ? { id: req.query.addressId, userId: req.user.id } : { userId: req.user.id, isDefault: true },
+  });
+  return address ? findLocationByPincode(address.pincode) : null;
+};
+
+/**
+ * GET /api/v1/bookings/time-slots?date=2025-04-10[&addressId=...|&pincode=...]
+ * Time slots offered on a date at the customer's store (the slot's weekdays and stores, store capacity and the
+ * date's capacity overrides), with availability. Without a store, orders with no store are counted.
+ */
+const getTimeSlots = async (req, res, next) => {
+  try {
+    const { date } = req.query;
+    if (!date) return sendError(res, 400, 'Date is required');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return sendError(res, 400, 'Date must be YYYY-MM-DD');
+
+    const location = await resolveSlotLocation(req);
+    const slots = await listSlots(date, location);
+    return sendSuccess(res, 200, 'Time slots fetched', slots.map(({ slot, ...s }) => ({
+      ...slot.toJSON(),
+      maxBookings: s.capacity,
+      bookedCount: s.booked,
+      available: s.available,
+      remainingSlots: s.remaining,
+      status: s.status,
+      reason: s.reason,
+    })));
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * POST /api/v1/bookings/confirm
+ * Create booking from cart items
+ */
+const confirmBooking = async (req, res, next) => {
+  const t = await sequelize.transaction();
+  try {
+    // Any client-sent `discount` is ignored: it is worked out from the promo code below.
+    const { addressId, pickupDate, timeSlotId, promoCode, promoCodeId, paymentMethod = 'wallet', notes, disclaimerAccepted } = req.body;
+
+    // Validate address
+    const address = await Address.findOne({ where: { id: addressId, userId: req.user.id }, transaction: t });
+    if (!address) {
+      await t.rollback();
+      return sendError(res, 404, 'Address not found');
+    }
+    // Who placed it, saved on the order so store staff see the customer's name and mobile (like store orders)
+    const customer = await User.findByPk(req.user.id, { attributes: ['name', 'phone'], transaction: t });
+
+    // The store serving the pickup pincode handles the order, with its own prices and slot capacity
+    const location = await findLocationByPincode(address.pincode, t);
+
+    // A suspended vendor (tenant) takes no new orders, even if one of its stores still serves the area.
+    if (location?.vendorId) {
+      const vendor = await Vendor.findByPk(location.vendorId, { attributes: ['status', 'isActive'], transaction: t });
+      if (vendor && (vendor.status === 'suspended' || !vendor.isActive)) {
+        await t.rollback();
+        return sendError(res, 409, 'This store is not accepting new orders right now.');
+      }
+    }
+
+    // The date and slot must be bookable at this store (admin's window, working days, holidays, slot rules), and
+    // the slot must still have room: concurrent bookings for the same slot, date and store queue on its lock.
+    let timeSlot;
+    try {
+      ({ timeSlot } = await assertBookable({ pickupDate, timeSlotId, location }, t));
+    } catch (error) {
+      if (!error.statusCode) throw error;
+      await t.rollback();
+      return sendError(res, error.statusCode, error.message);
+    }
+
+    // Get cart items, locked so a double submit can't turn the same cart into two orders
+    const cartItems = await CartItem.findAll({
+      where: { userId: req.user.id },
+      include: [{ model: Item, as: 'item' }],
+      lock: { level: t.LOCK.UPDATE, of: CartItem },
+      transaction: t,
+    });
+
+    if (cartItems.length === 0) {
+      await t.rollback();
+      return sendError(res, 400, 'Cart is empty');
+    }
+
+    // The store's own prices; items it doesn't offer block the order
+    const overrides = await getPriceOverrides(location?.id, cartItems.map(ci => ci.itemId), t);
+    const unavailable = cartItems.filter(ci => priceAt(ci.item, overrides.get(ci.itemId)) === null);
+    if (unavailable.length) {
+      await t.rollback();
+      return sendError(res, 400, `Not available at ${location.name}: ${unavailable.map(ci => ci.item.name).join(', ')}. Please remove from your cart.`);
+    }
+
+    // Calculate totals
+    let subtotal = 0;
+    let totalQuantity = 0;
+    const bookingItems = cartItems.map(ci => {
+      const price = priceAt(ci.item, overrides.get(ci.itemId));
+      const lineTotal = price * ci.quantity;
+      subtotal += lineTotal;
+      totalQuantity += ci.quantity;
+      return {
+        itemId: ci.itemId,
+        name: ci.item.name,
+        color: ci.color,
+        size: ci.size,
+        quantity: ci.quantity,
+        price,
+        lineTotal,
+      };
+    });
+
+    // Pickup & delivery charge from the store's charge rule, waived for customers whose plan has free delivery
+    const membership = await memberBenefits(req.user.id, t);
+    const { deliveryFee } = chargesFor(await ruleFor(location?.id, t), { subtotal, quantity: totalQuantity, freeDelivery: !!membership?.freeDelivery });
+
+    // Validate the promo code and calculate the discount on the server
+    let discount = 0;
+    let appliedPromoId = null;
+    if (promoCode || promoCodeId) {
+      const result = await calculatePromoDiscount({
+        userId: req.user.id,
+        code: promoCode,
+        promoCodeId,
+        orderAmount: subtotal,
+        vendorId: location?.vendorId || null,
+        transaction: t,
+      });
+      discount = result.discount;
+      appliedPromoId = result.promo.id;
+    }
+    const promoDiscount = discount;
+
+    // The plan's member discount is added to any promo discount (never more than the subtotal).
+    // Both are kept in the booking's one `discount` column, so totals add up everywhere it's shown.
+    const memberDiscount = memberDiscountOn(subtotal, membership);
+    discount = Math.min(subtotal, Math.round((promoDiscount + memberDiscount) * 100) / 100);
+
+    const total = Math.round((subtotal - discount + deliveryFee) * 100) / 100;
+
+    // Card/UPI orders stay pending until the Razorpay payment is verified
+    const needsOnlinePayment = ['card', 'upi'].includes(paymentMethod) && total > 0;
+    let paymentStatus = 'paid';
+    if (paymentMethod === 'cod' || needsOnlinePayment) paymentStatus = 'pending';
+
+    // Estimated delivery (pickup date + 2 days)
+    const estDelivery = new Date(pickupDate);
+    estDelivery.setDate(estDelivery.getDate() + 2);
+
+    // Create booking
+    const booking = await Booking.create({
+      userId: req.user.id,
+      orderNumber: await generateOrderNumber(t),
+      locationId: location?.id || null,
+      addressId,
+      pickupDate,
+      timeSlotId,
+      subtotal,
+      deliveryFee,
+      discount,
+      total,
+      promoCodeId: appliedPromoId,
+      paymentMethod,
+      paymentStatus,
+      status: needsOnlinePayment ? 'pending' : 'confirmed',
+      customerName: customer?.name || address.fullName,
+      customerPhone: customer?.phone || address.phone,
+      orderSource: 'app',
+      notes,
+      disclaimerAccepted: disclaimerAccepted || false,
+      estimatedDeliveryDate: estDelivery.toISOString().split('T')[0],
+    }, { transaction: t });
+
+    // Create booking items
+    for (const item of bookingItems) {
+      await BookingItem.create({
+        bookingId: booking.id,
+        ...item,
+      }, { transaction: t });
+    }
+
+    // Clear the cart items that were ordered (not ones added since they were read)
+    await CartItem.destroy({ where: { id: cartItems.map(ci => ci.id) }, transaction: t });
+
+    // If wallet payment, debit wallet
+    if (paymentMethod === 'wallet') {
+      await debitWallet(req.user.id, total, booking.id, t, { description: `Payment for order #${booking.orderNumber}` });
+      if (total > 0) await ledger.recordPayment(booking, { amount: total, method: 'wallet', source: 'wallet', reference: `Wallet · order ${booking.orderNumber}` }, t);
+    }
+
+    // Promo usage is counted now for wallet/COD orders, or once an online payment is verified
+    if (appliedPromoId && !needsOnlinePayment) {
+      await markPromoUsed(req.user.id, appliedPromoId, t);
+    }
+
+    // Create the Razorpay order before committing so a gateway failure rolls the booking back
+    let payment = null;
+    if (needsOnlinePayment) {
+      payment = await paymentService.createOrder({
+        amount: total,
+        receipt: booking.orderNumber,
+        notes: { purpose: 'booking', bookingId: booking.id, userId: req.user.id },
+      });
+    }
+
+    await t.commit();
+
+    // Prices are final for an app order, so its invoice is issued now (card/UPI: once the payment is verified)
+    const invoice = await autoInvoice(booking);
+
+    return sendSuccess(res, 201, 'Order placed successfully', {
+      booking: {
+        id: booking.id,
+        orderNumber: booking.orderNumber,
+        status: booking.status,
+        location: location ? { id: location.id, name: location.name, phone: location.phone } : null,
+        pickupDate: booking.pickupDate,
+        timeSlot: timeSlot.label,
+        subtotal,
+        discount,
+        promoDiscount,
+        memberDiscount,
+        membership,
+        deliveryFee,
+        total: parseFloat(booking.total),
+        paymentStatus: booking.paymentStatus,
+        estimatedDeliveryDate: booking.estimatedDeliveryDate,
+        invoiceNumber: invoice?.invoiceNumber || null,
+      },
+      // Present for card/UPI: open Razorpay Checkout with this, then call /bookings/:id/verify-payment
+      payment,
+    });
+  } catch (error) {
+    await t.rollback();
+    next(error);
+  }
+};
+
+/**
+ * POST /api/v1/bookings/:id/verify-payment
+ * Confirm a card/UPI booking after Razorpay Checkout succeeds
+ */
+const verifyBookingPayment = async (req, res, next) => {
+  const t = await sequelize.transaction();
+  try {
+    const booking = await Booking.findOne({
+      where: { id: req.params.id, userId: req.user.id },
+      lock: t.LOCK.UPDATE,
+      transaction: t,
+    });
+    if (!booking) {
+      await t.rollback();
+      return sendError(res, 404, 'Booking not found');
+    }
+    if (!['card', 'upi'].includes(booking.paymentMethod)) {
+      await t.rollback();
+      return sendError(res, 400, 'This booking does not use online payment');
+    }
+    if (booking.paymentStatus === 'paid') {
+      await t.rollback();
+      return sendSuccess(res, 200, 'Payment already verified', { id: booking.id, status: booking.status, paymentStatus: booking.paymentStatus });
+    }
+    if (booking.status === 'cancelled') {
+      await t.rollback();
+      return sendError(res, 400, 'This booking has been cancelled');
+    }
+
+    const order = await paymentService.verifyPaidOrder(req.body);
+    if (order.notes?.purpose !== 'booking' || order.notes?.bookingId !== booking.id) {
+      await t.rollback();
+      return sendError(res, 400, 'Payment does not belong to this booking');
+    }
+    // The Razorpay order was created for the balance due (the full total unless part was paid already)
+    const due = toPaise(booking.total) - toPaise(booking.amountPaid);
+    if (order.amount !== due) {
+      await t.rollback();
+      return sendError(res, 400, 'Paid amount does not match the amount due');
+    }
+
+    // Recorded by Razorpay payment id, so the webhook for the same payment won't add it again
+    const recorded = await ledger.recordPayment(booking, {
+      amount: order.amount / 100, method: 'razorpay', source: 'online', gatewayOrderId: req.body.razorpayOrderId, gatewayPaymentId: req.body.razorpayPaymentId,
+    }, t);
+    const wasPending = booking.status === 'pending';
+    if (booking.paymentStatus === 'paid' && wasPending) booking.status = 'confirmed';
+    await booking.save({ transaction: t });
+
+    if (booking.promoCodeId && wasPending && !recorded.duplicate) {
+      await markPromoUsed(req.user.id, booking.promoCodeId, t);
+    }
+
+    await t.commit();
+    const invoice = await autoInvoice(booking);
+    return sendSuccess(res, 200, 'Payment verified', {
+      id: booking.id, status: booking.status, paymentStatus: booking.paymentStatus, ...ledger.paymentSummary(booking), invoiceNumber: invoice?.invoiceNumber || booking.invoiceNumber || null,
+    });
+  } catch (error) {
+    await t.rollback();
+    next(error);
+  }
+};
+
+const isStaff = (user) => ['admin', 'manager'].includes(user.role);
+const LOCATION_SUMMARY = { model: Location, as: 'location', attributes: ['id', 'name', 'code'] };
+
+/**
+ * GET /api/v1/bookings
+ * Get bookings - admin sees all (or the switcher's location), a branch manager
+ * sees their location, a customer sees their own.
+ * ?status= one status or several (comma separated). Staff can also filter with ?search= (order number, customer
+ * name or mobile), ?dateFrom= / ?dateTo= (order date), ?driverId= and ?orderType=; staff results include the
+ * delivery partner. Delivered and collected lists are sorted by when the handover happened.
+ */
+const getBookings = async (req, res, next) => {
+  try {
+    const { page = 1, limit = 10, status } = req.query;
+    const offset = (parseInt(page) - 1) * parseInt(limit);
+
+    let where;
+    if (isStaff(req.user)) {
+      const filters = staffOrderFilters(req);
+      if (filters.error) return sendError(res, 422, filters.error);
+      where = filters.where;
+    } else {
+      where = { userId: req.user.id };
+    }
+    const statuses = String(status || '').split(',').map(s => s.trim()).filter(Boolean);
+    if (statuses.some(s => !Object.values(ORDER_STATUS).includes(s))) return sendError(res, 422, 'Unknown order status');
+    if (statuses.length) where.status = statuses.length === 1 ? statuses[0] : statuses;
+
+    // ?sort=pickup (staff): by scheduled pickup date, for the Schedule Pickup bookings list
+    const handoverOrder = isStaff(req.user) && req.query.sort === 'pickup' ? [['pickupDate', 'ASC'], [{ model: TimeSlot, as: 'timeSlot' }, 'startTime', 'ASC']]
+      : statuses.length === 1 && statuses[0] === 'delivered' ? [['deliveredAt', 'DESC']]
+        : statuses.length === 1 && statuses[0] === 'collected' ? [['collectedAt', 'DESC']] : [];
+
+    const { rows, count } = await Booking.findAndCountAll({
+      where,
+      include: [
+        { model: BookingItem, as: 'items' },
+        { model: TimeSlot, as: 'timeSlot', attributes: ['label'] },
+        LOCATION_SUMMARY,
+        ...(isStaff(req.user) ? [{ model: User, as: 'driver', attributes: ['id', 'name', 'phone'] }] : []),
+      ],
+      distinct: true,
+      order: [...handoverOrder, ['created_at', 'DESC']],
+      limit: parseInt(limit),
+      offset,
+    });
+
+    // Staff lists also show failed pickup / delivery attempts reported from the driver app
+    let bookings = rows;
+    if (isStaff(req.user)) {
+      const summaries = await failureSummaries(rows.map(b => b.id));
+      bookings = rows.map(b => ({ ...b.toJSON(), failedAttempts: 0, lastFailure: null, ...summaries.get(b.id) }));
+    }
+
+    return sendSuccess(res, 200, 'Bookings fetched', {
+      bookings,
+      total: count,
+      page: parseInt(page),
+      totalPages: Math.ceil(count / parseInt(limit)),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * GET /api/v1/bookings/:id
+ * Get single booking detail
+ */
+const getBookingById = async (req, res, next) => {
+  try {
+    const where = { id: req.params.id };
+    if (!isStaff(req.user)) {
+      where.userId = req.user.id;
+    }
+    const booking = await Booking.findOne({
+      where,
+      include: [
+        { model: BookingItem, as: 'items' },
+        { model: TimeSlot, as: 'timeSlot', attributes: ['label'] },
+        { model: Address, as: 'address', attributes: ['fullName', 'phone', 'addressLine', 'city', 'state', 'pincode', 'label'] },
+        { ...LOCATION_SUMMARY, attributes: ['id', 'name', 'code', 'phone'] },
+      ],
+    });
+
+    if (!booking || !canAccessLocation(req, booking.locationId)) return sendError(res, 404, 'Booking not found');
+    // When each step happened (status changes recorded by staff and the driver app)
+    const timeline = await customerTimeline(booking.id);
+    const invoice = await Invoice.findOne({ where: { bookingId: booking.id, status: 'issued' }, attributes: ['id', 'invoiceNumber', 'total', 'issuedAt'] });
+    return sendSuccess(res, 200, 'Booking fetched', { ...booking.toJSON(), timeline, payment: ledger.paymentSummary(booking), invoice });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Cancel a booking and refund what was paid for it to the user's wallet.
+ * The caller must hold a row lock on the booking inside transaction `t`.
+ * Card/UPI payments are refunded to the wallet as well: the booking doesn't keep
+ * the Razorpay payment id, so the gateway refund API can't be called for it.
+ * Store (offline) orders are paid at the counter and refunded there, not here.
+ */
+const cancelWithRefund = async (booking, t) => {
+  let refundedAmount = 0;
+  const total = parseFloat(booking.total);
+  const refundable = booking.orderType === 'online'
+    && booking.paymentStatus === 'paid'
+    && ['wallet', 'card', 'upi'].includes(booking.paymentMethod)
+    && booking.userId
+    && total > 0;
+
+  if (refundable) {
+    await refundToWallet(booking.userId, total, booking.id, t, `Refund for cancelled order #${booking.orderNumber}`);
+    booking.paymentStatus = 'refunded';
+    refundedAmount = total;
+  }
+
+  booking.status = 'cancelled';
+  await booking.save({ transaction: t });
+  return refundedAmount;
+};
+
+/**
+ * PATCH /api/v1/bookings/:id/cancel
+ * Cancel a booking
+ */
+const cancelBooking = async (req, res, next) => {
+  const t = await sequelize.transaction();
+  try {
+    // Lock the booking so a repeated cancel (or a status change) can't refund it twice
+    const booking = await Booking.findOne({
+      where: { id: req.params.id, userId: req.user.id },
+      lock: t.LOCK.UPDATE,
+      transaction: t,
+    });
+    if (!booking) {
+      await t.rollback();
+      return sendError(res, 404, 'Booking not found');
+    }
+
+    if (booking.orderType === 'offline') {
+      await t.rollback();
+      return sendError(res, 400, 'Store orders can only be cancelled at the store');
+    }
+    if (!['pending', 'confirmed'].includes(booking.status)) {
+      await t.rollback();
+      return sendError(res, 400, 'Booking cannot be cancelled at this stage');
+    }
+
+    const refundedAmount = await cancelWithRefund(booking, t);
+    await t.commit();
+
+    return sendSuccess(res, 200, refundedAmount > 0 ? `Booking cancelled. ₹${refundedAmount} refunded to your wallet` : 'Booking cancelled', {
+      id: booking.id,
+      status: booking.status,
+      paymentStatus: booking.paymentStatus,
+      refundedAmount,
+    });
+  } catch (error) {
+    await t.rollback();
+    next(error);
+  }
+};
+
+/**
+ * PATCH /api/v1/bookings/:id/status
+ * Update booking status (admin, or the branch manager of its location)
+ */
+const updateBookingStatus = async (req, res, next) => {
+  const t = await sequelize.transaction();
+  try {
+    const booking = await Booking.findByPk(req.params.id, { lock: t.LOCK.UPDATE, transaction: t });
+    if (!booking || !canAccessLocation(req, booking.locationId)) {
+      await t.rollback();
+      return sendError(res, 404, 'Booking not found');
+    }
+
+    const { status } = req.body;
+    const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
+    const note = typeof req.body.note === 'string' ? req.body.note.trim() : '';
+
+    // The handover is confirmed through /admin/bookings/:id/deliver or /collect, which record who received it
+    if (status === 'delivered' || status === 'collected') {
+      await t.rollback();
+      return booking.status === status
+        ? sendError(res, 409, `Order ${booking.orderNumber} is already ${status}`)
+        : sendError(res, 400, `Use "Confirm ${status}" so the handover is recorded`);
+    }
+    if (!canChangeStatus(booking.status, status)) {
+      await t.rollback();
+      return sendError(res, 400, `Cannot change status from ${booking.status} to ${status}`);
+    }
+    // Cancelling, and sending an order back to Ready, need a reason for the history
+    const needsReason = booking.status !== status && (status === 'cancelled' || ORDER_STATUS_BACKWARD.includes(`${booking.status}>${status}`));
+    if (needsReason && (reason.length < 3 || reason.length > 255)) {
+      await t.rollback();
+      return sendError(res, 422, status === 'cancelled' ? 'Give a reason for cancelling the order' : 'Give a reason for sending the order back to Ready');
+    }
+    if (note.length > 500) {
+      await t.rollback();
+      return sendError(res, 422, 'Notes can be at most 500 characters');
+    }
+
+    const fromStatus = booking.status;
+    if (status === 'cancelled' && booking.status !== 'cancelled') {
+      await cancelWithRefund(booking, t);
+    } else {
+      booking.status = status;
+      await booking.save({ transaction: t });
+    }
+    // Staff changes go into the order's history next to the driver's (shown on Order Status)
+    if (fromStatus !== status) {
+      await recordStaffEvent({
+        bookingId: booking.id, actorId: req.user.id, type: 'status', fromStatus, toStatus: status, reason: reason || null, note: note || null,
+      }, t);
+    }
+
+    await t.commit();
+    return sendSuccess(res, 200, 'Status updated', booking);
+  } catch (error) {
+    await t.rollback();
+    next(error);
+  }
+};
+
+/**
+ * GET /api/v1/bookings/:id/invoice — the customer's invoice for their own order (with payments)
+ * GET /api/v1/bookings/:id/invoice-link — a 30-minute link to the printable invoice (view, save as PDF, share)
+ */
+const ownInvoice = async (req) => {
+  const where = { id: req.params.id };
+  if (!isStaff(req.user)) where.userId = req.user.id;
+  const booking = await Booking.findOne({ where });
+  if (!booking || !canAccessLocation(req, booking.locationId)) return { error: [404, 'Booking not found'] };
+  const invoice = await Invoice.findOne({ where: { bookingId: booking.id, status: 'issued' } });
+  if (!invoice) return { error: [404, invoiceBlocker(booking) ? `Invoice not ready: ${invoiceBlocker(booking)}` : 'Invoice not ready yet'] };
+  return { booking, invoice };
+};
+
+const getMyInvoice = async (req, res, next) => {
+  try {
+    const { error, invoice } = await ownInvoice(req);
+    if (error) return sendError(res, ...error);
+    return sendSuccess(res, 200, 'Invoice fetched', await invoiceView(invoice));
+  } catch (error) {
+    next(error);
+  }
+};
+
+const getMyInvoiceLink = async (req, res, next) => {
+  try {
+    const { error, invoice } = await ownInvoice(req);
+    if (error) return sendError(res, ...error);
+    const { invoiceLink } = require('./billing.controller');
+    return sendSuccess(res, 200, 'Invoice link', { invoiceNumber: invoice.invoiceNumber, url: invoiceLink(req, invoice.id, { size: req.query.size }), expiresInMinutes: 30 });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { getMyInvoice, getMyInvoiceLink, getAvailableDates, getTimeSlots, confirmBooking, verifyBookingPayment, getBookings, getBookingById, cancelBooking, updateBookingStatus };

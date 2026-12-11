@@ -1,0 +1,88 @@
+  TC01 Online order invoice
+    √ cash-on-delivery app order gets an invoice as soon as it is confirmed (286 ms)
+    √ wallet order is paid, recorded in the ledger and invoiced (145 ms)
+    √ UPI order waits for payment: no invoice until it is paid (89 ms)
+    √ generating again returns the same invoice (idempotent) (42 ms)
+    √ recovery: an older order without an invoice is listed and backfilled (48 ms)
+    √ a customer gets a print link for their own invoice only (36 ms)
+  TC02 Pickup with dry cleaning: 3 shirts and 2 trousers
+    √ customer books a pickup and the store assigns the partner (77 ms)
+    √ the partner app lists services (with Dry Cleaning) and garments without prices (12 ms)
+    √ the partner records 3 shirts and 2 trousers for dry cleaning; prices sent by the app are ignored (54 ms)
+    √ another partner cannot record items on this pickup (15 ms)
+  TC03 Branch receiving
+    √ matching count: verified and moved to the store (71 ms)
+    √ mismatch: a reason is required, approval is required before pricing, and the original counts are kept (217 ms)
+  TC05 Clone, duplicate and remove before finalization
+    √ expand the pickup into 5 individual garments with unique tags (81 ms)
+    √ clone copies the attributes; duplicate copies category, service and price only (97 ms)
+  TC04 Individual pricing 50 + 60 + 80 = 190
+    √ price each garment, finalize, and the invoice follows (161 ms)
+    √ after finalization garments cannot be re-priced or cloned until pricing is reopened (50 ms)
+    √ a correction re-issues the invoice as a new revision with a new number (137 ms)
+  TC06 POS standard and individual pricing
+    √ mixed bill: 2 trousers × 60 standard + shirts 50/60/80 individual = 310 + 18% GST (111 ms)
+    √ paise math and part payment: 3 × 33.33 = 99.99, GST 18.00, advance 50 (41 ms)
+    √ rejects bad input: negative prices and discounts above the price (21 ms)
+  TC07 Ten garment tags and a reprint
+    √ 10 tags print, a reprint keeps the same tag and is logged, and a scan finds the garment (129 ms)
+    √ garment status moves through processing with history (62 ms)
+  TC08 Invoice and tag layouts
+    √ invoice renders at a4 (21 ms)
+    √ invoice renders at a5 (21 ms)
+    √ invoice renders at 80mm (22 ms)
+    √ invoice renders at 58mm (21 ms)
+    √ tags render at 40x25 (31 ms)
+    √ tags render at 50x25 (32 ms)
+    √ tags render at 50x30 (30 ms)
+    √ tags render at a4 (25 ms)
+    √ a tampered or wrong-purpose print link is refused (23 ms)
+    √ settings preview renders every template from the live settings (35 ms)
+  TC09 Razorpay webhook
+    √ an invalid signature is rejected and nothing is recorded (44 ms)
+    √ a partial capture is recorded but the order stays unpaid; a repeated event is ignored (50 ms)
+    √ the remaining capture pays the order, confirms it and issues the invoice (42 ms)
+    √ a refund is recorded once against the order (33 ms)
+    √ no webhook secret configured: 503, never processed unsigned (6 ms)
+  TC10 OTP
+    √ development: the code is hashed in the database and never returned (61 ms)
+    √ verify: a wrong code fails, the right code signs in (87 ms)
+    √ production with no OTP provider: 503 instead of pretending to send (27 ms)
+    √ per-number rate limit (108 ms)
+  TC11 Branch isolation and roles
+    √ another store's manager cannot see or change this store's orders, garments or invoices (56 ms)
+    √ integrations, services and backfill are Super Admin only (42 ms)
+    √ the integrations screen never returns secret values (13 ms)
+    √ a manager's invoice settings apply to their own store only (32 ms)
+  TC12 Delivery with balance collection
+    √ partner sees the invoice and balance, collects part by UPI and the rest in cash (106 ms)
+  TC13 Duplicate protection under concurrency
+    √ five simultaneous invoice requests create exactly one invoice (68 ms)
+    √ three simultaneous POS submits with one key create one order (119 ms)
+    √ invoice numbers are unique and every store keeps its own series (1 ms)
+  TC14 Regression: existing admin screens still load
+    √ GET /admin/dashboard (14 ms)
+    √ GET /admin/users (8 ms)
+    √ GET /admin/gst (7 ms)
+    √ GET /admin/locations (10 ms)
+    √ GET /admin/delivery-boys (9 ms)
+    √ GET /admin/bookings/status-counts (7 ms)
+    √ GET /admin/pickup/summary (12 ms)
+    √ GET /admin/pickup/settings (7 ms)
+    √ GET /admin/pickup/slots (13 ms)
+    √ GET /admin/pickup/delivery-charges (24 ms)
+    √ GET /admin/pos/orders (23 ms)
+    √ GET /admin/pos/stats (20 ms)
+    √ GET /admin/receiving/search (14 ms)
+    √ GET /admin/services (11 ms)
+    √ GET /admin/invoice-settings (15 ms)
+    √ GET /admin/drivers (11 ms)
+    √ GET /admin/wallet/credit-history (19 ms)
+    √ GET /admin/pickup/audit-logs (16 ms)
+    √ GET /bookings (23 ms)
+    √ GET /categories (12 ms)
+    √ customer order list and detail still work, with payment and invoice added (45 ms)
+    √ partner order list still works and shows the balance (24 ms)
+Test Suites: 1 passed, 1 total
+Tests:       71 passed, 71 total
+Time:        8.421 s, estimated 9 s
