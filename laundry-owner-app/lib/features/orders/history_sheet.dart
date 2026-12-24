@@ -77,6 +77,8 @@ class _HistorySheet extends ConsumerWidget {
   switch (e['type']) {
     case 'driver_assigned':
       return r(Icons.person_add_alt_1_rounded, Tone.blue, note.isEmpty ? 'Delivery partner assigned' : note, hide: true);
+    case 'pickup_started':
+      return asMap(e['details'])['undo'] == true ? r(Icons.undo_rounded, Tone.amber, 'Out for pickup undone') : r(Icons.two_wheeler_rounded, Tone.violet, 'Out for pickup');
     case 'pickup_failed':
       return r(Icons.error_outline_rounded, Tone.red, 'Pickup attempt failed');
     case 'delivery_failed':

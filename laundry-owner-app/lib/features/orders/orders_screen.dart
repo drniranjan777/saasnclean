@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/router/routes.dart';
+import '../../core/session/session.dart';
 import '../../core/session/store_scope.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
@@ -12,7 +13,7 @@ import 'order_card.dart';
 import 'order_data.dart';
 import 'order_logic.dart';
 
-/// Open orders in three stages: To start, In progress, Ready. Finished ones are in History.
+/// Orders in six tabs: New, Pickup, In progress, Ready, Out for delivery, Delivered (today). Older ones are in History.
 class OrdersScreen extends ConsumerStatefulWidget {
   const OrdersScreen({super.key, this.stage});
   final String? stage;
@@ -25,7 +26,9 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
   late final _tabs = TabController(length: Stage.values.length, vsync: this, initialIndex: _index(widget.stage));
   String _type = '', _search = '';
 
-  static int _index(String? name) => (Stage.values.where((s) => s.name == name).firstOrNull ?? Stage.start).index;
+  /// Workshop staff begin where their work is
+  int _index(String? key) =>
+      (Stage.values.where((s) => s.key == key).firstOrNull ?? (ref.read(roleProvider) == 'workshop_staff' ? Stage.progress : Stage.fresh)).index;
 
   @override
   void didUpdateWidget(OrdersScreen old) {
@@ -55,7 +58,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
   @override
   Widget build(BuildContext context) {
     final filter = (type: _type, search: _search);
-    final counts = ref.watch(statusCountsProvider((type: _type, search: _search, payment: '', method: '', from: '', to: ''))).value;
+    final counts = ref.watch(stageCountsProvider((type: _type, search: _search, payment: '', method: '', from: '', to: ''))).value;
     final waiting = ref.watch(newOrdersProvider.select((n) => n.total));
     return Scaffold(
       appBar: AppBar(
@@ -78,15 +81,15 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
               child: Segmented<String>(value: _type, options: const {'': 'All', 'online': 'App orders', 'offline': 'Store orders'}, onChanged: (v) => setState(() => _type = v)),
             ),
             const SizedBox(height: 4),
-            TabBar(controller: _tabs, labelPadding: const EdgeInsets.symmetric(horizontal: 6), tabs: [
+            TabBar(controller: _tabs, isScrollable: true, tabAlignment: TabAlignment.start, labelPadding: const EdgeInsets.symmetric(horizontal: 12), tabs: [
               for (final s in Stage.values)
                 Tab(
                   height: 48,
                   child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Flexible(child: Text(s.label, overflow: TextOverflow.ellipsis)),
-                    if (counts != null) ...[
+                    Text(s.label),
+                    if (counts?[s] case final n?) ...[
                       const SizedBox(width: 6),
-                      _Count(s.statuses.fold(0, (n, k) => n + (counts[k] ?? 0)), hot: s == Stage.start && waiting > 0),
+                      _Count(n, hot: s == Stage.fresh && waiting > 0),
                     ],
                   ]),
                 ),
@@ -134,7 +137,7 @@ class _StageListState extends ConsumerState<_StageList> with AutomaticKeepAliveC
       value: ref.watch(p),
       skeleton: const SkeletonList(height: 190),
       onRefresh: () async {
-        ref.invalidate(statusCountsProvider);
+        ref.invalidate(orderCountsProvider);
         ref.read(newOrdersProvider.notifier).refresh();
         try {
           final _ = await ref.refresh(p.future);
@@ -148,7 +151,7 @@ class _StageListState extends ConsumerState<_StageList> with AutomaticKeepAliveC
             EmptyState(
               icon: search.isEmpty ? Icons.local_laundry_service_outlined : Icons.search_off_rounded,
               title: search.isEmpty ? widget.stage.empty : 'No ${widget.stage.label.toLowerCase()} orders match “$search”',
-              message: search.isEmpty ? 'Orders appear here as soon as they reach this stage.' : 'Finished orders are in History.',
+              message: search.isEmpty ? (widget.stage == Stage.delivered ? 'Older orders are in History.' : 'Orders appear here as soon as they reach this stage.') : 'Finished orders are in History.',
               action: search.isEmpty ? null : 'Search in History',
               onAction: () => context.push('${Routes.history}?status=all&q=${Uri.encodeQueryComponent(search)}'),
             ),

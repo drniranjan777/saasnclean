@@ -280,7 +280,11 @@ class _StatusHeader extends StatelessWidget {
     final subtitle = switch (s) {
       OrderStatus.pending => order.paymentMethod == 'cod' ? 'We\'re confirming your order' : 'Waiting for your payment to go through',
       OrderStatus.confirmed => pickup == null ? 'We\'ll pick up your clothes soon' : 'Pickup on ${shortDate(pickup)}${order.slot == null ? '' : ', ${order.slot}'}',
-      OrderStatus.pickupScheduled => 'A pickup partner is on the way${order.slot == null ? '' : ' (${order.slot})'}',
+      OrderStatus.pickupScheduled => [
+          if (order.hasPartner) 'Pickup partner assigned',
+          pickup == null ? 'We\'ll pick up your clothes soon' : 'Pickup on ${shortDate(pickup)}${order.slot == null ? '' : ', ${order.slot}'}',
+        ].join('. '),
+      OrderStatus.outForPickup => 'Our pickup partner is on the way to collect your clothes',
       OrderStatus.pickedUp || OrderStatus.inProcess =>
         order.estimatedDelivery == null ? 'Your clothes are being cared for' : 'Expected back by ${shortDate(DateTime.tryParse(order.estimatedDelivery!))}',
       OrderStatus.ready => 'Your clothes are ready and will be delivered soon',
@@ -294,7 +298,7 @@ class _StatusHeader extends StatelessWidget {
       OrderStatus.delivered || OrderStatus.collected => Icons.check_circle,
       OrderStatus.readyForPickup => Icons.storefront,
       OrderStatus.cancelled => Icons.cancel,
-      OrderStatus.outForDelivery => Icons.delivery_dining,
+      OrderStatus.outForDelivery || OrderStatus.outForPickup => Icons.delivery_dining,
       OrderStatus.pickedUp || OrderStatus.inProcess => Icons.local_laundry_service,
       _ => Icons.schedule,
     };
@@ -334,6 +338,7 @@ class _Tracker extends StatelessWidget {
     final current = order.stepIndex;
     DateTime? when(OrderStatus s) {
       if (s == OrderStatus.confirmed) return order.createdAt;
+      if (s == OrderStatus.outForPickup) return order.pickupStartedAt;
       final hits = order.timeline.where((e) => e.status == s || (s == OrderStatus.pickupScheduled && e.type == 'driver_assigned'));
       return hits.isEmpty ? null : hits.last.at;
     }

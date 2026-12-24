@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:laundry_owner/core/widgets/forms.dart';
 import 'package:laundry_owner/core/api/api.dart';
 import 'package:laundry_owner/core/session/session.dart';
 import 'package:laundry_owner/core/theme/app_theme.dart';
@@ -200,6 +201,29 @@ void main() {
     expect(orders[1]['earlierKeys'], [orders[0]['idempotencyKey']]);
   });
 
+  test('an app order goes accept, assign, out for pickup, picked up, receive', () {
+    OrderAction? next(Map<String, dynamic> o, [String role = 'counter_staff']) => mainAction({'orderType': 'online', 'pickupStartedAt': null, ...o}, role);
+    expect(next({'status': 'confirmed'})?.to, 'pickup_scheduled'); // one tap; the pickup boy can come later
+    expect(next({'status': 'pending'})?.act, Act.assign); // says that the payment isn't done
+    expect(next({'status': 'pickup_scheduled'})?.act, Act.assign);
+    expect(next({'status': 'pickup_scheduled', 'driverId': 'd'})?.act, Act.startPickup);
+    expect(next({'status': 'pickup_scheduled', 'driverId': 'd', 'pickupStartedAt': '2026-12-24T10:00:00Z'})?.to, 'picked_up');
+    expect(mainAction({'orderType': 'online', 'status': 'pickup_scheduled', 'driverId': 'd'}, 'admin')?.to, 'picked_up'); // older server
+    expect(next({'status': 'picked_up'})?.act, Act.receive);
+    expect(next({'status': 'picked_up', 'verificationStatus': 'verified'})?.to, 'in_process');
+    expect([for (final o in [<String, dynamic>{}, {'driverId': 'd'}, {'driverId': 'd', 'pickupStartedAt': 'x'}]) statusPill({'status': 'pickup_scheduled', ...o}).label],
+        ['Order accepted', 'Pickup boy assigned', 'Out for pickup']);
+  });
+
+  test('tabs count store orders in In progress, never with the new ones', () {
+    final n = stageCounts({
+      'counts': {'pending': 1, 'confirmed': 5, 'pickup_scheduled': 3, 'picked_up': 1, 'in_process': 4, 'ready': 2, 'ready_for_pickup': 1, 'out_for_delivery': 1, 'delivered': 9},
+      'stages': {'new': 4, 'accepted': 6}, // two store orders not started
+    });
+    expect([for (final s in Stage.values) n[s]], [4, 4, 6, 3, 1, null]);
+    expect(stageCounts({'counts': {'pending': 1, 'confirmed': 2}})[Stage.fresh], 3); // older server
+  });
+
   test('next step of an order follows the role', () {
     expect(mainAction({..._order, 'status': 'in_process', 'orderType': 'offline'}, 'workshop_staff')?.to, 'ready');
     expect(mainAction({..._order, 'status': 'delivered'}, 'admin'), isNull);
@@ -256,6 +280,47 @@ void main() {
     await t.tap(find.text('Next bill'));
     await t.pump();
     expect(find.text('New bill'), findsOneWidget);
+    await _close(t);
+  });
+
+  testWidgets('a pop-up of a tab covers the bottom bar and its + button', (t) async {
+    late BuildContext tab;
+    var newBill = 0, saved = 0;
+    await _show(
+      t,
+      await _container(_FakeApi()),
+      Scaffold(
+        body: Navigator(onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (c) {
+              tab = c;
+              return const SizedBox();
+            })),
+        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+        floatingActionButton: FloatingActionButton(onPressed: () => newBill++),
+        bottomNavigationBar: const SizedBox(height: 66),
+      ),
+    );
+    Future<void> settle() => t.pump(const Duration(milliseconds: 600));
+    final open = <Future<Object?> Function()>[
+      () => showSheetWidget<void>(tab, SheetFrame(title: 'x', footer: FilledButton(onPressed: () => saved++, child: const Text('Save it')), children: const [])),
+      () => showAppSheet<void>(tab, title: 'x', builder: (_, _) => const [], footer: (_, _) => FilledButton(onPressed: () => saved++, child: const Text('Save it'))),
+      () => showFormSheet(tab, title: 'x', action: 'Save it', fields: (_, _) => const [], problem: () {
+            saved++;
+            return 'no';
+          }, onSave: () async => null),
+    ];
+    for (final (i, show) in open.indexed) {
+      show();
+      await t.pump();
+      await settle();
+      expect(find.byType(FloatingActionButton).hitTestable(), findsNothing);
+      await t.tap(find.text('Save it')); // its middle is where the + button is
+      await t.pump();
+      expect((saved, newBill), (i + 1, 0));
+      await t.tap(find.byTooltip('Close'));
+      await t.pump();
+      await settle();
+    }
+    expect(find.text('Save it'), findsNothing);
     await _close(t);
   });
 

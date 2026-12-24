@@ -6,7 +6,7 @@ class Routes {
 
   // Bottom tabs
   static const home = '/home';
-  static const orders = '/orders'; // ?stage=start|progress|ready
+  static const orders = '/orders'; // ?stage=new|pickup|progress|ready|out|delivered
   static const customers = '/customers';
   static const receiving = '/receiving';
   static const more = '/more';

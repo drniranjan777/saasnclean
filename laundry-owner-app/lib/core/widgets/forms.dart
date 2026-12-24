@@ -86,6 +86,7 @@ Future<T?> showAppSheet<T>(
     showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
+      useRootNavigator: true, // above the bottom bar and its + button
       useSafeArea: true,
       constraints: const BoxConstraints(maxWidth: 640),
       builder: (context) => StatefulBuilder(
@@ -97,6 +98,7 @@ Future<T?> showAppSheet<T>(
 Future<T?> showSheetWidget<T>(BuildContext context, Widget sheet) => showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
+      useRootNavigator: true, // above the bottom bar and its + button
       useSafeArea: true,
       constraints: const BoxConstraints(maxWidth: 640),
       builder: (_) => sheet,
@@ -133,7 +135,7 @@ class SheetFrame extends StatelessWidget {
           ),
           Flexible(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 6, 20, 18),
+              padding: EdgeInsets.fromLTRB(20, 6, 20, 18 + (footer == null ? MediaQuery.paddingOf(context).bottom : 0)), // clear of the gesture bar
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 14), children[i]],
               ]),
@@ -166,6 +168,7 @@ Future<bool> showFormSheet(
   final ok = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
+    useRootNavigator: true, // above the bottom bar and its + button
     useSafeArea: true,
     constraints: const BoxConstraints(maxWidth: 640),
     builder: (_) => StatefulBuilder(

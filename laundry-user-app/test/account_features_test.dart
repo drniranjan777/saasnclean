@@ -130,6 +130,28 @@ void main() {
       expect(Order.fromJson(_orderJson()).servicesNotReordered, isEmpty);
     });
 
+    test('out for pickup: a step of its own when the server knows it', () {
+      final json = {..._orderJson(status: 'pickup_scheduled'), 'driverId': 'd1', 'pickupStartedAt': null};
+      final accepted = Order.fromJson(json);
+      expect(accepted.status, OrderStatus.pickupScheduled);
+      expect(accepted.hasPartner, isTrue);
+      expect(accepted.steps, contains(OrderStatus.outForPickup));
+      final out = Order.fromJson({...json, 'pickupStartedAt': '2026-10-19T08:00:00.000Z'});
+      expect(out.status, OrderStatus.outForPickup);
+      expect(out.steps[out.stepIndex], OrderStatus.outForPickup);
+      expect(out.status.isActive, isTrue);
+      expect(out.canCancel, isFalse);
+      expect(Order.fromJson(_orderJson(status: 'pickup_scheduled')).steps, isNot(contains(OrderStatus.outForPickup))); // older server
+    });
+
+    testWidgets('order details: out for pickup', (tester) async {
+      final order = Order.fromJson({..._orderJson(status: 'pickup_scheduled'), 'driverId': 'd1', 'pickupStartedAt': '2026-10-19T08:00:00.000Z'});
+      await tester.pumpWidget(_app(const OrderDetailScreen(orderId: 'b1'), [orderDetailProvider.overrideWith((ref, id) async => order)]));
+      await tester.pumpAndSettle();
+      expect(find.text('Out for pickup'), findsNWidgets(2)); // the header and the tracker
+      expect(find.textContaining('on the way to collect your clothes'), findsOneWidget);
+    });
+
     test('shop collection statuses: ready to collect and collected', () {
       final ready = Order.fromJson({..._orderJson(status: 'ready_for_pickup'), 'orderType': 'offline'});
       expect(ready.status, OrderStatus.readyForPickup);

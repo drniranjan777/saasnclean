@@ -48,6 +48,9 @@ Future<void> runOrderAction(BuildContext context, WidgetRef ref, Order o, OrderA
     case Act.move:
       await _moveTo(context, ref, o, a.to!);
       return;
+    case Act.startPickup:
+      await _save(context, ref, o, 'Out for pickup', (api) => api.post('/admin/bookings/$id/start-pickup'));
+      return;
     case Act.assign:
       if (await showSheetWidget<bool>(context, _AssignSheet(order: o)) != true) return;
     case Act.bill:
@@ -66,14 +69,18 @@ Future<void> runOrderAction(BuildContext context, WidgetRef ref, Order o, OrderA
   if (context.mounted) ordersChanged(ref);
 }
 
-Future<void> _moveTo(BuildContext context, WidgetRef ref, Order o, String to) async {
+Future<void> _moveTo(BuildContext context, WidgetRef ref, Order o, String to) =>
+    _save(context, ref, o, moveLabel(to), (api) => api.patch('/bookings/${o['id']}/status', {'status': to}));
+
+/// A step without a sheet: saved at once, with the order's buttons waiting
+Future<void> _save(BuildContext context, WidgetRef ref, Order o, String done, Future<Object?> Function(Api api) send) async {
   final id = str(o['id']);
   final busy = ref.read(busyOrdersProvider.notifier);
   if (!busy.start(id)) return;
   HapticFeedback.selectionClick();
   try {
-    await ref.read(apiProvider).patch('/bookings/$id/status', {'status': to});
-    if (context.mounted) toast(context, '#${o['orderNumber']} → ${statusLabel(to)}');
+    await send(ref.read(apiProvider));
+    if (context.mounted) toast(context, '#${o['orderNumber']} → $done');
   } catch (e) {
     if (context.mounted) toastError(context, e);
   } finally {
@@ -133,10 +140,14 @@ class _AssignSheetState extends ConsumerState<_AssignSheet> {
       _error = null;
     });
     try {
-      // expectedDriverId: the server refuses when someone else changed the partner meanwhile
-      await ref.read(apiProvider).post('/admin/bookings/${o['id']}/assign-driver', {'driverId': _id, 'expectedDriverId': o['driverId']});
+      // No one chosen: only accept it. expectedDriverId: the server refuses when someone else changed the partner meanwhile
+      if (_id.isEmpty) {
+        await ref.read(apiProvider).patch('/bookings/${o['id']}/status', {'status': 'pickup_scheduled'});
+      } else {
+        await ref.read(apiProvider).post('/admin/bookings/${o['id']}/assign-driver', {'driverId': _id, 'expectedDriverId': o['driverId']});
+      }
       if (!mounted) return;
-      toast(context, _accepts ? '#${o['orderNumber']} accepted · pickup scheduled' : (_pickup ? 'Pickup partner changed' : 'Delivery partner assigned'));
+      toast(context, _accepts ? '#${o['orderNumber']} → Order accepted' : (_pickup ? 'Pickup boy assigned' : 'Delivery partner assigned'));
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
@@ -160,9 +171,9 @@ class _AssignSheetState extends ConsumerState<_AssignSheet> {
     final list = (partners.value ?? const []).where((d) => at == null || d['locationId'] == null || d['locationId'] == at).toList();
     final chosen = list.any((d) => d['id'] == _id) ? _id : '';
     return SheetFrame(
-      title: _accepts ? 'Accept & schedule pickup' : (_pickup ? 'Pickup partner' : 'Delivery partner'),
+      title: _accepts ? 'Accept order' : (_pickup ? 'Pickup boy' : 'Delivery partner'),
       subtitle: 'Order #${o['orderNumber']}',
-      footer: BusyButton(label: _accepts ? 'Accept order' : 'Assign', busy: _busy, onPressed: chosen.isEmpty || chosen == str(o['driverId']) ? null : _save),
+      footer: BusyButton(label: _accepts ? 'Accept order' : 'Assign', busy: _busy, onPressed: (chosen.isEmpty && !_accepts) || (chosen.isNotEmpty && chosen == str(o['driverId'])) ? null : _save),
       children: [
         OrderSummaryBox(o),
         if (o['status'] == 'pending')
@@ -173,7 +184,9 @@ class _AssignSheetState extends ConsumerState<_AssignSheet> {
           Banner2("Couldn't load the delivery partners.", tone: Tone.red, action: 'Try again', onAction: () => ref.invalidate(activePartnersProvider))
         else if (list.isEmpty)
           const Banner2("No active delivery partner works at this order's store. Add one under More → Delivery partners.")
-        else
+        else ...[
+          if (_accepts)
+            _ChoiceTile(selected: chosen.isEmpty, onTap: () => setState(() => _id = ''), title: 'Choose later', subtitle: 'Only accept the order now'),
           for (final d in list)
             _ChoiceTile(
               selected: d['id'] == chosen,
@@ -182,8 +195,9 @@ class _AssignSheetState extends ConsumerState<_AssignSheet> {
               title: str(d['name']),
               subtitle: d['activeOrders'] == null ? formatPhone(d['phone']) : '${plural(toInt(d['activeOrders']), 'active order')} · ${formatPhone(d['phone'])}',
             ),
+        ],
         if (_accepts && list.isNotEmpty)
-          Text('The partner sees this pickup in the partner app.', style: context.text.bodySmall?.copyWith(color: AppColors.muted)),
+          Text('The order moves to Pickup. A pickup boy chosen here sees it in his app.', style: context.text.bodySmall?.copyWith(color: AppColors.muted)),
         if (_error != null) Banner2(_error!, tone: Tone.red, icon: Icons.error_outline_rounded),
       ],
     );

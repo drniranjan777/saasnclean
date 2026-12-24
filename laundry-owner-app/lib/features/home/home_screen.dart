@@ -40,12 +40,12 @@ class HomeScreen extends ConsumerWidget {
     final role = ref.watch(roleProvider);
     final money = can(role, Cap.dashboard);
     final waiting = ref.watch(newOrdersProvider);
-    final counts = ref.watch(statusCountsProvider(_counts));
+    final counts = ref.watch(stageCountsProvider(_counts));
     final n = counts.value;
 
     Future<void> refresh() async {
       ref.read(newOrdersProvider.notifier).refresh();
-      ref.invalidate(statusCountsProvider);
+      ref.invalidate(orderCountsProvider);
       if (money) {
         ref.invalidate(_dashboardProvider);
         ref.invalidate(_counterProvider);
@@ -74,7 +74,7 @@ class HomeScreen extends ConsumerWidget {
                       SectionTitle(
                         waiting.total == 1 ? '1 new order' : '${waiting.total} new orders',
                         action: waiting.total > 2 ? 'See all' : null,
-                        onAction: () => context.go('${Routes.orders}?stage=start'),
+                        onAction: () => context.go('${Routes.orders}?stage=new'),
                       ),
                       for (final o in waiting.orders.take(2)) OrderCard(o, key: ValueKey(o['id'])),
                     ],
@@ -83,14 +83,18 @@ class HomeScreen extends ConsumerWidget {
                     if (counts.hasError && n == null)
                       Banner2(ApiException.from(counts.error!).message, tone: Tone.red, action: 'Try again', onAction: refresh)
                     else
+                      for (final row in const [
+                        [
+                          (Stage.fresh, Icons.inbox_rounded, Tone.orange),
+                          (Stage.pickup, Icons.two_wheeler_rounded, Tone.violet),
+                          (Stage.progress, Icons.local_laundry_service_rounded, Tone.blue),
+                        ],
+                        [(Stage.ready, Icons.check_circle_rounded, Tone.green), (Stage.out, Icons.local_shipping_rounded, Tone.sky)],
+                      ])
                       IntrinsicHeight(
                         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
-                          for (final (s, icon, tone) in const [
-                            (Stage.start, Icons.inbox_rounded, Tone.orange),
-                            (Stage.progress, Icons.local_laundry_service_rounded, Tone.blue),
-                            (Stage.ready, Icons.check_circle_rounded, Tone.green),
-                          ])
-                            Expanded(child: _StageTile(label: s.label, icon: icon, tone: tone, n: n == null ? null : s.statuses.fold<int>(0, (a, k) => a + (n[k] ?? 0)), onTap: () => context.go('${Routes.orders}?stage=${s.name}'))),
+                          for (final (s, icon, tone) in row)
+                            Expanded(child: _StageTile(label: s.label, icon: icon, tone: tone, n: n?[s], onTap: () => context.go('${Routes.orders}?stage=${s.key}'))),
                         ]),
                       ),
                     if (money) const _Business(),

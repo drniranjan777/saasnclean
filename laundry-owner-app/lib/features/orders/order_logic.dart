@@ -47,17 +47,40 @@ const corrections = {
 
 const finished = ['delivered', 'collected', 'cancelled'];
 
-/// The three stages of the Orders board
+/// The six tabs of the Orders board, as on the web dashboard. App orders: New until accepted, then Pickup until the
+/// store receives the clothes. Store orders have no pickup: they begin in In progress. Delivered lists today's.
 enum Stage {
-  start('To start', ['pending', 'confirmed', 'pickup_scheduled', 'picked_up'], 'Nothing waiting to start'),
-  progress('In progress', ['in_process'], 'Nothing being cleaned right now'),
-  ready('Ready', ['ready', 'ready_for_pickup', 'out_for_delivery'], 'Nothing ready yet');
+  fresh('new', 'New', ['pending', 'confirmed'], 'No new orders'),
+  pickup('pickup', 'Pickup', ['pickup_scheduled', 'picked_up'], 'Nothing to pick up'),
+  progress('progress', 'In progress', ['in_process'], 'Nothing being cleaned right now'),
+  ready('ready', 'Ready', ['ready', 'ready_for_pickup'], 'Nothing waiting at the store'),
+  out('out', 'Out for delivery', ['out_for_delivery'], 'Nothing out for delivery'),
+  delivered('delivered', 'Delivered', ['delivered', 'collected'], 'Nothing handed over today');
 
-  const Stage(this.label, this.statuses, this.empty);
+  const Stage(this.key, this.label, this.statuses, this.empty);
+  final String key; // in links: /orders?stage=new
   final String label;
   final List<String> statuses;
   final String empty;
 }
+
+/// Orders per tab, from the server's status counts. A store order not started yet ('confirmed') belongs to In progress;
+/// the server counts those in its "accepted" stage. Delivered isn't counted: the counts are not only of today.
+Map<Stage, int> stageCounts(Map<String, dynamic> data) {
+  final counts = asMap(data['counts']), stages = asMap(data['stages']);
+  int n(String s) => toInt(counts[s]);
+  final waiting = stages.isEmpty ? 0 : toInt(stages['accepted']) - n('pickup_scheduled') - n('picked_up');
+  return {
+    Stage.fresh: stages.isEmpty ? n('pending') + n('confirmed') : toInt(stages['new']),
+    Stage.pickup: n('pickup_scheduled') + n('picked_up'),
+    Stage.progress: n('in_process') + (waiting > 0 ? waiting : 0),
+    Stage.ready: n('ready') + n('ready_for_pickup'),
+    Stage.out: n('out_for_delivery'),
+  };
+}
+
+/// What the message after a step calls it
+String moveLabel(String to) => to == 'pickup_scheduled' ? 'Order accepted' : statusLabel(to);
 
 bool isOffline(Order o) => o['orderType'] == 'offline';
 bool isNew(Order o) => o['status'] == 'pending' || (o['status'] == 'confirmed' && !isOffline(o));
@@ -107,8 +130,9 @@ const _stages = {'cleaning': 'Cleaning', 'ironing': 'Ironing', 'packing': 'Packi
 
 PillInfo statusPill(Order o) => switch (o['status']) {
       'pending' => const PillInfo('New', Tone.orange),
-      'confirmed' => isOffline(o) ? const PillInfo('Accepted', Tone.blue) : const PillInfo('New', Tone.orange),
-      'pickup_scheduled' => const PillInfo('Accepted', Tone.blue),
+      'confirmed' => isOffline(o) ? const PillInfo('Received', Tone.blue) : const PillInfo('New', Tone.orange),
+      'pickup_scheduled' when o['pickupStartedAt'] != null => const PillInfo('Out for pickup', Tone.violet),
+      'pickup_scheduled' => str(o['driverId']).isEmpty ? const PillInfo('Order accepted', Tone.amber) : const PillInfo('Pickup boy assigned', Tone.blue),
       'picked_up' => const PillInfo('Picked up', Tone.blue),
       'in_process' => PillInfo(_stages[o['processStage']] ?? 'In process', Tone.sky),
       'ready' => const PillInfo('Ready', Tone.green),
@@ -257,6 +281,7 @@ String whatsappLink(Order o, String store) {
 enum Act {
   assign, bill, collectCounter, deliver, schedule, history, correct, cancel, backToReady, // open a sheet
   move, // just a status change
+  startPickup, // the pickup boy left to collect it
   garments, receive, call, whatsapp,
 }
 
@@ -282,13 +307,20 @@ OrderAction? mainAction(Order o, String? role) {
       : null;
   if (isNew(o)) {
     if (!can(role, Cap.ordersAccept)) return null;
-    return hasDriver ? _move(role, o, 'pickup_scheduled', 'Accept order', Icons.check_rounded) : const OrderAction(Act.assign, 'Accept order', Icons.check_rounded);
+    // An order whose online payment isn't done opens the sheet, which says so; the pickup boy can be chosen later
+    return hasDriver || s != 'pending' ? _move(role, o, 'pickup_scheduled', 'Accept order', Icons.check_rounded) : const OrderAction(Act.assign, 'Accept order', Icons.check_rounded);
   }
   switch (s) {
     case 'pickup_scheduled':
       if (!can(role, Cap.ordersAccept)) return null;
-      if (!offline && !hasDriver) return const OrderAction(Act.assign, 'Assign partner', Icons.person_add_alt_1_rounded);
+      if (!offline && !hasDriver) return const OrderAction(Act.assign, 'Assign pickup boy', Icons.person_add_alt_1_rounded);
+      // (servers before "out for pickup" don't send the field)
+      if (!offline && o.containsKey('pickupStartedAt') && o['pickupStartedAt'] == null) {
+        return const OrderAction(Act.startPickup, 'Out for pickup', Icons.two_wheeler_rounded);
+      }
       return _move(role, o, 'picked_up', 'Mark picked up', Icons.inventory_2_rounded);
+    case 'picked_up' when !offline && str(o['verificationStatus']).isEmpty && can(role, Cap.receiving):
+      return const OrderAction(Act.receive, 'Receive clothes', Icons.move_to_inbox_rounded); // the count moves it to In progress
     case 'picked_up' || 'confirmed':
       return _move(role, o, 'in_process', 'Start cleaning', Icons.play_arrow_rounded);
     case 'in_process':
@@ -328,6 +360,7 @@ List<OrderAction> otherActions(Order o, String? role) {
       _move(role, o, 'in_process', 'Start cleaning', Icons.play_arrow_rounded),
     ],
     if (s == 'pickup_scheduled') _move(role, o, 'picked_up', 'Mark picked up', Icons.inventory_2_outlined),
+    if (s == 'picked_up') _move(role, o, 'in_process', 'Start cleaning', Icons.play_arrow_rounded),
     if (s == 'in_process') _move(role, o, 'ready', 'Mark ready', Icons.done_all_rounded),
     if (s == 'ready') ...[
       _move(role, o, 'ready_for_pickup', offline ? 'Ready for pickup' : 'Ready for pickup at shop', Icons.storefront_rounded),
@@ -348,7 +381,7 @@ List<OrderAction> otherActions(Order o, String? role) {
     if (canAssign && can(role, prePickup ? Cap.ordersAccept : Cap.ordersHandover))
       OrderAction(
         Act.assign,
-        prePickup ? (hasDriver ? 'Change pickup partner' : 'Schedule pickup') : (hasDriver ? 'Change delivery partner' : 'Assign delivery partner'),
+        prePickup ? (hasDriver ? 'Change pickup boy' : (s == 'pickup_scheduled' ? 'Assign pickup boy' : 'Accept & assign pickup boy')) : (hasDriver ? 'Change delivery partner' : 'Assign delivery partner'),
         Icons.person_add_alt_1_outlined,
       ),
     if (can(role, Cap.ordersSchedule) && !done) const OrderAction(Act.schedule, 'Edit dates', Icons.edit_calendar_rounded),

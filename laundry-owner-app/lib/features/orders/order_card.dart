@@ -112,6 +112,17 @@ class OrderCard extends ConsumerWidget {
                     ),
                   ]),
                 ],
+                if (o['status'] == 'pickup_scheduled' && str(asMap(o['driver'])['name']).isNotEmpty) ...[
+                  const SizedBox(height: 7),
+                  Row(children: [
+                    const Icon(Icons.two_wheeler_rounded, size: 18, color: AppColors.muted),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text('Pickup boy: ${asMap(o['driver'])['name']}',
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    ),
+                  ]),
+                ],
                 if (open && (o['verificationStatus'] == 'discrepancy' || failed > 0)) ...[
                   const SizedBox(height: 8),
                   Wrap(spacing: 6, runSpacing: 6, children: [

@@ -10,8 +10,11 @@ import '../../../core/utils/format.dart';
 /// Order statuses in the order they happen (plus cancelled).
 enum OrderStatus {
   pending('pending', 'Awaiting payment', 'Order placed'),
-  confirmed('confirmed', 'Confirmed', 'Order confirmed'),
-  pickupScheduled('pickup_scheduled', 'Pickup scheduled', 'Pickup partner assigned'),
+  confirmed('confirmed', 'Order placed', 'Order placed'),
+  pickupScheduled('pickup_scheduled', 'Order accepted', 'Order accepted'),
+
+  /// Accepted, and the pickup partner has left to collect it: a time on the order, not a status the server sends
+  outForPickup('out_for_pickup', 'Out for pickup', 'Out for pickup'),
   pickedUp('picked_up', 'Picked up', 'Clothes picked up'),
   inProcess('in_process', 'In process', 'Cleaning & ironing'),
   ready('ready', 'Ready', 'Ready for delivery'),
@@ -42,10 +45,10 @@ enum OrderStatus {
       };
 
   /// Tracker steps for a home pickup and delivery (pending and confirmed share the first one).
-  static const trackerSteps = [confirmed, pickupScheduled, pickedUp, inProcess, ready, outForDelivery, delivered];
+  static const trackerSteps = [confirmed, pickupScheduled, outForPickup, pickedUp, inProcess, ready, outForDelivery, delivered];
 
   /// Tracker steps when the customer collects the clothes at the store.
-  static const collectionSteps = [confirmed, pickupScheduled, pickedUp, inProcess, ready, readyForPickup, collected];
+  static const collectionSteps = [confirmed, pickupScheduled, outForPickup, pickedUp, inProcess, ready, readyForPickup, collected];
 
   /// Store orders: handed in at the counter, collected there.
   static const storeSteps = [confirmed, inProcess, ready, readyForPickup, collected];
@@ -145,6 +148,9 @@ class Order {
     this.paymentState,
     this.address,
     this.timeline = const [],
+    this.hasPartner = false,
+    this.pickupStartedAt,
+    this.showsOutForPickup = false,
   });
 
   final String id;
@@ -174,11 +180,16 @@ class Order {
   final String? paymentState; // unpaid | partially_paid | paid | overpaid | refunded (detail only)
   final OrderAddress? address; // detail only
   final List<TimelineEvent> timeline; // detail only
+  final bool hasPartner; // a pickup partner is assigned
+  final DateTime? pickupStartedAt; // when the partner left to collect the clothes
+  final bool showsOutForPickup; // servers before "out for pickup" don't have that step
 
   /// Tracker steps that apply to this order
-  List<OrderStatus> get steps => isStoreOrder
-      ? OrderStatus.storeSteps
-      : (status == OrderStatus.readyForPickup || status == OrderStatus.collected ? OrderStatus.collectionSteps : OrderStatus.trackerSteps);
+  List<OrderStatus> get steps {
+    if (isStoreOrder) return OrderStatus.storeSteps;
+    final all = status == OrderStatus.readyForPickup || status == OrderStatus.collected ? OrderStatus.collectionSteps : OrderStatus.trackerSteps;
+    return showsOutForPickup ? all : all.where((s) => s != OrderStatus.outForPickup).toList();
+  }
 
   /// Where the order is in [steps]
   int get stepIndex => status == OrderStatus.pending ? 0 : steps.indexOf(status).clamp(0, steps.length - 1);
@@ -226,7 +237,7 @@ class Order {
   factory Order.fromJson(Map<String, dynamic> json) => Order(
         id: json['id'] as String,
         orderNumber: json['orderNumber'] as String? ?? '',
-        status: OrderStatus.from(json['status'] as String?),
+        status: json['status'] == 'pickup_scheduled' && json['pickupStartedAt'] != null ? OrderStatus.outForPickup : OrderStatus.from(json['status'] as String?),
         isStoreOrder: json['orderType'] == 'offline',
         isBulkPickup: json['bookingType'] == 'bulk_pickup',
         paymentMethod: json['paymentMethod'] as String? ?? '',
@@ -251,6 +262,9 @@ class Order {
         paymentState: json['payment'] is Map ? json['payment']['paymentState'] as String? : null,
         address: json['address'] is Map<String, dynamic> ? OrderAddress.fromJson(json['address'] as Map<String, dynamic>) : null,
         timeline: ((json['timeline'] as List?) ?? const []).cast<Map<String, dynamic>>().map(TimelineEvent.fromJson).toList(),
+        hasPartner: json['driverId'] != null,
+        pickupStartedAt: DateTime.tryParse(json['pickupStartedAt'] as String? ?? ''),
+        showsOutForPickup: json.containsKey('pickupStartedAt'),
       );
 }
 

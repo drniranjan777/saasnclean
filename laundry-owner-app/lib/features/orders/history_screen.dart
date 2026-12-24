@@ -166,7 +166,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         value: ref.watch(pagedProvider(query)),
         skeleton: const SkeletonList(height: 180),
         onRefresh: () async {
-          ref.invalidate(statusCountsProvider);
+          ref.invalidate(orderCountsProvider);
           try {
             final _ = await ref.refresh(pagedProvider(query).future);
           } catch (_) {/* shown by the page */}

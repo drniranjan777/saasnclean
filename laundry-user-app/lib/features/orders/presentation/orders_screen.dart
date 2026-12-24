@@ -122,7 +122,7 @@ class OrderCard extends ConsumerWidget {
   /// (or "Ready to collect at the store").
   static String? nextStep(Order order) {
     if (order.status == OrderStatus.readyForPickup) return 'Ready to collect at ${order.storeName ?? 'the store'}';
-    if (order.status.index <= OrderStatus.pickupScheduled.index) {
+    if (order.status.index <= OrderStatus.outForPickup.index) {
       return order.pickupDate == null ? null : 'Pickup ${shortDate(DateTime.tryParse(order.pickupDate!))}${order.slot == null ? '' : ', ${order.slot}'}';
     }
     return order.estimatedDelivery == null ? null : 'Expected by ${shortDate(DateTime.tryParse(order.estimatedDelivery!))}';
@@ -161,7 +161,7 @@ class OrderCard extends ConsumerWidget {
         if (order.status.isActive && (!order.isStoreOrder || order.status == OrderStatus.readyForPickup) && nextStep(order) != null) ...[
           const SizedBox(height: 8),
           Row(children: [
-            Icon(order.status.index <= OrderStatus.pickupScheduled.index ? Icons.event_outlined : Icons.local_shipping_outlined,
+            Icon(order.status.index <= OrderStatus.outForPickup.index ? Icons.event_outlined : Icons.local_shipping_outlined,
                 size: 16, color: AppColors.primary),
             const SizedBox(width: 6),
             Expanded(child: Text(nextStep(order)!, style: text.bodySmall?.copyWith(color: AppColors.primary, fontWeight: FontWeight.w600))),
