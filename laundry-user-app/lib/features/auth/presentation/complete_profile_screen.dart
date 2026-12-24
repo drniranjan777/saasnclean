@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/env.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -10,6 +11,7 @@ import '../../../core/widgets/primary_button.dart';
 import '../../location/data/location_repository.dart';
 import '../application/session_controller.dart';
 import '../data/auth_repository.dart';
+import '../../../core/theme/brand_text.dart';
 
 /// Asked once, after a new customer's first OTP: name (required) and email (optional).
 class CompleteProfileScreen extends ConsumerStatefulWidget {
@@ -52,7 +54,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return Scaffold(
       body: SafeArea(
         child: Form(
@@ -60,7 +62,10 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 48, 20, 20),
             children: [
-              Text('Welcome to NClean', textAlign: TextAlign.center, style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
+              Center(child: Image.asset('assets/images/logo_mark.png', height: 84, excludeFromSemantics: true)),
+              const SizedBox(height: 20),
+              Text('Welcome to ${Env.appName}',
+                  textAlign: TextAlign.center, style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: AppColors.secondary)),
               const SizedBox(height: 8),
               Text('Tell us your name so our delivery partner knows who to ask for.',
                   textAlign: TextAlign.center, style: text.bodyLarge?.copyWith(color: AppColors.textMuted)),

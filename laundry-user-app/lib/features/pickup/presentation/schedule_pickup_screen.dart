@@ -7,6 +7,7 @@ import '../../../core/widgets/ui_kit.dart';
 import '../../address/data/address_repository.dart';
 import '../application/pickup_draft.dart';
 import '../data/pickup_repository.dart';
+import '../../../core/theme/brand_text.dart';
 import 'pickup_widgets.dart';
 
 /// Schedule Pickup, screen 1: choose a day (tomorrow onwards, within the admin's window) and a time slot.
@@ -59,7 +60,7 @@ class _SchedulePickupScreenState extends ConsumerState<SchedulePickupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final addresses = ref.watch(addressesProvider);
     final draft = ref.watch(pickupDraftProvider);
 
@@ -75,7 +76,7 @@ class _SchedulePickupScreenState extends ConsumerState<SchedulePickupScreen> {
             return EmptyState(
               icon: Icons.location_on_outlined,
               title: 'Add a pickup address',
-              message: 'Tell us where to pick up your clothes. We match you to the nearest NClean store.',
+              message: 'Tell us where to pick up your clothes. We match you to your nearest store.',
               actionLabel: 'Add address',
               onAction: _addAddress,
             );
@@ -114,7 +115,7 @@ class _Body extends ConsumerWidget {
           return EmptyState(
             icon: Icons.wrong_location_outlined,
             title: 'We don\'t pick up from ${address.pincode} yet',
-            message: 'Choose another address served by an NClean store.',
+            message: 'Choose another address that one of our stores serves.',
             actionLabel: 'Choose address',
             onAction: onChangeAddress,
           );
@@ -145,7 +146,7 @@ class _Booking extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final dates = ref.watch(pickupDatesProvider(address.id));
     final day = draft.day;
     final slots = day == null ? null : ref.watch(pickupSlotsProvider((day.date, address.id)));
@@ -247,7 +248,7 @@ class _AddressPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(
@@ -304,7 +305,7 @@ class _DayStrip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return SizedBox(
       height: 104,
       child: ListView.separated(
@@ -391,7 +392,7 @@ class _SlotGrid extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return LayoutBuilder(
       builder: (context, box) {
         final columns = box.maxWidth < 300 ? 1 : 2;
@@ -478,7 +479,7 @@ class _SlotCard extends StatelessWidget {
                   const SizedBox(width: 6),
                   Text(
                     '${slot.remaining} left',
-                    style: text.labelSmall?.copyWith(color: const Color(0xFFB45309), fontWeight: FontWeight.w700),
+                    style: text.labelSmall?.copyWith(color: AppColors.warning, fontWeight: FontWeight.w700),
                   ),
                 ],
               ],
@@ -511,7 +512,7 @@ class _Note extends StatelessWidget {
         const Icon(Icons.info_outline, size: 18, color: AppColors.textMuted),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(message, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted)),
+          child: Text(message, style: Theme.of(context).textTheme.branded.bodyMedium?.copyWith(color: AppColors.textMuted)),
         ),
       ],
     ),
@@ -528,7 +529,7 @@ class _Retry extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     children: [
       Expanded(
-        child: Text('$error', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.error)),
+        child: Text('$error', style: Theme.of(context).textTheme.branded.bodyMedium?.copyWith(color: AppColors.error)),
       ),
       TextButton(onPressed: onRetry, child: const Text('Try again')),
     ],

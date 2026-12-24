@@ -69,7 +69,7 @@ class _WavePainter extends CustomPainter {
     }
 
     wave(0.35, 0.22, AppColors.sky.withValues(alpha: 0.08));
-    wave(0.55, 0.18, AppColors.teal.withValues(alpha: 0.08), flip: true);
+    wave(0.55, 0.18, AppColors.blue.withValues(alpha: 0.08), flip: true);
     wave(0.75, 0.12, AppColors.sky.withValues(alpha: 0.10));
   }
 

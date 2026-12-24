@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import api from '../../api/axios';
 import { Card, Empty } from './ui';
 import { formatDateTime } from '../../utils/orderStatus';
+import { roleLabel } from '../../utils/roles';
 
 const ACTIONS = {
   'settings.update': 'Changed Schedule Pickup settings',
@@ -72,7 +73,7 @@ export default function ActivityTab() {
                     <p className="text-sm font-medium text-gray-800">{ACTIONS[l.action] || l.action}</p>
                     <p className="text-[11px] text-gray-400">{formatDateTime(l.created_at || l.createdAt)}</p>
                   </div>
-                  <p className="text-xs text-gray-500">{l.actor ? `${l.actor.name} (${l.actor.role})` : 'System'}</p>
+                  <p className="text-xs text-gray-500">{l.actor ? `${l.actor.name} (${roleLabel(l.actor.role)})` : 'System'}</p>
                   {diff.length > 0 && (
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {diff.map(d => (

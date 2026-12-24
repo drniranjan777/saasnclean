@@ -13,7 +13,7 @@ const getGstSettings = async (req, res, next) => {
         gstRate: 18.00,
         gstType: 'exclusive',
         hsnCode: '9971',
-        isEnabled: true,
+        isEnabled: false, // off until the owner switches it on: opening this page must never start charging GST
         invoicePrefix: 'INV',
         invoiceCounter: 0,
       });

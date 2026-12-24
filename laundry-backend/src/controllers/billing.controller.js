@@ -7,11 +7,13 @@ const { sendSuccess, sendError } = require('../utils/response');
 const { isUuid, canAccessLocation, locationFilter } = require('../utils/location-scope');
 const garments = require('../services/garment.service');
 const invoices = require('../services/invoice.service');
+const { listInvoices: invoiceList } = require('../services/invoice-list.service');
 const ledger = require('../services/payment-ledger.service');
 const print = require('../services/print.service');
 const { getEffectiveSettings } = require('../services/invoice-settings.service');
 const { refundToWallet } = require('./wallet.controller');
 const { toPaise, fromPaise, isAmount } = require('../utils/money');
+const { canSetGarmentStatus } = require('../utils/roles');
 
 /** Public base URL for print links (PUBLIC_BASE_URL in production, else this request's host) */
 const baseUrl = (req) => (process.env.PUBLIC_BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
@@ -20,11 +22,14 @@ const invoiceLink = (req, invoiceId, { size, print: autoPrint } = {}, ttl = '30m
   const q = new URLSearchParams({ ...(size ? { size } : {}), ...(autoPrint ? { print: '1' } : {}) }).toString();
   return `${baseUrl(req)}/api/v1/print/invoice/${token}${q ? `?${q}` : ''}`;
 };
-const tagsLink = (req, bookingId, garmentIds, { size, print: autoPrint } = {}) => {
-  const token = print.signPrintLink({ t: 'tags', b: bookingId, g: garmentIds || null }, '30m');
+const tagsUrl = (req, payload, { size, print: autoPrint } = {}) => {
+  const token = print.signPrintLink(payload, '30m');
   const q = new URLSearchParams({ ...(size ? { size } : {}), ...(autoPrint ? { print: '1' } : {}) }).toString();
   return `${baseUrl(req)}/api/v1/print/tags/${token}${q ? `?${q}` : ''}`;
 };
+const tagsLink = (req, bookingId, garmentIds, opts) => tagsUrl(req, { t: 'tags', b: bookingId, g: garmentIds || null }, opts);
+/** Tags of a counter bill that isn't saved yet: the garments with these sequences */
+const draftTagsLink = (req, draftId, sequences, opts) => tagsUrl(req, { t: 'dtags', d: draftId, s: sequences }, opts);
 
 /**
  * Run fn(booking, t) on a locked order the user may access, in one transaction. Service errors with a
@@ -130,13 +135,20 @@ const removeGarment = onGarment(async (garment, booking, t, req) => {
   return { message: `Removed ${garment.tagNumber}`, data: await garmentBoard(booking, t) };
 });
 
+/** Workshop Staff set the processing stages only: 'delivered' is the counter's handover and can't be undone */
+const assertGarmentStatusRole = (req) => {
+  if (!canSetGarmentStatus(req.user.role, req.body?.status)) throw garments.garmentError(403, 'Only the counter can mark garments delivered');
+};
+
 const setGarmentStatus = onGarment(async (garment, booking, t, req) => {
+  assertGarmentStatusRole(req);
   await garments.setGarmentStatus(garment, booking, req.body?.status, req.body?.note, req.user.id, t);
   return { message: `${garment.tagNumber}: ${String(req.body.status).replace(/_/g, ' ')}`, data: { id: garment.id, status: garment.status } };
 });
 
 /** PATCH /admin/bookings/:id/garments/status { status, garmentIds? } — move several garments at once */
 const setGarmentsStatus = onBooking(r => r.params.id, async (booking, t, req) => {
+  assertGarmentStatusRole(req);
   const ids = Array.isArray(req.body?.garmentIds) ? req.body.garmentIds.filter(isUuid) : null;
   const list = await BookingGarment.findAll({ where: { bookingId: booking.id, ...(ids ? { id: ids } : {}) }, lock: t.LOCK.UPDATE, transaction: t });
   for (const g of list) await garments.setGarmentStatus(g, booking, req.body?.status, req.body?.note, req.user.id, t);
@@ -176,7 +188,7 @@ const garmentByTag = async (req, res, next) => {
     const garment = await BookingGarment.findOne({ where: { tagNumber: tag } });
     if (!garment) return sendError(res, 404, 'No garment has this tag');
     const booking = await Booking.findByPk(garment.bookingId, {
-      attributes: ['id', 'orderNumber', 'invoiceNumber', 'status', 'locationId', 'customerName', 'estimatedDeliveryDate', 'pricingStatus'],
+      attributes: ['id', 'orderNumber', 'invoiceNumber', 'status', 'locationId', 'customerName', 'estimatedDeliveryDate', 'dueTime', 'pricingStatus'],
       include: [{ model: Location, as: 'location', attributes: ['id', 'name', 'code'] }],
     });
     if (!booking || !canAccessLocation(req, booking.locationId)) return sendError(res, 404, 'No garment has this tag');
@@ -276,6 +288,20 @@ const cancelInvoice = async (req, res, next) => {
   }
 };
 
+/**
+ * GET /admin/invoices ?search= &tab=all|paid|due|refunded|cancelled &dateFrom= &dateTo= &orderType= &page= &limit=
+ * The Invoices page: all invoices, newest first (a branch manager's own store; the owner's picked store, or all)
+ */
+const listInvoices = async (req, res, next) => {
+  try {
+    const { data, error } = await invoiceList(req);
+    if (error) return sendError(res, 422, error);
+    return sendSuccess(res, 200, 'Invoices fetched', data);
+  } catch (error) {
+    next(error);
+  }
+};
+
 /** GET /admin/invoices/missing — orders without an issued invoice, each with what blocks it (if anything) */
 const missingInvoices = async (req, res, next) => {
   try {
@@ -351,10 +377,10 @@ const refundCredit = onBooking(r => r.params.id, async (booking, t, req) => {
 });
 
 module.exports = {
-  invoiceLink, tagsLink, baseUrl,
+  invoiceLink, tagsLink, draftTagsLink, baseUrl,
   getGarments, addGarment, expandGarments, cloneGarment, updateGarment, removeGarment, setGarmentStatus, setGarmentsStatus,
   finalizePricing, reopenPricing, garmentByTag, printTags,
-  generateInvoice, getInvoice, invoicePrintLink, cancelInvoice, missingInvoices, backfillInvoices,
+  generateInvoice, getInvoice, invoicePrintLink, cancelInvoice, listInvoices, missingInvoices, backfillInvoices,
   getPayments, collectPayment, refundCredit,
   garmentBoard, onBooking,
 };

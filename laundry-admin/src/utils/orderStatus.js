@@ -53,9 +53,15 @@ export const needsReason = (from, to) => to === 'cancelled' || BACKWARD.has(`${f
  * Cash still due on an order: unpaid cash-on-delivery or pay-later store orders, and billed bulk pickups the
  * customer hasn't paid online yet (same rule as the backend's cashDue)
  */
-export const cashDue = (booking) => (booking.paymentStatus !== 'paid' && (booking.paymentMethod === 'cod' || booking.bookingType === 'bulk_pickup')
-  ? Number(booking.total)
-  : 0);
+export const cashDue = (booking) => {
+  if (booking.paymentStatus === 'paid') return 0;
+  const paid = Number(booking.amountPaid || 0);
+  // An app order the store accepted before the customer's card/UPI payment went through: collected at delivery
+  const acceptedUnpaidOnline = booking.orderType === 'online' && ['card', 'upi'].includes(booking.paymentMethod)
+    && !['pending', 'cancelled'].includes(booking.status);
+  if (!(booking.paymentMethod === 'cod' || booking.bookingType === 'bulk_pickup' || paid > 0 || acceptedUnpaidOnline)) return 0;
+  return Math.max(0, Math.round((Number(booking.total) - paid) * 100) / 100);
+};
 
 export const paymentBadge = (booking) => {
   if (booking.paymentStatus === 'paid') return { text: 'Paid', className: 'bg-green-50 text-green-700' };
@@ -63,7 +69,8 @@ export const paymentBadge = (booking) => {
   if (booking.bookingType === 'bulk_pickup' && !(Number(booking.total) > 0)) {
     return { text: booking.paymentMethod === 'cod' ? 'COD · billed after pickup' : 'Online · billed after pickup', className: 'bg-gray-100 text-gray-600' };
   }
-  if (cashDue(booking) > 0) return { text: `Cash due ${rupees(booking.total)}`, className: 'bg-amber-50 text-amber-700' };
+  const due = cashDue(booking);
+  if (due > 0) return { text: `Cash due ${rupees(due)}`, className: 'bg-amber-50 text-amber-700' };
   return { text: 'Payment pending', className: 'bg-amber-50 text-amber-700' };
 };
 
@@ -78,6 +85,76 @@ export const formatDateTime = (iso) => (iso
   : '—');
 
 export const formatDate = (iso) => (iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+
+// ---- Orders board (cards) ----
+
+/**
+ * Amount still to pay on an order. Newer servers send balanceDue with each order; older ones don't, so it is
+ * worked out the same way (total − paid, never below 0).
+ */
+export const balanceDue = (booking) => {
+  const sent = Number(booking.balanceDue);
+  if (booking.balanceDue !== undefined && booking.balanceDue !== null && Number.isFinite(sent)) return Math.max(0, sent);
+  return Math.max(0, Math.round((Number(booking.total || 0) - Number(booking.amountPaid || 0)) * 100) / 100);
+};
+
+/**
+ * The card's payment pill: Paid, Part paid, Unpaid, Refunded or Not billed (a bulk pickup not priced yet).
+ * Uses the server's paymentState when it sends one, else the stored payment status and amount paid.
+ */
+export const paymentPill = (booking) => {
+  if (booking.bookingType === 'bulk_pickup' && !(Number(booking.total) > 0)) {
+    return { key: 'not_billed', text: 'Not billed', className: 'bg-slate-100 text-slate-600' };
+  }
+  let state = booking.paymentStatus === 'paid' ? 'paid' : (booking.paymentState || (
+    booking.paymentStatus === 'refunded' ? 'refunded' : Number(booking.amountPaid) > 0 ? 'partially_paid' : 'unpaid'));
+  // A cancelled prepaid order refunded to the wallet still looks covered in the ledger (older servers say "paid")
+  if (booking.paymentStatus === 'refunded' && (state === 'paid' || state === 'overpaid')) state = 'refunded';
+  if (state === 'paid' || state === 'overpaid') return { key: 'paid', text: 'Paid', className: 'bg-green-50 text-green-700' };
+  if (state === 'refunded') return { key: 'refunded', text: 'Refunded', className: 'bg-slate-100 text-slate-600' };
+  if (state === 'partially_paid') return { key: 'part', text: 'Part paid', className: 'bg-amber-50 text-amber-700' };
+  return { key: 'unpaid', text: 'Unpaid', className: 'bg-orange-50 text-orange-600' };
+};
+
+// What the board's status pill says for an order being cleaned (from its garments; see the server's processStage)
+const PROCESS_STAGE_LABELS = { cleaning: 'Cleaning', ironing: 'Ironing', packing: 'Packing', received: 'Received', done: 'Cleaned' };
+
+const PILL_TONES = {
+  amber: 'bg-orange-50 text-orange-700',
+  blue: 'bg-blue-50 text-blue-700',
+  green: 'bg-green-50 text-green-700',
+  violet: 'bg-violet-50 text-violet-700',
+};
+const DOT_TONES = { amber: 'bg-orange-500', blue: 'bg-blue-500', green: 'bg-green-500', violet: 'bg-violet-500' };
+
+/**
+ * The board card's status pill (label, pill colours, dot colour): New for app orders the store hasn't accepted
+ * (pending ones too: the Unpaid pill says why), Accepted, Picked up, the cleaning stage, Ready, Ready for pickup,
+ * Out for delivery. Finished orders fall back to the usual status badge.
+ */
+export const boardStatus = (booking) => {
+  const s = booking.status;
+  const offline = booking.orderType === 'offline';
+  const tone = (t, label) => ({ label, className: PILL_TONES[t], dot: DOT_TONES[t] });
+  if (s === 'pending' || (s === 'confirmed' && !offline)) return tone('amber', 'New');
+  if (s === 'confirmed' || s === 'pickup_scheduled') return tone('blue', 'Accepted');
+  if (s === 'picked_up') return tone('blue', 'Picked up');
+  if (s === 'in_process') return tone('blue', PROCESS_STAGE_LABELS[booking.processStage] || 'In process');
+  if (s === 'ready') return tone('green', 'Ready');
+  if (s === 'ready_for_pickup') return tone('green', 'Ready for pickup');
+  if (s === 'out_for_delivery') return tone('violet', 'Out for delivery');
+  return { label: statusLabel(s), className: statusBadge(s), dot: 'bg-current opacity-60' };
+};
+
+/** "10 AM", "2:30 PM" from a 24-hour "HH:MM" (or "HH:MM:SS"); '' when it isn't a time */
+export const timeLabel = (hhmm) => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(hhmm || ''));
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return '';
+  const h = Number(m[1]);
+  const ap = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 || 12;
+  return m[2] === '00' ? `${h12} ${ap}` : `${h12}:${m[2]} ${ap}`;
+};
 
 /** Value for a datetime-local input (local time, minutes) */
 export const toLocalInput = (date = new Date()) => {

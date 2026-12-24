@@ -7,6 +7,17 @@ const { errorHandler, notFoundHandler } = require('./middlewares/error.middlewar
 
 const app = express();
 
+// Behind a reverse proxy (live runs behind nginx) set TRUST_PROXY to the number of proxy hops, usually 1, so
+// req.ip is the visitor's address: the OTP rate limits and auth audit log key on it. Without it every visitor
+// shares the proxy's address and one bucket. Leave it unset when clients reach Node directly, or anyone could
+// choose their own IP with an X-Forwarded-For header. 'true' is treated as 1 for the same reason.
+if (process.env.TRUST_PROXY) {
+  const hops = process.env.TRUST_PROXY.trim();
+  app.set('trust proxy', hops === 'true' ? 1 : (/^\d+$/.test(hops) ? Number(hops) : hops));
+} else if (process.env.NODE_ENV === 'production') {
+  console.warn('TRUST_PROXY is not set: if this server is behind nginx, every visitor shares one address, so one person can use up the OTP and Super Admin sign-in limits for everyone. Set TRUST_PROXY=1 in .env.');
+}
+
 // Security middleware
 app.use(helmet());
 
@@ -30,7 +41,8 @@ if (process.env.NODE_ENV !== 'test') {
 }
 
 // Static files (uploads)
-app.use('/uploads', express.static(require('./services/upload.service').UPLOADS_DIR));
+// The shared admin panel shows them from its own address, so they may be loaded from other sites (helmet blocks that)
+app.use('/uploads', helmet.crossOriginResourcePolicy({ policy: 'cross-origin' }), express.static(require('./services/upload.service').UPLOADS_DIR));
 
 // Health check
 app.get('/health', (req, res) => {

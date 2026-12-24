@@ -10,6 +10,7 @@ import '../../../core/utils/validators.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../data/location_models.dart';
 import '../data/location_repository.dart';
+import '../../../core/theme/brand_text.dart';
 
 /// "Choose Your location" from the designs: pin code, or the phone's current location.
 class ChooseLocationScreen extends ConsumerStatefulWidget {
@@ -83,7 +84,7 @@ class _ChooseLocationScreenState extends ConsumerState<ChooseLocationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final canGoBack = context.canPop() || ref.watch(serviceAreaProvider) != null;
     return Scaffold(
       appBar: canGoBack ? AppBar(leading: BackButton(onPressed: () => context.canPop() ? context.pop() : context.go(Routes.home))) : null,
@@ -142,10 +143,10 @@ class _NotServedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: AppColors.primaryTint, borderRadius: BorderRadius.circular(12)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

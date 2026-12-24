@@ -7,24 +7,20 @@ const { Service, ServiceItemPrice, BookingGarment, InvoiceSettings } = require('
 const { Location } = require('../models/location.model');
 const { sendSuccess, sendError } = require('../utils/response');
 const { isUuid, scopedLocationId } = require('../utils/location-scope');
+const { isBranchRole } = require('../utils/roles');
 const { audit } = require('../services/audit.service');
 const { saveDataUrlImage } = require('../services/upload.service');
 const settingsService = require('../services/invoice-settings.service');
 const integrations = require('../services/integration.service');
 const twilio = require('../services/twilio.service');
-const yourbulksms = require('../services/yourbulksms.service');
-const sms = require('../services/sms.service');
+const bulkSms = require('../services/yourbulksms.service');
+const smsService = require('../services/sms.service');
 const print = require('../services/print.service');
 const { baseUrl } = require('./billing.controller');
 const { isAmount, toPaise, fromPaise } = require('../utils/money');
 
 const clean = (v, max) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, max) : '');
 const fail = (res, code, message) => sendError(res, code, message);
-
-// Short-lived hashes of OTPs sent by the YourBulkSMS "Send test OTP" action, so "Verify code" can check them.
-// Keyed by `${environment}:${testPhone}`; never a secret (only a keyed hash), and gone on restart.
-const ybTestOtps = new Map();
-const YB_TEST_TTL_MS = 10 * 60 * 1000;
 
 // ===== Service master =====
 
@@ -182,9 +178,12 @@ const updateServicePrices = async (req, res, next) => {
 
 // ===== Invoice & printing settings =====
 
-/** Store a manager / admin is editing: a manager only their own; an admin any (null = global) */
+/**
+ * Store a user is reading / editing: a branch user (manager, counter or workshop staff) only their own; the owner any
+ * (null = global). A branch user never reaches the global settings (authenticate refuses one without a store).
+ */
 const settingsTarget = (req, raw) => {
-  if (req.user.role === 'manager') return { locationId: req.user.locationId };
+  if (isBranchRole(req.user.role)) return req.user.locationId ? { locationId: req.user.locationId } : { error: 'Your account is not linked to a store' };
   if (raw === undefined || raw === null || raw === '' || raw === 'global') return { locationId: null };
   return isUuid(raw) ? { locationId: raw } : { error: 'Invalid store' };
 };
@@ -202,7 +201,7 @@ const getInvoiceSettings = async (req, res, next) => {
       override: target.locationId ? (local?.settings || {}) : null,
       effective: await settingsService.getEffectiveSettings(target.locationId),
       canEditGlobal: req.user.role === 'admin',
-      managerKeys: req.user.role === 'manager',
+      managerKeys: isBranchRole(req.user.role), // a branch user may only set the manager keys of their store
     });
   } catch (error) {
     next(error);
@@ -227,7 +226,8 @@ const saveInvoiceSettings = async (req, res, next) => {
       return sendSuccess(res, 200, target.locationId ? 'Store override removed' : 'Settings restored to defaults', { effective: await settingsService.getEffectiveSettings(target.locationId) });
     }
     let clean = settingsService.sanitize(req.body?.settings || {});
-    if (req.user.role === 'manager') clean = settingsService.managerSubset(clean);
+    // Every branch user is limited to the manager keys (the route lets only the owner and the manager save)
+    if (isBranchRole(req.user.role)) clean = settingsService.managerSubset(clean);
     const merged = target.locationId ? clean : settingsService.deepMerge(before, clean);
     const saved = await settingsService.saveSettings(target.locationId, merged, req.user.id);
     await audit(req, { action: 'invoice_settings.update', entity: 'invoice_settings', entityId: target.locationId || 'global', before, after: saved.settings });
@@ -301,7 +301,7 @@ const uploadBrandImage = async (req, res, next) => {
   }
 };
 
-// ===== Integrations (Razorpay, Twilio) — admins only =====
+// ===== Integrations (Razorpay, Twilio, YourBulkSMS) — admins only =====
 
 const auditView = (view) => ({
   enabled: view.enabled,
@@ -309,14 +309,17 @@ const auditView = (view) => ({
   environments: Object.fromEntries(Object.entries(view.environments).map(([e, v]) => [e, { config: v.config, secretsSet: Object.fromEntries(Object.entries(v.secrets).map(([k, s]) => [k, s.set])) }])),
 });
 
-/** GET /admin/integrations */
-const getIntegrations = async (req, res, next) => {
+const razorpayView = (req, row) => ({
+  ...integrations.publicView('razorpay', row),
+  webhookUrl: `${baseUrl(req)}/api/v1/payments/razorpay/webhook`,
+  activeSource: integrations.razorpaySource(),
+});
+
+/** GET /admin/payment-gateway — the owner's own Razorpay account, and nothing about the SMS providers */
+const getPaymentGateway = async (req, res, next) => {
   try {
-    const [rzp, tw, yb] = await Promise.all([integrations.getRow('razorpay'), integrations.getRow('twilio'), integrations.getRow('yourbulksms')]);
-    return sendSuccess(res, 200, 'Integrations', {
-      razorpay: { ...integrations.publicView('razorpay', rzp), webhookUrl: `${baseUrl(req)}/api/v1/payments/razorpay/webhook`, activeSource: integrations.razorpaySource() },
-      twilio: integrations.publicView('twilio', tw),
-      yourbulksms: integrations.publicView('yourbulksms', yb),
+    return sendSuccess(res, 200, 'Payment gateway', {
+      razorpay: razorpayView(req, await integrations.getRow('razorpay')),
       encryptionKeySet: !!process.env.SETTINGS_ENCRYPTION_KEY,
     });
   } catch (error) {
@@ -324,23 +327,91 @@ const getIntegrations = async (req, res, next) => {
   }
 };
 
-/** PUT /admin/integrations/:provider */
+/** GET /superadmin/integrations */
+const getIntegrations = async (req, res, next) => {
+  try {
+    const [rzp, tw, bulk] = await Promise.all([integrations.getRow('razorpay'), integrations.getRow('twilio'), integrations.getRow('bulksms')]);
+    // The server .env YourBulkSMS settings (the fallback), so the admin can see and copy them; the key only masked
+    const envBulk = integrations.envBulkSms();
+    const envSettings = envBulk ? {
+      senderId: envBulk.senderId, dltTemplateId: envBulk.dltTemplateId, messageTemplate: envBulk.messageTemplate, route: envBulk.route,
+      authKeyMasked: integrations.mask(envBulk.authKey),
+    } : null;
+    return sendSuccess(res, 200, 'Integrations', {
+      razorpay: razorpayView(req, rzp),
+      twilio: integrations.publicView('twilio', tw),
+      bulksms: { ...integrations.publicView('bulksms', bulk), activeSource: integrations.bulkSmsSource(), twilioEnabled: !!tw?.enabled, envSettings },
+      encryptionKeySet: !!process.env.SETTINGS_ENCRYPTION_KEY,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** PUT /superadmin/integrations/:provider */
 const saveIntegration = async (req, res, next) => {
   const { provider } = req.params;
   if (!integrations.PROVIDERS[provider]) return fail(res, 404, 'Unknown integration');
   try {
     const before = integrations.publicView(provider, await integrations.getRow(provider));
-    const { row, liveHeldBack } = await integrations.saveIntegration(provider, req.body || {}, req.user.id);
-    // Changing an environment's settings means it must be tested again
-    const touched = Object.keys(req.body?.environments || {});
-    if (touched.length && row.config?._verified) {
-      row.config = { ...row.config, _verified: Object.fromEntries(Object.entries(row.config._verified).filter(([e]) => !touched.includes(e))) };
+    const { row, liveHeldBack, changedEnvs } = await integrations.saveIntegration(provider, req.body || {}, req.user.id);
+    // Changing an environment's settings means it must be tested again (and a test OTP sent with the old
+    // settings no longer counts); environments saved unchanged keep their check
+    const touched = changedEnvs;
+    if (touched.length && (row.config?._verified || row.config?._test)) {
+      const keep = (obj) => Object.fromEntries(Object.entries(obj || {}).filter(([e]) => !touched.includes(e)));
+      row.config = { ...row.config, _verified: keep(row.config._verified), _test: keep(row.config._test) };
       row.changed('config', true);
       await row.save();
     }
     const after = integrations.publicView(provider, row);
     await audit(req, { action: `integration.${provider}.update`, entity: 'integration', entityId: provider, before: auditView(before), after: auditView(after) });
-    return sendSuccess(res, 200, liveHeldBack ? 'Saved. Live mode stays off until "Test connection" passes for live.' : 'Saved', after);
+    const liveTest = provider === 'razorpay' ? '"Test connection" passes' : 'a live test OTP is verified';
+    return sendSuccess(res, 200, liveHeldBack ? `Saved. Live mode stays off until ${liveTest} for live.` : 'Saved', after);
+  } catch (error) {
+    if (error.statusCode) return fail(res, error.statusCode, error.message);
+    next(error);
+  }
+};
+
+/**
+ * POST /superadmin/integrations/bulksms/import-env { environment }: copy the server's .env YourBulkSMS settings (key
+ * included, server-side only) into the Test or Live settings, so they can be edited here. The environment must
+ * be tested again, as after any change.
+ */
+const importBulkSmsEnv = async (req, res, next) => {
+  try {
+    const environment = ['test', 'live'].includes(req.body?.environment) ? req.body.environment : 'test';
+    const creds = integrations.envBulkSms();
+    if (!creds) return fail(res, 422, 'The server .env has no complete YourBulkSMS settings to copy (SMS_API_KEY, SMS_SENDER_ID, SMS_DLT_TEMPLATE_ID, SMS_OTP_TEMPLATE)');
+    // These settings always use YourBulkSMS's standard address; .env settings sent elsewhere can't be copied
+    if (creds.baseUrl && creds.baseUrl.replace(/\/+$/, '') !== bulkSms.DEFAULT_BASE_URL) {
+      return fail(res, 422, 'The server .env sends SMS to a custom address (SMS_BASE_URL), which these settings can\'t hold. Keep using the .env settings, or enter the values here by hand.');
+    }
+    const before = integrations.publicView('bulksms', await integrations.getRow('bulksms'));
+    const { row, liveHeldBack, changedEnvs } = await integrations.saveIntegration('bulksms', {
+      environments: {
+        [environment]: {
+          config: { senderId: creds.senderId, dltTemplateId: creds.dltTemplateId, messageTemplate: creds.messageTemplate, route: creds.route, countryCode: creds.countryCode },
+          secrets: { authKey: creds.authKey },
+        },
+      },
+    }, req.user.id);
+    if (changedEnvs.includes(environment)) {
+      const keep = (obj) => Object.fromEntries(Object.entries(obj || {}).filter(([e]) => e !== environment));
+      row.config = { ...row.config, _verified: keep(row.config?._verified), _test: keep(row.config?._test) };
+      row.changed('config', true);
+      await row.save();
+    }
+    const after = integrations.publicView('bulksms', row);
+    await audit(req, { action: 'integration.bulksms.import_env', entity: 'integration', entityId: 'bulksms', before: auditView(before), after: auditView(after) });
+    const name = environment === 'live' ? 'Live' : 'Test';
+    const message = [
+      !changedEnvs.includes(environment) ? `The ${name} settings already match the server .env settings.`
+        : `Copied the server .env settings into ${name}.${liveHeldBack ? '' : ` Send a test OTP and verify it${environment === 'live' ? ', then Go live' : ''} to use them from here.`}`,
+      liveHeldBack ? 'Live mode is off until a live test OTP is verified: OTPs use the server .env settings meanwhile.' : '',
+    ].filter(Boolean).join(' ');
+    return sendSuccess(res, 200, message, after);
   } catch (error) {
     if (error.statusCode) return fail(res, error.statusCode, error.message);
     next(error);
@@ -359,9 +430,11 @@ const razorpayTest = async (creds) => {
 };
 
 /**
- * POST /admin/integrations/:provider/test { environment?, enable?, action?, code? }
+ * POST /superadmin/integrations/:provider/test { environment?, enable?, action?, code? }
  * Razorpay: checks the keys with the API (and that a webhook secret is set). Twilio: action 'connection'
  * checks the account and Verify service; 'send' sends a code to the test number; 'check' verifies it.
+ * YourBulkSMS: 'connection' checks the auth key and balance (no SMS); 'send' texts a code to the test number
+ * through the DLT template (only its hash is kept, for 10 minutes); 'check' verifies it.
  * enable: true switches live mode on when its test passes and test mode was verified before.
  */
 const testIntegration = async (req, res, next) => {
@@ -374,44 +447,29 @@ const testIntegration = async (req, res, next) => {
     let ok = false;
     let error = null;
     let message = '';
+
+    // OTP providers go live after a live test OTP was verified (recently, with test mode verified too)
+    if (provider !== 'razorpay' && req.body?.enable === true && environment === 'live') {
+      const verifiedLive = Date.parse(row.config?._verified?.live || '') || 0;
+      if (verifiedLive && Date.now() - verifiedLive < 30 * 60 * 1000 && row.config?._verified?.test) {
+        row.environment = 'live';
+        await integrations.markTested(row, true, null, { enableLive: true });
+        await audit(req, { action: `integration.${provider}.test`, entity: 'integration', entityId: provider, after: { environment, ok: true, enabledLive: true } });
+        return sendSuccess(res, 200, 'Live mode is on.', integrations.publicView(provider, row));
+      }
+      if ((req.body?.action || 'connection') === 'connection') {
+        return fail(res, 422, row.config?._verified?.test
+          ? 'On the Live tab, send a test OTP and verify the code first, then go live.'
+          : 'Verify test mode first (send and verify a test OTP on the Test tab).');
+      }
+    }
+
     if (provider === 'razorpay') {
       const creds = integrations.razorpayCredentials(row, environment);
       ({ ok, error } = await razorpayTest(creds));
       if (ok && !creds.webhookSecret) { ok = false; error = 'Keys work, but add the webhook secret (Razorpay Dashboard → Webhooks) before going live'; }
       message = ok ? `Razorpay ${environment} keys verified` : error;
-    } else if (provider === 'yourbulksms') {
-      const creds = integrations.yourbulksmsCredentials(row, environment);
-      const action = req.body?.action || 'connection';
-      const key = `${environment}:${creds.testPhone}`;
-      if (action === 'connection') {
-        try {
-          yourbulksms.validateConfig(creds);
-          return sendSuccess(res, 200, 'Settings look complete. Send a test OTP to confirm the DLT template delivers.');
-        } catch (e) {
-          return fail(res, e.statusCode || 422, e.message);
-        }
-      }
-      if (!creds.testPhone) return fail(res, 422, 'Enter a test mobile number first');
-      if (action === 'send') {
-        const otp = sms.generateOtp();
-        try {
-          await yourbulksms.sendOtpSms(creds, creds.testPhone, otp);
-        } catch (e) {
-          await integrations.markTested(row, false, e.message);
-          return fail(res, e.statusCode || 502, e.message);
-        }
-        ybTestOtps.set(key, { hash: sms.hashOtp(creds.testPhone, otp), at: Date.now() });
-        return sendSuccess(res, 200, `Test OTP sent to ••••${String(creds.testPhone).slice(-4)}. Enter it to finish the check.`);
-      }
-      // action 'check': verify the code the admin received against the hash stored on send
-      if (!/^\d{4,10}$/.test(String(req.body?.code || ''))) return fail(res, 422, 'Enter the code you received');
-      const sent = ybTestOtps.get(key);
-      if (!sent || Date.now() - sent.at > YB_TEST_TTL_MS) { ybTestOtps.delete(key); return fail(res, 410, 'The test code has expired. Send a new test OTP.'); }
-      ok = sms.otpMatches(creds.testPhone, String(req.body.code), sent.hash);
-      if (ok) ybTestOtps.delete(key);
-      error = ok ? null : 'The code was not accepted';
-      message = ok ? `YourBulkSMS ${environment} verified end to end` : error;
-    } else {
+    } else if (provider === 'twilio') {
       const creds = integrations.twilioCredentials(row, environment);
       const action = req.body?.action || 'connection';
       if (action === 'connection') {
@@ -428,7 +486,7 @@ const testIntegration = async (req, res, next) => {
           await twilio.startVerification(creds, creds.testPhone);
           return sendSuccess(res, 200, `Test OTP sent to ••••${String(creds.testPhone).slice(-4)}. Enter it to finish the check.`);
         } catch (e) {
-          await integrations.markTested(row, false, e.message);
+          if (environment === row.environment) await integrations.markTested(row, false, e.message);
           return fail(res, e.statusCode || 502, e.message);
         }
       }
@@ -441,6 +499,55 @@ const testIntegration = async (req, res, next) => {
         error = e.message;
       }
       message = ok ? `Twilio ${environment} verified end to end` : error;
+    } else {
+      const creds = integrations.bulkSmsCredentials(row, environment);
+      const action = req.body?.action || 'connection';
+      if (action === 'connection') {
+        try {
+          const { balance } = await bulkSms.fetchBalance(creds);
+          const low = !(balance > 0);
+          return sendSuccess(res, 200, `Auth key accepted. Balance on route ${creds.route}: ${balance}.${low ? ' YourBulkSMS can report 0 here while SMS still go out (seen on this account), so send a test OTP: if it arrives, sending works; if not, recharge.' : ' Send a test OTP to finish the check.'}`, { balance });
+        } catch (e) {
+          return fail(res, e.statusCode || 502, e.providerDetail || e.message);
+        }
+      }
+      const testPhone = String(creds.testPhone || '').replace(/\D/g, '').slice(-10);
+      if (testPhone.length !== 10) return fail(res, 422, 'Enter a 10-digit test mobile number first');
+      if (action === 'send') {
+        const otp = smsService.generateOtp();
+        let reply = null;
+        try {
+          reply = await bulkSms.sendOtp(creds, testPhone, otp);
+        } catch (e) {
+          if (!e.timedOut) {
+            // Only the environment in use gets a 'failed' status (a test-tab failure must not switch live off)
+            if (environment === row.environment) await integrations.markTested(row, false, e.providerDetail || e.message);
+            return fail(res, e.statusCode && e.statusCode < 500 ? e.statusCode : 502, e.providerDetail || e.message);
+          }
+        }
+        const tests = { ...(row.config?._test || {}) };
+        tests[environment] = { hash: smsService.hashOtp(testPhone, otp), expiresAt: Date.now() + 10 * 60 * 1000, attempts: 0 };
+        row.config = { ...(row.config || {}), _test: tests };
+        row.changed('config', true);
+        await row.save();
+        const note = !reply ? ' YourBulkSMS did not answer in time, so it may arrive late (or not at all).'
+          : (reply.recognised ? '' : ` Provider reply: "${reply.raw || '(empty)'}".`);
+        const { length, parts } = bulkSms.smsParts(bulkSms.renderOtpMessage(creds.messageTemplate, otp));
+        const cost = ` The message is ${length} characters: ${parts} SMS credit${parts === 1 ? '' : 's'} per OTP.`;
+        return sendSuccess(res, 200, `Test OTP sent to ${smsService.maskPhone(testPhone)}. Enter it to finish the check.${cost}${note}`);
+      }
+      if (!/^\d{4,10}$/.test(String(req.body?.code || ''))) return fail(res, 422, 'Enter the code you received');
+      const pending = row.config?._test?.[environment];
+      if (!pending || pending.expiresAt < Date.now() || pending.attempts >= 5) {
+        return fail(res, 422, 'No test OTP is waiting (or it expired). Send a new test OTP.');
+      }
+      ok = smsService.otpMatches(testPhone, String(req.body.code), pending.hash);
+      error = ok ? null : 'The code was not accepted';
+      const tests = { ...(row.config._test || {}) };
+      if (ok) delete tests[environment]; else tests[environment] = { ...pending, attempts: pending.attempts + 1 };
+      row.config = { ...row.config, _test: tests };
+      row.changed('config', true);
+      message = ok ? `YourBulkSMS ${environment} verified end to end` : error;
     }
 
     const verified = { ...(row.config?._verified || {}) };
@@ -469,5 +576,5 @@ const testIntegration = async (req, res, next) => {
 module.exports = {
   listServices, createService, updateService, deleteService, getServicePrices, updateServicePrices,
   getInvoiceSettings, saveInvoiceSettings, previewSettings, uploadBrandImage,
-  getIntegrations, saveIntegration, testIntegration, sampleInvoice,
+  getIntegrations, getPaymentGateway, saveIntegration, testIntegration, importBulkSmsEnv, sampleInvoice,
 };

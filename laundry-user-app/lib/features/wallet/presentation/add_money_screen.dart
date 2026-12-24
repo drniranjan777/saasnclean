@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/env.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
@@ -11,6 +12,7 @@ import '../../../core/widgets/ui_kit.dart';
 import '../../auth/application/session_controller.dart';
 import '../../checkout/data/razorpay_checkout.dart';
 import '../data/wallet_repository.dart';
+import '../../../core/theme/brand_text.dart';
 
 /// Add money: a custom amount (with quick picks) or a bonus package, paid with Razorpay
 /// (/wallet/create-order → Checkout → /wallet/add-money). [initialPackageId] preselects an offer.
@@ -89,7 +91,7 @@ class _AddMoneyScreenState extends ConsumerState<AddMoneyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final packages = ref.watch(walletPackagesProvider).value ?? const <WalletPackage>[];
     final balance = ref.watch(walletBalanceProvider).value;
     final choice = _choice(packages);
@@ -102,7 +104,7 @@ class _AddMoneyScreenState extends ConsumerState<AddMoneyScreen> {
         children: [
           if (balance != null)
             AppCard(
-              color: AppColors.surfaceMuted,
+              color: AppColors.primaryTint,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(children: [
                 const Icon(Icons.account_balance_wallet_outlined, color: AppColors.secondary),
@@ -133,10 +135,10 @@ class _AddMoneyScreenState extends ConsumerState<AddMoneyScreen> {
                 label: Text('+ ${rupees(a)}'),
                 selected: _packageId == null && _customAmount == a,
                 showCheckmark: false,
-                selectedColor: AppColors.secondary,
+                selectedColor: AppColors.primary,
                 backgroundColor: Colors.white,
                 labelStyle: TextStyle(color: _packageId == null && _customAmount == a ? Colors.white : AppColors.text),
-                shape: StadiumBorder(side: BorderSide(color: _packageId == null && _customAmount == a ? AppColors.secondary : AppColors.border)),
+                shape: StadiumBorder(side: BorderSide(color: _packageId == null && _customAmount == a ? AppColors.primary : AppColors.border)),
                 onSelected: (_) => setState(() {
                   _packageId = null;
                   _amount.text = a.toInt().toString();
@@ -191,7 +193,7 @@ class _AddMoneyScreenState extends ConsumerState<AddMoneyScreen> {
             if (!supported)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: Text('Adding money works in the NClean app on your phone.', style: text.bodySmall?.copyWith(color: AppColors.textMuted)),
+                child: Text('Adding money works in ${Env.appName} app on your phone.', style: text.bodySmall?.copyWith(color: AppColors.textMuted)),
               ),
             PrimaryButton(
               label: choice == null ? 'Add money' : 'Pay ${rupees(choice.$1)}',
@@ -214,7 +216,7 @@ class _PackageTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
@@ -238,7 +240,7 @@ class _PackageTile extends StatelessWidget {
                   Text('Pay ${rupees(package.payAmount)} · Get ${rupees(package.creditAmount)}', style: text.bodyMedium?.copyWith(color: AppColors.textMuted)),
                 ]),
               ),
-              if (package.bonus > 0) StatusChip('+${rupees(package.bonus)}', color: const Color(0xFF16A34A)),
+              if (package.bonus > 0) StatusChip('+${rupees(package.bonus)}', color: AppColors.success),
             ]),
           ),
         ),
@@ -254,7 +256,7 @@ class _AddedSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
@@ -262,8 +264,8 @@ class _AddedSheet extends StatelessWidget {
           Container(
             width: 84,
             height: 84,
-            decoration: const BoxDecoration(color: Color(0xFFE8F7EE), shape: BoxShape.circle),
-            child: const Icon(Icons.check_rounded, size: 52, color: Color(0xFF16A34A)),
+            decoration: const BoxDecoration(color: AppColors.successTint, shape: BoxShape.circle),
+            child: const Icon(Icons.check_rounded, size: 52, color: AppColors.success),
           ),
           const SizedBox(height: 16),
           Text('Money added', style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),

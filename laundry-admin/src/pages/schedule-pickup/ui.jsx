@@ -134,7 +134,7 @@ export const GhostButton = ({ children, onClick }) => (
 
 export const ReadOnlyNote = () => (
   <p className="flex items-center gap-2 text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2 mb-4">
-    <HiOutlineLockClosed className="w-4 h-4" /> Only admins can change these settings. You can view them for your store.
+    <HiOutlineLockClosed className="w-4 h-4" aria-hidden="true" /> Only the owner can change these settings. You can view them for your store.
   </p>
 );
 

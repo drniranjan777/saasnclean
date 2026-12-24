@@ -102,7 +102,7 @@ class RazorpayOrder {
 
 enum PaymentMethod {
   cod('cod', 'Cash on delivery', 'Pay the delivery partner when your clothes come back'),
-  wallet('wallet', 'NClean wallet', 'Paid now from your wallet balance'),
+  wallet('wallet', 'Wallet', 'Paid now from your wallet balance'),
   online('upi', 'UPI / Card', 'Pay now with Razorpay');
 
   const PaymentMethod(this.api, this.label, this.hint);

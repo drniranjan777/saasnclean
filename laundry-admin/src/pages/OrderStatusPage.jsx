@@ -9,11 +9,14 @@ import {
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 import { useLocations } from '../context/LocationContext';
+import { useNewOrders } from '../context/NewOrdersContext';
 import {
   ConfirmDeliveredDialog, ConfirmCollectedDialog, ReasonDialog, CorrectionDialog, OrderHistoryModal,
 } from '../components/OrderWorkflow';
 import BillPickupDialog from '../components/BillPickupDialog';
 import { statusLabel, statusBadge, paymentBadge, formatDateTime, formatDate, CORRECTIONS } from '../utils/orderStatus';
+import { can } from '../utils/roles';
+import { canDoMove } from './orders/helpers';
 
 // Processing and handover: the main tabs
 const WORKFLOW_TABS = [
@@ -39,7 +42,8 @@ const EMPTY_FILTERS = { search: '', dateFrom: '', dateTo: '', driverId: '', orde
 export default function OrderStatusPage() {
   const { user } = useAuth();
   const { locations, isManager } = useLocations();
-  const isAdmin = user?.role === 'admin';
+  const role = user?.role;
+  const isAdmin = role === 'admin';
   const storeName = (id) => locations.find(l => l.id === id)?.name;
 
   const [activeTab, setActiveTab] = useState('in_process');
@@ -53,6 +57,7 @@ export default function OrderStatusPage() {
   const [loading, setLoading] = useState(true);
   const [assigningId, setAssigningId] = useState(null);
   const [dialog, setDialog] = useState(null); // { kind, booking, to? }
+  const { ordersChanged } = useNewOrders();
 
   const params = useCallback(() => {
     const p = {};
@@ -88,21 +93,24 @@ export default function OrderStatusPage() {
   useEffect(() => { fetchBookings(1); }, [fetchBookings]);
   useEffect(() => { fetchCounts(); }, [fetchCounts]);
   useEffect(() => {
+    if (!can(role, 'partners.view')) return; // Workshop Staff can't list partners (the API refuses)
     (async () => {
       try {
         const res = await api.get('/admin/delivery-boys');
         setDrivers((res.data || []).filter(d => d.isActive));
       } catch (err) { /* the partner filter just stays empty */ }
     })();
-  }, []);
+  }, [role]);
   useEffect(() => {
     const id = setTimeout(() => setFilters(f => (f.search === search.trim() ? f : { ...f, search: search.trim() })), 350);
     return () => clearTimeout(id);
   }, [search]);
 
   const reload = () => { fetchBookings(1); fetchCounts(); };
+  // After changing an order: the header's new-order count (and a tab ringing for it) looks again too
+  const reloadChanged = () => { reload(); ordersChanged(); };
   const closeDialog = () => setDialog(null);
-  const afterDialog = () => { setDialog(null); reload(); };
+  const afterDialog = () => { setDialog(null); reloadChanged(); };
 
   const countFor = (key) => {
     if (!counts) return null;
@@ -113,7 +121,7 @@ export default function OrderStatusPage() {
     try {
       await api.patch(`/bookings/${booking.id}/status`, { status });
       toast.success(success || `Moved to ${statusLabel(status)}`);
-      reload();
+      reloadChanged();
     } catch (err) {
       toast.error(err.message || 'Could not update the order');
     }
@@ -124,7 +132,7 @@ export default function OrderStatusPage() {
       await api.post(`/admin/bookings/${bookingId}/assign-driver`, { driverId });
       toast.success('Delivery partner assigned');
       setAssigningId(null);
-      reload();
+      reloadChanged();
     } catch (err) {
       toast.error(err.message || 'Failed to assign');
     }
@@ -257,6 +265,7 @@ export default function OrderStatusPage() {
               booking={booking}
               tab={activeTab}
               isAdmin={isAdmin}
+              role={role}
               store={!isManager ? storeName(booking.locationId) : null}
               drivers={drivers}
               assigning={assigningId === booking.id}
@@ -301,17 +310,22 @@ const LinkAction = ({ tone = 'ghost', to, children, title }) => (
   <Link to={to} title={title} className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${btn[tone]}`}>{children}</Link>
 );
 
-function OrderCard({ booking, tab, isAdmin, store, drivers, assigning, onAssignStart, onAssignCancel, onAssign, onMove, onDialog }) {
+function OrderCard({ booking, tab, isAdmin, role, store, drivers, assigning, onAssignStart, onAssignCancel, onAssign, onMove, onDialog }) {
   const s = booking.status;
   const pay = paymentBadge(booking);
   const pieces = (booking.items || []).reduce((n, i) => n + (Number(i.quantity) || 0), 0);
   const isStore = booking.orderType === 'offline';
-  const canCancel = !['delivered', 'collected', 'cancelled'].includes(s);
-  const canAssign = !['delivered', 'collected', 'cancelled', 'ready_for_pickup'].includes(s);
+  // Each button is limited to what the signed-in role may do (utils/roles.js; the server refuses the rest too)
+  const may = (to) => canDoMove(role, s, to);
+  const canCancel = !['delivered', 'collected', 'cancelled'].includes(s) && may('cancelled');
+  // Store orders only get a partner once they leave for delivery (the server refuses earlier)
+  const canAssign = (isStore ? ['ready', 'out_for_delivery'].includes(s) : !['delivered', 'collected', 'cancelled', 'ready_for_pickup'].includes(s))
+    && can(role, 'partners.view');
   const storeDrivers = drivers.filter(d => !booking.locationId || !d.locationId || d.locationId === booking.locationId);
   const isBulk = booking.bookingType === 'bulk_pickup';
   const unbilled = isBulk && !(Number(booking.total) > 0);
-  const canBill = isBulk && booking.paymentStatus !== 'paid' && ['picked_up', 'in_process', 'ready'].includes(s);
+  const canBill = can(role, 'billing') && isBulk && booking.paymentStatus !== 'paid' && ['picked_up', 'in_process', 'ready'].includes(s);
+  const handover = can(role, 'orders.handover');
 
   return (
     <div className="bg-white rounded-xl shadow-sm p-4 sm:p-5">
@@ -356,11 +370,13 @@ function OrderCard({ booking, tab, isAdmin, store, drivers, assigning, onAssignS
 
         <div className="flex items-center gap-2 flex-wrap lg:justify-end">
           <Action tone="ghost" onClick={() => onDialog('history')} title="Order history"><HiOutlineClipboardList className="w-4 h-4" />History</Action>
-          {['picked_up', 'in_process'].includes(s) && !booking.verificationStatus && !isStore && (
+          {can(role, 'receiving') && ['picked_up', 'in_process'].includes(s) && !booking.verificationStatus && !isStore && (
             <LinkAction tone="amber" to={`/receiving/${booking.id}`} title="Count the clothes received at the store">Receive</LinkAction>
           )}
-          {booking.verificationStatus === 'discrepancy' && <LinkAction tone="amber" to={`/receiving/${booking.id}`} title="Approve the count difference">Approve count</LinkAction>}
-          {s !== 'cancelled' && <LinkAction to={`/billing/${booking.id}`} title="Garments, tags, invoice and payments">Garments &amp; bill</LinkAction>}
+          {can(role, 'receiving.approve') && booking.verificationStatus === 'discrepancy' && <LinkAction tone="amber" to={`/receiving/${booking.id}`} title="Approve the count difference">Approve count</LinkAction>}
+          {s !== 'cancelled' && (can(role, 'billing')
+            ? <LinkAction to={`/billing/${booking.id}`} title="Garments, tags, invoice and payments">Garments &amp; bill</LinkAction>
+            : <LinkAction to={`/billing/${booking.id}`} title="Garment stages and tags">Garments &amp; tags</LinkAction>)}
           {canBill && <Action tone="amber" onClick={() => onDialog('bill')} title="Enter the counted items"><HiOutlineCalculator className="w-4 h-4" />{unbilled ? 'Bill items' : 'Edit bill'}</Action>}
 
           {canAssign && (assigning ? (
@@ -375,23 +391,23 @@ function OrderCard({ booking, tab, isAdmin, store, drivers, assigning, onAssignS
             <Action tone="blue" onClick={onAssignStart}><HiOutlineUserAdd className="w-4 h-4" />{booking.driverId ? 'Reassign' : 'Assign'}</Action>
           ))}
 
-          {(s === 'confirmed' || s === 'picked_up') && (s === 'picked_up' || isStore) && (
+          {(s === 'confirmed' || s === 'picked_up') && (s === 'picked_up' || isStore) && may('in_process') && (
             <Action onClick={() => onMove('in_process', 'Processing started')}>Start processing <HiArrowRight className="w-3.5 h-3.5" /></Action>
           )}
-          {s === 'in_process' && <Action onClick={() => onMove('ready', 'Marked ready')}>Mark ready <HiArrowRight className="w-3.5 h-3.5" /></Action>}
-          {s === 'ready' && (
+          {s === 'in_process' && may('ready') && <Action onClick={() => onMove('ready', 'Marked ready')}>Mark ready <HiArrowRight className="w-3.5 h-3.5" /></Action>}
+          {s === 'ready' && handover && (
             <>
               <Action onClick={() => onMove('out_for_delivery', 'Out for delivery')}><HiOutlineTruck className="w-4 h-4" />Out for delivery</Action>
               <Action tone="purple" onClick={() => onMove('ready_for_pickup', 'Ready for pickup at the shop')}><HiOutlineOfficeBuilding className="w-4 h-4" />Ready for pickup</Action>
             </>
           )}
-          {s === 'out_for_delivery' && (
+          {s === 'out_for_delivery' && handover && (
             <>
               <Action tone="success" onClick={() => onDialog('deliver')}><HiOutlineCheckCircle className="w-4 h-4" />Confirm delivered</Action>
               <Action tone="amber" onClick={() => onDialog('reason', 'ready')}><HiOutlineReply className="w-4 h-4" />Not delivered</Action>
             </>
           )}
-          {s === 'ready_for_pickup' && (
+          {s === 'ready_for_pickup' && handover && (
             <>
               <Action tone="success" onClick={() => onDialog('collect')}><HiOutlineCheckCircle className="w-4 h-4" />Confirm collected</Action>
               <Action tone="amber" onClick={() => onDialog('reason', 'ready')}><HiOutlineReply className="w-4 h-4" />Deliver instead</Action>

@@ -108,9 +108,9 @@ class _Chip extends StatelessWidget {
         selected: selected,
         onSelected: (_) => onTap(),
         showCheckmark: false,
-        selectedColor: AppColors.secondary,
+        selectedColor: AppColors.primary,
         labelStyle: TextStyle(color: selected ? Colors.white : AppColors.text, fontWeight: FontWeight.w500),
-        shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.secondary : AppColors.border)),
+        shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.primary : AppColors.border)),
         backgroundColor: Colors.white,
       ),
     );

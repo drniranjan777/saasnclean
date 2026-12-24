@@ -3,12 +3,12 @@ const User = require('../models/user.model');
 const { Booking } = require('../models/booking.model');
 const { Wallet } = require('../models/wallet.model');
 const { Location } = require('../models/location.model');
-const Vendor = require('../models/vendor.model');
 const { generateToken, generateRefreshToken } = require('../config/jwt');
 const { sendSuccess, sendError } = require('../utils/response');
 const { locationFilter } = require('../utils/location-scope');
 const { startOfIndiaDay } = require('../utils/booking-filters');
-const { Op, fn, col, literal } = require('sequelize');
+const { STORE_ROLES, STAFF_ROLES: BRANCH_STAFF, isBranchRole } = require('../utils/roles');
+const { Op, fn, col, literal, cast, where: sqlWhere } = require('sequelize');
 
 /**
  * POST /api/v1/admin/login
@@ -18,15 +18,15 @@ const adminLogin = async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
-    // Platform owner (super_admin), platform admins, vendor owners and branch managers
-    // all share the admin panel login; the frontend routes each role to its own area.
-    const user = await User.findOne({
-      where: { email, role: { [Op.in]: ['super_admin', 'admin', 'manager', 'vendor'] } },
-      include: [
-        { model: Location, as: 'location', attributes: ['id', 'name', 'code', 'isActive'] },
-        { model: Vendor, as: 'vendor', attributes: ['id', 'name', 'code', 'status', 'isActive'] },
-      ],
+    // The owner and every branch user (manager, counter and workshop staff) share the store panel login. The role is
+    // compared as text so an unknown enum value (a database not migrated yet) finds nobody instead of failing.
+    const findStoreUser = (address) => User.findOne({
+      where: { [Op.and]: [{ email: address }, sqlWhere(cast(col('User.role'), 'text'), { [Op.in]: STORE_ROLES })] },
+      include: [{ model: Location, as: 'location', attributes: ['id', 'name', 'code', 'isActive'] }],
     });
+    // Staff emails are saved in lowercase (Team page); a phone keyboard often capitalises the first letter
+    let user = await findStoreUser(email);
+    if (!user && typeof email === 'string' && email.toLowerCase() !== email) user = await findStoreUser(email.toLowerCase());
     if (!user) {
       return sendError(res, 401, 'Invalid email or password');
     }
@@ -43,11 +43,8 @@ const adminLogin = async (req, res, next) => {
     if (!user.isActive) {
       return sendError(res, 403, 'Your account has been deactivated');
     }
-    if (user.role === 'manager' && !user.location?.isActive) {
+    if (isBranchRole(user.role) && !user.location?.isActive) { // a branch user works only at an active store
       return sendError(res, 403, 'Your location is not active. Please contact the admin.');
-    }
-    if ((user.role === 'vendor' || user.role === 'manager') && user.vendor && (!user.vendor.isActive || user.vendor.status === 'suspended')) {
-      return sendError(res, 403, 'Your vendor account is not active. Please contact the platform admin.');
     }
 
     // Update last login
@@ -58,20 +55,40 @@ const adminLogin = async (req, res, next) => {
     const refreshToken = generateRefreshToken({ id: user.id });
 
     return sendSuccess(res, 200, 'Login successful', {
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-        avatar: user.avatar,
-        location: user.location ? { id: user.location.id, name: user.location.name, code: user.location.code } : null,
-        // Vendor (tenant) context: null for a platform admin (sees all vendors).
-        vendor: user.vendor ? { id: user.vendor.id, name: user.vendor.name, code: user.vendor.code, status: user.vendor.status } : null,
-      },
+      user: panelUser(user),
       token,
       refreshToken,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** The store panel's copy of the signed-in user (the sign-in's user shape) */
+const panelUser = (user) => ({
+  id: user.id,
+  name: user.name,
+  email: user.email,
+  phone: user.phone,
+  role: user.role,
+  avatar: user.avatar,
+  location: user.location ? { id: user.location.id, name: user.location.name, code: user.location.code } : null,
+});
+
+/**
+ * GET /api/v1/admin/me
+ * The signed-in store user as they are now. The panel keeps the copy it got at sign-in and checks it against this
+ * (on load and when the tab is shown again), so a level or store the owner changed on the Team page takes effect
+ * without signing out. A switched-off account or a closed store never gets here (auth middleware: 403).
+ */
+const getMe = async (req, res, next) => {
+  try {
+    const user = await User.findByPk(req.user.id, {
+      attributes: ['id', 'name', 'email', 'phone', 'role', 'avatar'],
+      include: [{ model: Location, as: 'location', attributes: ['id', 'name', 'code'] }],
+    });
+    if (!user) return sendError(res, 401, 'Invalid or expired token');
+    return sendSuccess(res, 200, 'Signed-in user', panelUser(user));
   } catch (error) {
     next(error);
   }
@@ -139,10 +156,19 @@ const getAllUsers = async (req, res, next) => {
     const { page = 1, limit = 20, role, search, fromDate, toDate } = req.query;
     const offset = (parseInt(page) - 1) * parseInt(limit);
 
-    // Drivers (Delivery Boys) and branch managers (Locations) are managed on their own pages
-    const STAFF_ROLES = ['driver', 'manager'];
-    const where = { role: { [Op.notIn]: STAFF_ROLES } };
-    if (role) where.role = { [Op.eq]: role, [Op.notIn]: STAFF_ROLES };
+    // Drivers (Delivery Boys) and branch staff (managers, counter and workshop staff: Team page) are managed on their
+    // own pages (and the Super Admin isn't one of the store's users). The role is compared as text so the query works
+    // whether or not the database has the newer enum values yet (migrations 035, 037), and an unknown ?role= finds nobody.
+    // Branch users (the front desk's customer lookup) see customers only: the owner accounts (their store-panel login
+    // email, phone, last sign-in) stay with the owner.
+    const STAFF_ROLES = ['driver', 'superadmin', ...BRANCH_STAFF, ...(isBranchRole(req.user.role) ? ['admin'] : [])];
+    const roleText = cast(col('User.role'), 'text');
+    const where = {
+      [Op.and]: [
+        sqlWhere(roleText, { [Op.notIn]: STAFF_ROLES }),
+        ...(role ? [sqlWhere(roleText, String(role))] : []),
+      ],
+    };
     if (search) {
       where[Op.or] = [
         { name: { [Op.iLike]: `%${search}%` } },
@@ -204,17 +230,6 @@ const assignDriver = async (req, res, next) => {
 };
 
 /**
- * GET /api/v1/admin/reports/revenue
- */
-const getRevenueReport = async (req, res, next) => {
-  try {
-    return sendSuccess(res, 200, 'Revenue report fetched', {});
-  } catch (error) {
-    next(error);
-  }
-};
-
-/**
  * GET /api/v1/admin/users/:id
  * Get detailed user profile with orders, wallet, addresses
  */
@@ -228,7 +243,8 @@ const getUserDetail = async (req, res, next) => {
       attributes: ['id', 'name', 'email', 'phone', 'countryCode', 'role', 'avatar', 'isVerified', 'isActive', 'isProfileComplete', 'lastLoginAt'],
     });
 
-    if (!user) return sendError(res, 404, 'User not found');
+    // The Super Admin (platform account) isn't one of the store's users
+    if (!user || user.role === 'superadmin') return sendError(res, 404, 'User not found');
 
     // Get related data
     const [ordersCount, totalSpent, addresses, wallet, reviewsCount, subscription] = await Promise.all([
@@ -273,7 +289,7 @@ const getUserDetail = async (req, res, next) => {
 const toggleBlockUser = async (req, res, next) => {
   try {
     const user = await User.findByPk(req.params.id);
-    if (!user) return sendError(res, 404, 'User not found');
+    if (!user || user.role === 'superadmin') return sendError(res, 404, 'User not found');
     if (user.role === 'admin') return sendError(res, 403, 'Cannot block admin');
 
     user.isActive = !user.isActive;
@@ -288,4 +304,4 @@ const toggleBlockUser = async (req, res, next) => {
   }
 };
 
-module.exports = { adminLogin, getDashboardStats, getAllUsers, getAllDrivers, assignDriver, getRevenueReport, getUserDetail, toggleBlockUser };
+module.exports = { adminLogin, getMe, getDashboardStats, getAllUsers, getAllDrivers, assignDriver, getUserDetail, toggleBlockUser };

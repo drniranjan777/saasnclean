@@ -1,6 +1,8 @@
 const { verifyToken } = require('../config/jwt');
 const User = require('../models/user.model');
+const { Location } = require('../models/location.model');
 const { sendError } = require('../utils/response');
+const { isBranchRole } = require('../utils/roles');
 
 const authenticate = async (req, res, next) => {
   const authHeader = req.headers.authorization;
@@ -19,7 +21,7 @@ const authenticate = async (req, res, next) => {
     // Load the user on every request so blocking a user or changing their
     // role takes effect immediately instead of when their token expires.
     const user = await User.findByPk(decoded.id, {
-      attributes: ['id', 'role', 'phone', 'email', 'isActive', 'locationId', 'vendorId'],
+      attributes: ['id', 'role', 'phone', 'email', 'isActive', 'locationId'],
     });
     if (!user) {
       return sendError(res, 401, 'Invalid or expired token');
@@ -27,14 +29,21 @@ const authenticate = async (req, res, next) => {
     if (!user.isActive) {
       return sendError(res, 403, 'Your account has been blocked. Please contact support.');
     }
-    if (user.role === 'manager' && !user.locationId) {
+    // A branch user (manager, counter or workshop staff) must have a store: without one they'd see no store, or
+    // worse, be mistaken for the owner. Their store's removal sets location_id to NULL.
+    if (isBranchRole(user.role) && !user.locationId) {
       return sendError(res, 403, 'Your account is not linked to a location. Please contact the admin.');
     }
-    if (user.role === 'vendor' && !user.vendorId) {
-      return sendError(res, 403, 'Your account is not linked to a vendor. Please contact the platform admin.');
+    // ...and that store must be open: switching a store off ends its staff's sessions now, not when their token
+    // expires (the sign-in refuses them too)
+    if (isBranchRole(user.role)) {
+      const store = await Location.findByPk(user.locationId, { attributes: ['id', 'isActive'] });
+      if (!store?.isActive) {
+        return sendError(res, 403, 'Your location is not active. Please contact the admin.');
+      }
     }
 
-    req.user = { id: user.id, role: user.role, phone: user.phone, email: user.email, locationId: user.locationId, vendorId: user.vendorId };
+    req.user = { id: user.id, role: user.role, phone: user.phone, email: user.email, locationId: user.locationId };
     next();
   } catch (error) {
     next(error);

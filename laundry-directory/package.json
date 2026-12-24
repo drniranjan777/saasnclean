@@ -1,0 +1,13 @@
+{
+  "name": "laundry-directory",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Turns a Company Code into the address of that client's own laundry server",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "client": "node client.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=18" }
+}

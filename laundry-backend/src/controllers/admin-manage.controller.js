@@ -2,7 +2,6 @@ const { Category, SubCategory, Item } = require('../models/category.model');
 const { SubscriptionPlan } = require('../models/subscription.model');
 const { WalletPackage } = require('../models/wallet.model');
 const { PromoCode } = require('../models/promocode.model');
-const Vendor = require('../models/vendor.model');
 const ServiceablePincode = require('../models/serviceable-pincode.model');
 const { Location } = require('../models/location.model');
 const { Content, FAQ } = require('../models/content.model');
@@ -251,19 +250,11 @@ const deletePackage = async (req, res, next) => {
 
 const createPromo = async (req, res, next) => {
   try {
-    const { code, title, description, discountType, discountValue, maxDiscount, minOrderAmount, validDays, usageLimit, usagePerUser, isUserSpecific, isNewUserOnly, imageUrl, vendorId } = req.body;
+    const { code, title, description, discountType, discountValue, maxDiscount, minOrderAmount, validDays, usageLimit, usagePerUser, isUserSpecific, isNewUserOnly, imageUrl } = req.body;
     if (!code || !title || !discountValue) return sendError(res, 422, 'Code, title, and discountValue are required');
 
     const exists = await PromoCode.findOne({ where: { code: code.toUpperCase() } });
     if (exists) return sendError(res, 409, 'Promo code already exists');
-
-    // A vendor-funded coupon (optional). null / omitted = a global NClean code.
-    let promoVendorId = null;
-    if (vendorId) {
-      const vendor = await Vendor.findByPk(vendorId, { attributes: ['id'] });
-      if (!vendor) return sendError(res, 404, 'Vendor not found');
-      promoVendorId = vendor.id;
-    }
 
     const now = new Date();
     const validUntil = new Date(now.getTime() + (parseInt(validDays) || 30) * 24 * 60 * 60 * 1000);
@@ -283,7 +274,6 @@ const createPromo = async (req, res, next) => {
       isUserSpecific: isUserSpecific || false,
       isNewUserOnly: isNewUserOnly || false,
       imageUrl,
-      vendorId: promoVendorId,
       isActive: true,
     });
     return sendSuccess(res, 201, 'Promo code created', promo);

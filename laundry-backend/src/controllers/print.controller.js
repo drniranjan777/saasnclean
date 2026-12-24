@@ -2,8 +2,10 @@ const crypto = require('crypto');
 const { Booking } = require('../models/booking.model');
 const { Location } = require('../models/location.model');
 const { Invoice, BookingGarment, Service } = require('../models/billing.model');
+const PosDraft = require('../models/pos-draft.model');
 const { invoiceView } = require('../services/invoice.service');
 const { getEffectiveSettings } = require('../services/invoice-settings.service');
+const { tagNumberFor } = require('../services/garment.service');
 const print = require('../services/print.service');
 
 /**
@@ -27,10 +29,10 @@ const errorPage = (res, status, message) => {
 <body style="font-family:sans-serif;text-align:center;padding:40px;color:#333"><h2>${print.esc(message)}</h2><p>Ask for a new link from the app or the store.</p></body></html>`, nonce);
 };
 
-const readToken = (req, type) => {
+const readToken = (req, ...types) => {
   try {
     const payload = print.verifyPrintLink(req.params.token);
-    return payload.t === type ? payload : null;
+    return types.includes(payload.t) ? payload : null;
   } catch (error) {
     return null;
   }
@@ -53,27 +55,53 @@ const invoicePage = async (req, res, next) => {
   }
 };
 
-/** GET /api/v1/print/tags/:token?size=40x25|50x25|50x30|a4&print=1 */
+/** An order's garments and which of them to print: { booking, garments, wanted } */
+const orderTags = async (bookingId, wanted) => {
+  const booking = await Booking.findByPk(bookingId);
+  if (!booking) return { error: 'Order not found' };
+  return { booking, garments: await BookingGarment.findAll({ where: { bookingId: booking.id }, order: [['sequence', 'ASC']] }), wanted };
+};
+
+/**
+ * The same for a counter bill that isn't saved yet: the order it will become, as far as a tag shows it. Once it is
+ * saved, the order's own garments are used (a print page left open keeps working).
+ */
+const draftTags = async (draftId, sequences) => {
+  const wanted = (g) => (sequences || []).includes(g.sequence);
+  const draft = await PosDraft.findByPk(draftId);
+  if (!draft) return { error: 'This bill was deleted' };
+  if (draft.status === 'done') return orderTags(draft.bookingId, wanted);
+  const { garments = [], customer, ready } = draft.bill;
+  const booking = {
+    orderNumber: draft.orderNumber, locationId: draft.locationId, customerPhone: customer?.phone,
+    estimatedDeliveryDate: ready?.date, dueTime: ready?.time, created_at: draft.get('created_at'),
+  };
+  return { booking, garments: garments.map(g => ({ ...g, sequence: g.seq, printedAs: draft.tagNumbers[g.seq] })).sort((a, b) => a.sequence - b.sequence), wanted };
+};
+
+/** GET /api/v1/print/tags/:token?size=40x25|50x25|50x30|a4&print=1 — tags of an order, or of a bill before payment */
 const tagsPage = async (req, res, next) => {
-  const payload = readToken(req, 'tags');
+  const payload = readToken(req, 'tags', 'dtags');
   if (!payload) return errorPage(res, 410, 'This tag link has expired');
   try {
-    const booking = await Booking.findByPk(payload.b);
-    if (!booking) return errorPage(res, 404, 'Order not found');
-    const where = { bookingId: booking.id, ...(Array.isArray(payload.g) && payload.g.length ? { id: payload.g } : {}) };
-    const [garments, location, settings, services] = await Promise.all([
-      BookingGarment.findAll({ where, order: [['sequence', 'ASC']] }),
+    const some = Array.isArray(payload.g) && payload.g.length ? new Set(payload.g) : null;
+    const source = payload.t === 'dtags' ? await draftTags(payload.d, payload.s) : await orderTags(payload.b, (g) => !some || some.has(g.id));
+    if (source.error) return errorPage(res, 404, source.error);
+    const { booking, garments, wanted } = source;
+    if (!garments.some(wanted)) return errorPage(res, 404, 'No garments to print');
+    const [location, settings, services] = await Promise.all([
       booking.locationId ? Location.findByPk(booking.locationId, { attributes: ['code', 'name'] }) : null,
       getEffectiveSettings(booking.locationId),
-      Service.findAll({ attributes: ['id', 'name'] }),
+      Service.findAll({ attributes: ['id', 'name', 'isDefault'] }),
     ]);
-    if (!garments.length) return errorPage(res, 404, 'No garments to print');
+    // What saving the order gives each garment of a bill: its tag number, and the default service when none was chosen
+    const all = garments.map(g => (g.tagNumber ? g : {
+      ...g, tagNumber: g.printedAs || tagNumberFor(settings.tag, location?.code, booking.orderNumber, g.sequence), serviceId: g.serviceId || services.find(s => s.isDefault)?.id,
+    }));
     // Garment numbering (SHIRT - 02) counts across the whole order, even when printing a few tags
-    const all = Array.isArray(payload.g) && payload.g.length ? await BookingGarment.findAll({ where: { bookingId: booking.id }, order: [['sequence', 'ASC']] }) : garments;
     const models = print.tagModels({ garments: all, booking, location, settings, serviceNames: new Map(services.map(s => [s.id, s.name])) });
-    const wanted = new Set(garments.map(g => g.tagNumber));
     const nonce = crypto.randomBytes(12).toString('base64');
-    const html = print.renderTagsHtml(models.filter(m => wanted.has(m.tagNumber)), settings.tag, {
+    const html = print.renderTagsHtml(models.filter((m, i) => wanted(all[i])), settings.tag, {
       size: req.query.size, autoPrint: req.query.print === '1', query: passQuery(req), title: `Tags · order ${booking.orderNumber}`, nonce,
     });
     return sendPage(res, 200, html, nonce);

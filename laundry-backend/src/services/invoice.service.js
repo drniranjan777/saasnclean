@@ -46,6 +46,7 @@ const buildLines = (booking, items, garments, serviceNames) => {
       sn: idx + 1,
       name: i.name,
       service: serviceNames.get(i.serviceId) || null,
+      serviceId: i.serviceId || null,
       description: [i.garmentColor || i.color, i.size].filter(Boolean).join(' · ') || null,
       quantity: i.quantity,
       unitPrice: fromPaise(toPaise(i.price)),
@@ -67,6 +68,7 @@ const buildLines = (booking, items, garments, serviceNames) => {
     sn: idx + 1,
     name: g.name,
     service: serviceNames.get(g.serviceId) || null,
+    serviceId: g.serviceId || null,
     description: describe(g) || null,
     quantity: count,
     unitPrice: fromPaise(toPaise(g.price)),
@@ -118,7 +120,7 @@ const snapshot = async (booking, transaction) => {
     booking.userId ? User.findByPk(booking.userId, { attributes: ['name', 'phone', 'email'], transaction }) : null,
   ]);
   const seller = {
-    companyName: settings.companyName || gst?.businessName || 'N Clean Laundry',
+    companyName: settings.companyName || gst?.businessName || process.env.APP_NAME || 'N Clean Laundry',
     legalName: settings.legalName || gst?.businessName || '',
     branchName: location?.name || '',
     branchCode: location?.code || '',
@@ -183,7 +185,16 @@ const linesFor = async (booking, transaction) => {
   return buildLines(booking, items, garments, new Map(services.map(s => [s.id, s.name])));
 };
 
-const lineKey = (lines) => JSON.stringify((lines || []).map(l => [l.name, l.service, l.quantity, toPaise(l.unitPrice), toPaise(l.discount), toPaise(l.lineTotal)]));
+const lineKey = (lines, service) => JSON.stringify((lines || []).map(l => [l.name, l[service], l.quantity, toPaise(l.unitPrice), toPaise(l.discount), toPaise(l.lineTotal)]));
+
+/**
+ * Do the issued lines still say the same? Services are compared by id, so renaming one doesn't replace invoices;
+ * lines issued before ids were kept on them only have the name.
+ */
+const sameLines = (issued, now) => {
+  const by = (issued || []).every(l => l.serviceId !== undefined) ? 'serviceId' : 'service';
+  return lineKey(issued, by) === lineKey(now, by);
+};
 
 /** The order's current (issued) invoice, or null */
 const currentInvoice = (bookingId, transaction) => Invoice.findOne({ where: { bookingId, status: 'issued' }, transaction });
@@ -285,7 +296,7 @@ const syncInvoiceAfterPricing = async (booking, { actorId, reason, transaction }
   const existing = await currentInvoice(booking.id, transaction);
   if (existing) {
     // Same total and the same lines: the issued invoice is still right
-    const same = toPaise(existing.total) === toPaise(booking.total) && lineKey(existing.lines) === lineKey(await linesFor(booking, transaction));
+    const same = toPaise(existing.total) === toPaise(booking.total) && sameLines(existing.lines, await linesFor(booking, transaction));
     if (same) return { invoice: existing, created: false };
     const { invoice } = await cancelInvoice(existing.id, { reason, reissue: true, actorId, transaction });
     return { invoice, created: true, replaced: existing.invoiceNumber };

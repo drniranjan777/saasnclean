@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { Op } = require('sequelize');
 const { sequelize } = require('../config/db');
 const { Booking } = require('../models/booking.model');
 const BookingEvent = require('../models/booking-event.model');
@@ -25,6 +26,36 @@ const validSignature = (raw, signature, secret) => {
   return expected.length === given.length && crypto.timingSafeEqual(expected, given);
 };
 
+/**
+ * Count an order's promo code when its online (Razorpay) payment makes it paid. Promo usage follows the payment,
+ * not the order status: a card/UPI order's promo is counted once the order is paid, whether it was still pending
+ * or the store had already accepted / confirmed it. (Wallet, COD and zero-total orders count theirs when placed.)
+ * Call it inside the payment's transaction, holding the booking row lock, right after ledger.recordPayment, with
+ * the booking's paymentStatus / status as they were before the payment was recorded. Counted only when:
+ * - this payment was newly recorded (not a repeat: the checkout verify and the webhook for the same payment, or a
+ *   retried event, share the Razorpay payment id) and moved the order from unpaid to paid;
+ * - no earlier online payment of the order exists (unless it is still pending). An order paid online, then
+ *   re-priced up or partly refunded, becomes unpaid again: paying the new balance must not count its promo a second
+ *   time. A still-pending order has never been made paid online (that confirms it, and nothing moves an order back
+ *   to pending), so for it any earlier part payment doesn't matter.
+ * Returns true when the promo was counted.
+ */
+const countPromoOnPayment = async (booking, { wasPaid, wasPending, recorded }, transaction) => {
+  if (!booking.promoCodeId || !booking.userId) return false;
+  if (recorded.duplicate || wasPaid || booking.paymentStatus !== 'paid') return false;
+  if (!wasPending) {
+    const earlierOnline = await Payment.count({
+      where: {
+        bookingId: booking.id, kind: 'payment', method: 'razorpay', status: 'captured', id: { [Op.ne]: recorded.payment.id },
+      },
+      transaction,
+    });
+    if (earlierOnline > 0) return false;
+  }
+  await markPromoUsed(booking.userId, booking.promoCodeId, transaction);
+  return true;
+};
+
 /** Apply a captured payment to its order. Returns 'processed' or 'ignored'. */
 const applyCapture = async (payment, orderNotes) => {
   if (orderNotes?.purpose !== 'booking' || !orderNotes?.bookingId) return { status: 'ignored', note: 'Not an order payment' };
@@ -32,6 +63,8 @@ const applyCapture = async (payment, orderNotes) => {
   const result = await sequelize.transaction(async (t) => {
     const booking = await Booking.findByPk(orderNotes.bookingId, { lock: t.LOCK.UPDATE, transaction: t });
     if (!booking) return { status: 'ignored', note: 'Order not found' };
+    const wasPaid = booking.paymentStatus === 'paid';
+    const wasPending = booking.status === 'pending';
     const recorded = await ledger.recordPayment(booking, {
       amount: payment.amount / 100, method: 'razorpay', source: 'webhook', reference: payment.method || null,
       gatewayOrderId: payment.order_id, gatewayPaymentId: payment.id, note: 'Razorpay webhook',
@@ -41,12 +74,12 @@ const applyCapture = async (payment, orderNotes) => {
       await BookingEvent.create({ bookingId: booking.id, type: 'payment', amount: payment.amount / 100, note: `Razorpay ${payment.id} captured for a cancelled order; refund it` }, { transaction: t });
       return { status: 'processed', note: 'Paid after cancellation' };
     }
-    const wasPending = booking.status === 'pending';
+    // Paying a pending order confirms it; an order the store already accepted / confirmed keeps its status
     if (wasPending && booking.paymentStatus === 'paid') {
       booking.status = 'confirmed';
       await booking.save({ transaction: t });
-      if (booking.promoCodeId && booking.userId) await markPromoUsed(booking.userId, booking.promoCodeId, t);
     }
+    await countPromoOnPayment(booking, { wasPaid, wasPending, recorded }, t);
     await BookingEvent.create({ bookingId: booking.id, type: 'payment', amount: payment.amount / 100, note: `Razorpay ${payment.method || ''} ${payment.id}`.trim() }, { transaction: t });
     if (!invoiceBlocker(booking)) issue = booking.id;
     return { status: 'processed' };
@@ -129,4 +162,4 @@ const razorpayWebhook = async (req, res) => {
   }
 };
 
-module.exports = { razorpayWebhook, validSignature };
+module.exports = { razorpayWebhook, validSignature, countPromoOnPayment };

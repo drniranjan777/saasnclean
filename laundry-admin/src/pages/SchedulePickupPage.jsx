@@ -6,6 +6,7 @@ import {
 } from 'react-icons/hi';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
+import { can } from '../utils/roles';
 import BookingsTab from './schedule-pickup/BookingsTab';
 import SettingsTab from './schedule-pickup/SettingsTab';
 import DatesTab from './schedule-pickup/DatesTab';
@@ -21,19 +22,22 @@ const TABS = [
   { key: 'slots', label: 'Time slots', icon: HiOutlineClock, Component: SlotsTab },
   { key: 'charges', label: 'Delivery charges', icon: HiOutlineCurrencyRupee, Component: ChargesTab },
   { key: 'stores', label: 'Stores', icon: HiOutlineOfficeBuilding, Component: StoresTab },
-  { key: 'activity', label: 'Activity log', icon: HiOutlineDocumentSearch, Component: ActivityTab, adminOnly: true },
+  { key: 'activity', label: 'Activity log', icon: HiOutlineDocumentSearch, Component: ActivityTab, ownerOnly: true },
 ];
 
 /**
  * Schedule Pickup: the bulk-order bookings customers make in the app, and everything that decides what they can
  * book (switches, booking window, working days and holidays, time slots and capacity, charges, per-store rules).
- * Branch managers see their store's bookings and can bill them; the configuration is read-only for them.
+ * Branch staff (manager, counter staff) see their store's bookings and can bill them; the configuration is read-only
+ * for them.
  */
 export default function SchedulePickupPage() {
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  // The pickup rules (switches, dates, slots, charges, stores) and their activity log are the owner's to change;
+  // every write is owner-only on the server too. The tabs still take this as isAdmin.
+  const canEditRules = can(user?.role, 'settings');
   const [searchParams, setSearchParams] = useSearchParams();
-  const tabs = TABS.filter(t => isAdmin || !t.adminOnly);
+  const tabs = TABS.filter(t => canEditRules || !t.ownerOnly);
   const active = tabs.find(t => t.key === searchParams.get('tab')) || tabs[0];
   const [summary, setSummary] = useState(null);
 
@@ -97,7 +101,7 @@ export default function SchedulePickupPage() {
         })}
       </div>
 
-      <active.Component isAdmin={isAdmin} onChanged={loadSummary} />
+      <active.Component isAdmin={canEditRules} onChanged={loadSummary} />
     </div>
   );
 }

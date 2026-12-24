@@ -14,6 +14,7 @@ import '../../../core/widgets/brand_widgets.dart';
 import '../../auth/application/session_controller.dart';
 import '../../location/data/location_repository.dart';
 import '../data/onboarding_repository.dart';
+import '../../../core/theme/brand_text.dart';
 
 /// Splash from the design: logo, fresh-laundry picture and a progress bar ("Getting Things Fresh...") while the
 /// app checks the backend (maintenance, force update) and restores the session.
@@ -28,7 +29,7 @@ class SplashScreen extends ConsumerStatefulWidget {
 }
 
 class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerProviderStateMixin {
-  static const _logo = AssetImage('assets/images/logo_wordmark.png');
+  static const _logo = AssetImage('assets/images/logo_full.png');
   static const _art = AssetImage('assets/images/art_splash.webp');
 
   String? _error;
@@ -104,7 +105,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final size = MediaQuery.sizeOf(context);
     return Scaffold(
       body: Container(
@@ -112,7 +113,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFFF9FCFE), Colors.white, Color(0xFFE3F5F8)],
+            colors: [Colors.white, Colors.white, AppColors.primaryTint],
             stops: [0, 0.45, 1],
           ),
         ),
@@ -124,11 +125,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
                 children: [
                   SizedBox(height: size.height * 0.08),
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: size.width * 0.16),
+                    padding: EdgeInsets.symmetric(horizontal: size.width * 0.13),
                     child: AnimatedOpacity(
                       opacity: _ready ? 1 : 0,
                       duration: const Duration(milliseconds: 300),
-                      child: const Image(image: _logo, semanticLabel: 'NClean'),
+                      child: const Image(image: _logo, semanticLabel: Env.appName),
                     ),
                   ),
                   Expanded(
@@ -169,20 +170,20 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(4),
                                   child: _slow
-                                      ? const LinearProgressIndicator(minHeight: 7, color: AppColors.primary, backgroundColor: Color(0xFFD6DEE4))
+                                      ? const LinearProgressIndicator(minHeight: 7, color: AppColors.accent, backgroundColor: Color(0xFFD5E0F5))
                                       : AnimatedBuilder(
                                           animation: _progress,
                                           builder: (_, _) => LinearProgressIndicator(
                                             value: Curves.easeInOut.transform(_progress.value),
                                             minHeight: 7,
-                                            color: AppColors.primary,
-                                            backgroundColor: const Color(0xFFD6DEE4),
+                                            color: AppColors.accent,
+                                            backgroundColor: const Color(0xFFD5E0F5),
                                           ),
                                         ),
                                 ),
                               ),
                               const SizedBox(height: 14),
-                              Text('Getting Things Fresh...', style: text.bodyLarge?.copyWith(color: AppColors.textMuted)),
+                              Text('Getting Things Fresh...', style: text.bodyLarge?.copyWith(color: AppColors.secondary, fontWeight: FontWeight.w600)),
                             ],
                           ),
                   ),

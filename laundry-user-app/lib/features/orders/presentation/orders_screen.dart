@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../data/orders_repository.dart';
+import '../../../core/theme/brand_text.dart';
 
 /// My orders: Ongoing / Completed / Cancelled tabs over the customer's orders, newest first.
 class OrdersScreen extends ConsumerWidget {
@@ -30,9 +31,9 @@ class OrdersScreen extends ConsumerWidget {
           bottom: TabBar(
             labelColor: AppColors.secondary,
             unselectedLabelColor: AppColors.textMuted,
-            indicatorColor: AppColors.primary,
+            indicatorColor: AppColors.accent,
             indicatorWeight: 3,
-            labelStyle: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            labelStyle: Theme.of(context).textTheme.branded.titleSmall?.copyWith(fontWeight: FontWeight.w700),
             tabs: [
               Tab(text: ongoing.isEmpty ? 'Ongoing' : 'Ongoing (${ongoing.length})'),
               const Tab(text: 'Completed'),
@@ -119,7 +120,7 @@ class OrderCard extends ConsumerWidget {
 
   /// "Pickup 21 Oct 2026, 08:00 AM - 10:00 AM" until it's picked up, then "Expected by 23 Oct 2026"
   /// (or "Ready to collect at the store").
-  static String? _nextStep(Order order) {
+  static String? nextStep(Order order) {
     if (order.status == OrderStatus.readyForPickup) return 'Ready to collect at ${order.storeName ?? 'the store'}';
     if (order.status.index <= OrderStatus.pickupScheduled.index) {
       return order.pickupDate == null ? null : 'Pickup ${shortDate(DateTime.tryParse(order.pickupDate!))}${order.slot == null ? '' : ', ${order.slot}'}';
@@ -129,7 +130,7 @@ class OrderCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final preview = order.lines.take(2).map((l) => '${l.name} × ${l.quantity}').join(', ');
     final more = order.lines.length - 2;
     return AppCard(
@@ -157,13 +158,13 @@ class OrderCard extends ConsumerWidget {
           const SizedBox(height: 10),
           Text('$preview${more > 0 ? ' +$more more' : ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: text.bodyMedium),
         ],
-        if (order.status.isActive && (!order.isStoreOrder || order.status == OrderStatus.readyForPickup) && _nextStep(order) != null) ...[
+        if (order.status.isActive && (!order.isStoreOrder || order.status == OrderStatus.readyForPickup) && nextStep(order) != null) ...[
           const SizedBox(height: 8),
           Row(children: [
             Icon(order.status.index <= OrderStatus.pickupScheduled.index ? Icons.event_outlined : Icons.local_shipping_outlined,
                 size: 16, color: AppColors.primary),
             const SizedBox(width: 6),
-            Expanded(child: Text(_nextStep(order)!, style: text.bodySmall?.copyWith(color: AppColors.primary, fontWeight: FontWeight.w600))),
+            Expanded(child: Text(nextStep(order)!, style: text.bodySmall?.copyWith(color: AppColors.primary, fontWeight: FontWeight.w600))),
           ]),
         ],
         const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider(height: 1)),

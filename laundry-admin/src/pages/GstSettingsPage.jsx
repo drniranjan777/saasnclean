@@ -58,7 +58,7 @@ export default function GstSettingsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
           <div>
             <label className="text-xs text-gray-500 mb-1 block">Business Name</label>
-            <input value={form.businessName} onChange={(e) => setForm({ ...form, businessName: e.target.value })} placeholder="NClean Laundry" className="w-full px-3 py-2 border rounded-lg text-sm" />
+            <input value={form.businessName} onChange={(e) => setForm({ ...form, businessName: e.target.value })} placeholder="Your business name" className="w-full px-3 py-2 border rounded-lg text-sm" />
           </div>
           <div>
             <label className="text-xs text-gray-500 mb-1 block">Business Phone</label>

@@ -1,10 +1,5 @@
+// User roles and store levels live in ./roles.js (STORE_ROLES, BRANCH_ROLES, canMoveStatus)
 module.exports = {
-  ROLES: {
-    CUSTOMER: 'customer',
-    DRIVER: 'driver',
-    ADMIN: 'admin',
-  },
-
   ORDER_STATUS: {
     PENDING: 'pending',
     CONFIRMED: 'confirmed',

@@ -1,0 +1,68 @@
+# stores.ncleanpos.com को live करना
+
+इस folder में सब तैयार है: `panel` (admin panel), `directory` (Company Code service), `backend` (नया backend) और `nginx.conf`.
+`stores.ncleanpos.com` पहले से NClean वाले server पर जाता है, बस https लगाना बाकी है.
+
+नीचे के commands Ubuntu/Debian, nginx और pm2 मानकर लिखे हैं. अगर server पर hosting panel (cPanel, CloudPanel आदि) है, तो nginx
+और SSL वाला काम उसी panel से करें.
+
+## 1. Panel और Company Code service
+
+`panel` और `directory` को server पर `/var/www/stores.ncleanpos.com/` में डालें, फिर:
+
+```
+cd /var/www/stores.ncleanpos.com/directory
+sudo ss -ltnp | grep 5050        # कुछ न दिखे, यानी port खाली है
+TRUST_PROXY=1 PORT=5050 pm2 start server.js --name company-codes
+pm2 save
+curl http://127.0.0.1:5050/clients/NCLEAN
+```
+
+आखिरी command में `nclean.tallygen.com` दिखना चाहिए. Port 5050 खाली न हो तो दूसरा port लें और `nginx.conf` में भी वही लिखें.
+
+`directory/clients.json` में सब clients की list रहेगी. **अगली बार update करते समय server वाली `clients.json` के ऊपर यहाँ वाली न डालें.**
+
+## 2. nginx और https
+
+`nginx.conf` को `/etc/nginx/sites-available/stores.ncleanpos.com` के नाम से रखें, फिर:
+
+```
+sudo ln -s /etc/nginx/sites-available/stores.ncleanpos.com /etc/nginx/sites-enabled/
+sudo nginx -t
+sudo systemctl reload nginx
+sudo certbot --nginx -d stores.ncleanpos.com
+```
+
+`nginx -t` में error आए तो आगे न बढ़ें.
+
+## 3. NClean का backend
+
+पहले backup लें: database (`pg_dump`), `.env` और `uploads`.
+
+1. `backend` folder की files NClean के मौजूदा backend folder में डालें. वहाँ की `.env` और `uploads` को न छेड़ें.
+2. उसकी `.env` में ये lines बदलें या जोड़ें:
+
+   ```
+   CORS_ORIGIN=https://stores.ncleanpos.com
+   APP_NAME=NClean
+   SUPPORT_PHONE=+91__________
+   SUPPORT_EMAIL=__________
+   ```
+
+   `SUPPORT_PHONE` ज़रूर भरें: अभी ग्राहकों के app में नकली number +919999999999 दिख रहा है.
+3. ```
+   npm ci --include=dev
+   npm run migrate
+   pm2 restart <NClean backend का नाम>
+   ```
+
+`https://nclean.tallygen.com` वाला पुराना panel भी चलता रहेगा.
+
+## 4. जाँच
+
+1. `https://stores.ncleanpos.com/clients/NCLEAN` खोलें: NClean का नाम और address दिखे.
+2. `https://stores.ncleanpos.com` पर Company Code `NCLEAN` और अपने पुराने email/password से login करें.
+3. `https://stores.ncleanpos.com/superadmin/login` पर भी code `NCLEAN` से login करें.
+4. नया owner app (`NCleanPOS-Owner-1.0.0-all-clients.apk`) install करके उसी code से login करें.
+
+नया client जोड़ने का तरीका `directory/README.md` में है.

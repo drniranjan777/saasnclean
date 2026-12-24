@@ -10,8 +10,9 @@ import '../../../core/widgets/primary_button.dart';
 import '../../auth/application/session_controller.dart';
 import '../../location/data/location_repository.dart';
 import '../data/address_repository.dart';
+import '../../../core/theme/brand_text.dart';
 
-/// Add or edit a pickup address. The pin code must be one NClean serves.
+/// Add or edit a pickup address. The pin code must be one a store serves.
 /// Pops with the saved [Address] (new) or true (edited).
 class AddressFormScreen extends ConsumerStatefulWidget {
   const AddressFormScreen({super.key, this.address});
@@ -117,7 +118,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     Widget label(String s) => Padding(
           padding: const EdgeInsets.only(bottom: 8, top: 16),
           child: Text(s, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w500)),
@@ -176,10 +177,10 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
                   label: Text(l),
                   selected: _label == l,
                   showCheckmark: false,
-                  selectedColor: AppColors.secondary,
+                  selectedColor: AppColors.primary,
                   backgroundColor: Colors.white,
                   labelStyle: TextStyle(color: _label == l ? Colors.white : AppColors.text),
-                  shape: StadiumBorder(side: BorderSide(color: _label == l ? AppColors.secondary : AppColors.border)),
+                  shape: StadiumBorder(side: BorderSide(color: _label == l ? AppColors.primary : AppColors.border)),
                   onSelected: (_) => setState(() => _label = l),
                 ),
             ]),

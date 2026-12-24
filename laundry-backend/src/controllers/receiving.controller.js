@@ -8,6 +8,7 @@ const { BookingGarment, Service } = require('../models/billing.model');
 const { sendSuccess, sendError } = require('../utils/response');
 const { isUuid, canAccessLocation, locationFilter } = require('../utils/location-scope');
 const { canChangeStatus } = require('../utils/helpers');
+const { MGMT } = require('../utils/roles');
 const { getEffectiveSettings } = require('../services/invoice-settings.service');
 const { defaultPrice, resolveService } = require('../services/garment.service');
 const { fromPaise, toPaise } = require('../utils/money');
@@ -225,8 +226,12 @@ const verify = async (req, res, next) => {
   }
 };
 
-/** POST /admin/receiving/:id/approve { note? } — a manager or admin approves the recorded differences */
+/**
+ * POST /admin/receiving/:id/approve { note? } — the owner or the store's manager approves the recorded differences.
+ * Counter and Workshop Staff count bags but don't approve a difference (the route refuses them too).
+ */
 const approve = async (req, res, next) => {
+  if (!MGMT.includes(req.user?.role)) return sendError(res, 403, 'Only the owner or the branch manager can approve a difference');
   if (!isUuid(req.params.id)) return sendError(res, 404, 'Order not found');
   const t = await sequelize.transaction();
   try {

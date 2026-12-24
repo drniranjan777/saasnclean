@@ -1,9 +1,12 @@
+import { useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import AdminLayout from './layouts/AdminLayout';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import BookingsPage from './pages/BookingsPage';
+import HistoryPage from './pages/HistoryPage';
 import UsersPage from './pages/UsersPage';
+import TeamPage from './pages/TeamPage';
 import CategoriesPage from './pages/CategoriesPage';
 import CataloguePage from './pages/CataloguePage';
 import OrderStatusPage from './pages/OrderStatusPage';
@@ -14,143 +17,109 @@ import SubscriptionsPage from './pages/SubscriptionsPage';
 import PromoCodesPage from './pages/PromoCodesPage';
 import PincodesPage from './pages/PincodesPage';
 import ContentPage from './pages/ContentPage';
+import PaymentGatewayPage from './pages/PaymentGatewayPage';
 import GstSettingsPage from './pages/GstSettingsPage';
 import PosPage from './pages/PosPage';
 import LocationsPage from './pages/LocationsPage';
 import SchedulePickupPage from './pages/SchedulePickupPage';
 import ReceivingPage from './pages/ReceivingPage';
 import GarmentBillingPage from './pages/GarmentBillingPage';
+import InvoicesPage from './pages/InvoicesPage';
 import InvoiceSettingsPage from './pages/InvoiceSettingsPage';
 import ServicesPage from './pages/ServicesPage';
 import IntegrationsPage from './pages/IntegrationsPage';
-import VendorLayout from './layouts/VendorLayout';
-import VendorDashboardPage from './pages/vendor/VendorDashboardPage';
-import VendorOrdersPage from './pages/vendor/VendorOrdersPage';
-import VendorOrderDetailPage from './pages/vendor/VendorOrderDetailPage';
-import VendorFinancePage from './pages/vendor/VendorFinancePage';
-import VendorPromosPage from './pages/vendor/VendorPromosPage';
-import VendorStoresPage from './pages/vendor/VendorStoresPage';
-import VendorStaffPage from './pages/vendor/VendorStaffPage';
-import VendorPosPage from './pages/vendor/VendorPosPage';
-import PlatformLayout from './layouts/PlatformLayout';
-import PlatformOverviewPage from './pages/platform/PlatformOverviewPage';
-import PlatformVendorsPage from './pages/platform/PlatformVendorsPage';
-import PlatformVendorDetailPage from './pages/platform/PlatformVendorDetailPage';
-import PlatformPlansPage from './pages/platform/PlatformPlansPage';
-import PlatformFinancePage from './pages/platform/PlatformFinancePage';
-import PlatformOffersPage from './pages/platform/PlatformOffersPage';
-import PlatformReportsPage from './pages/platform/PlatformReportsPage';
+import OtpSmsPage from './pages/OtpSmsPage';
+import ReportsPage from './pages/ReportsPage';
+import SuperAdminLayout from './layouts/SuperAdminLayout';
+import SuperLoginPage from './pages/superadmin/SuperLoginPage';
+import SuperPlansPage from './pages/superadmin/SuperPlansPage';
+import SuperSubscriptionsPage from './pages/superadmin/SuperSubscriptionsPage';
+import SuperReportsPage from './pages/superadmin/SuperReportsPage';
 import { useAuth } from './hooks/useAuth';
+import { can, isStoreRole } from './utils/roles';
 
+/** Signed in to the store panel as a store user (owner, branch manager, counter or workshop staff) */
 function ProtectedRoute({ children }) {
-  const { token } = useAuth();
-  if (!token) return <Navigate to="/login" replace />;
+  const { token, user, logout } = useAuth();
+  const storeUser = isStoreRole(user?.role);
+  // A token without a store role (an old or foreign sign-in, or the user record missing) is signed out, so the login
+  // page starts clean instead of every page being refused by the API
+  useEffect(() => { if (token && !storeUser) logout(); }, [token, storeUser]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!token || !storeUser) return <Navigate to="/login" replace />;
   return children;
 }
 
-// Pages branch managers can't use (the API refuses them too)
-function AdminOnly({ children }) {
+/**
+ * Only for roles with this capability (utils/roles.js CAPS, the same rules the API enforces); anyone else goes to
+ * the Orders board, which every store role can see.
+ */
+function RequireCap({ cap, children }) {
   const { user } = useAuth();
-  if (user?.role === 'manager') return <Navigate to="/" replace />;
+  if (!can(user?.role, cap)) return <Navigate to="/orders" replace />;
   return children;
 }
 
-// The marketplace vendor portal is its own area; vendors are kept out of the admin panel.
-function VendorArea({ children }) {
-  const { user } = useAuth();
-  if (user?.role !== 'vendor') return <Navigate to="/" replace />;
-  return children;
-}
-
-// Vendors land in their own portal, not the operations panel.
-function AdminArea({ children }) {
-  const { user } = useAuth();
-  if (user?.role === 'vendor') return <Navigate to="/vendor" replace />;
-  return children;
-}
-
-// The Platform console is super_admin only. Everyone else is sent to their own area.
-function SuperAdminOnly({ children }) {
-  const { user } = useAuth();
-  if (user?.role === 'super_admin') return children;
-  if (user?.role === 'vendor') return <Navigate to="/vendor" replace />;
-  return <Navigate to="/" replace />;
-}
+// Shorthand for a guarded page
+const guard = (cap, page) => <RequireCap cap={cap}>{page}</RequireCap>;
 
 export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route
-        path="/platform"
-        element={
-          <ProtectedRoute>
-            <SuperAdminOnly>
-              <PlatformLayout />
-            </SuperAdminOnly>
-          </ProtectedRoute>
-        }
-      >
-        <Route index element={<PlatformOverviewPage />} />
-        <Route path="vendors" element={<PlatformVendorsPage />} />
-        <Route path="vendors/:id" element={<PlatformVendorDetailPage />} />
-        <Route path="plans" element={<PlatformPlansPage />} />
-        <Route path="finance" element={<PlatformFinancePage />} />
-        <Route path="offers" element={<PlatformOffersPage />} />
-        <Route path="reports" element={<PlatformReportsPage />} />
-      </Route>
-      <Route
-        path="/vendor"
-        element={
-          <ProtectedRoute>
-            <VendorArea>
-              <VendorLayout />
-            </VendorArea>
-          </ProtectedRoute>
-        }
-      >
-        <Route index element={<VendorDashboardPage />} />
-        <Route path="pos" element={<VendorPosPage />} />
-        <Route path="orders" element={<VendorOrdersPage />} />
-        <Route path="orders/:id" element={<VendorOrderDetailPage />} />
-        <Route path="finance" element={<VendorFinancePage />} />
-        <Route path="promos" element={<VendorPromosPage />} />
-        <Route path="stores" element={<VendorStoresPage />} />
-        <Route path="staff" element={<VendorStaffPage />} />
-      </Route>
-      <Route
         path="/"
         element={
           <ProtectedRoute>
-            <AdminArea>
-              <AdminLayout />
-            </AdminArea>
+            <AdminLayout />
           </ProtectedRoute>
         }
       >
-        <Route index element={<DashboardPage />} />
-        <Route path="orders" element={<BookingsPage />} />
-        <Route path="users" element={<AdminOnly><UsersPage /></AdminOnly>} />
-        <Route path="categories" element={<AdminOnly><CategoriesPage /></AdminOnly>} />
-        <Route path="catalogue" element={<AdminOnly><CataloguePage /></AdminOnly>} />
-        <Route path="order-status" element={<OrderStatusPage />} />
-        <Route path="schedule-pickup" element={<SchedulePickupPage />} />
-        <Route path="delivery-boys" element={<DeliveryBoysPage />} />
-        <Route path="wallet-packages" element={<AdminOnly><WalletPackagesPage /></AdminOnly>} />
-        <Route path="wallet-credits" element={<AdminOnly><WalletCreditsPage /></AdminOnly>} />
-        <Route path="subscriptions" element={<AdminOnly><SubscriptionsPage /></AdminOnly>} />
-        <Route path="promo-codes" element={<AdminOnly><PromoCodesPage /></AdminOnly>} />
-        <Route path="pincodes" element={<AdminOnly><PincodesPage /></AdminOnly>} />
-        <Route path="content" element={<AdminOnly><ContentPage /></AdminOnly>} />
-        <Route path="gst-settings" element={<AdminOnly><GstSettingsPage /></AdminOnly>} />
-        <Route path="pos" element={<PosPage />} />
-        <Route path="locations" element={<AdminOnly><LocationsPage /></AdminOnly>} />
-        <Route path="receiving" element={<ReceivingPage />} />
-        <Route path="receiving/:id" element={<ReceivingPage />} />
-        <Route path="billing/:id" element={<GarmentBillingPage />} />
-        <Route path="invoice-settings" element={<InvoiceSettingsPage />} />
-        <Route path="services" element={<AdminOnly><ServicesPage /></AdminOnly>} />
-        <Route path="integrations" element={<AdminOnly><IntegrationsPage /></AdminOnly>} />
+        <Route index element={<Navigate to="/orders" replace />} />
+        {/* Orders: the open-orders board, finished orders in History */}
+        <Route path="orders" element={guard('orders.view', <BookingsPage />)} />
+        <Route path="history" element={guard('orders.view', <HistoryPage />)} />
+        <Route path="order-status" element={guard('orders.view', <OrderStatusPage />)} />
+        {/* billing/:id is open to every store role: without the billing capability the page hides pricing, invoices and payments */}
+        <Route path="billing/:id" element={guard('orders.view', <GarmentBillingPage />)} />
+        <Route path="pos" element={guard('orders.create', <PosPage />)} />
+        <Route path="receiving" element={guard('receiving', <ReceivingPage />)} />
+        <Route path="receiving/:id" element={guard('receiving', <ReceivingPage />)} />
+        <Route path="schedule-pickup" element={guard('schedulePickup', <SchedulePickupPage />)} />
+        <Route path="delivery-boys" element={guard('partners.view', <DeliveryBoysPage />)} />
+        <Route path="dashboard" element={guard('dashboard', <DashboardPage />)} />
+        <Route path="reports" element={guard('reports', <ReportsPage />)} />
+        <Route path="customers" element={guard('customers.view', <UsersPage />)} />
+        <Route path="users" element={<Navigate to="/customers" replace />} />
+        <Route path="team" element={guard('team', <TeamPage />)} />
+        <Route path="invoices" element={guard('invoices.view', <InvoicesPage />)} />
+        <Route path="invoice-settings" element={guard('invoiceSettings', <InvoiceSettingsPage />)} />
+        {/* Owner only */}
+        <Route path="categories" element={guard('catalogue', <CategoriesPage />)} />
+        <Route path="catalogue" element={guard('catalogue', <CataloguePage />)} />
+        <Route path="services" element={guard('catalogue', <ServicesPage />)} />
+        <Route path="locations" element={guard('business', <LocationsPage />)} />
+        <Route path="wallet-packages" element={guard('business', <WalletPackagesPage />)} />
+        <Route path="wallet-credits" element={guard('business', <WalletCreditsPage />)} />
+        <Route path="subscriptions" element={guard('business', <SubscriptionsPage />)} />
+        <Route path="promo-codes" element={guard('business', <PromoCodesPage />)} />
+        <Route path="pincodes" element={guard('business', <PincodesPage />)} />
+        <Route path="gst-settings" element={guard('settings', <GstSettingsPage />)} />
+        <Route path="online-payments" element={guard('settings', <PaymentGatewayPage />)} />
+        <Route path="content" element={guard('settings', <ContentPage />)} />
+        {/* Unknown or removed pages (Integrations and OTP & SMS moved to the Super Admin panel) */}
+        <Route path="*" element={<Navigate to="/orders" replace />} />
+      </Route>
+
+      {/* Super Admin: its own sign-in and panel (subscriptions across all stores, OTP & SMS, integrations) */}
+      <Route path="/superadmin/login" element={<SuperLoginPage />} />
+      <Route path="/superadmin" element={<SuperAdminLayout />}>
+        <Route index element={<Navigate to="subscriptions" replace />} />
+        <Route path="subscriptions" element={<SuperSubscriptionsPage />} />
+        <Route path="plans" element={<SuperPlansPage />} />
+        <Route path="otp-sms" element={<OtpSmsPage />} />
+        <Route path="integrations" element={<IntegrationsPage />} />
+        <Route path="reports" element={<SuperReportsPage />} />
+        <Route path="*" element={<Navigate to="/superadmin" replace />} />
       </Route>
     </Routes>
   );

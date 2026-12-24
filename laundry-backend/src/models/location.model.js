@@ -8,13 +8,6 @@ const Location = sequelize.define('Location', {
     defaultValue: DataTypes.UUIDV4,
     primaryKey: true,
   },
-  // Owning vendor (tenant). Filled in by a model hook with the default vendor when
-  // not set, so a store is never tenant-less. See models/index.js.
-  vendorId: {
-    type: DataTypes.UUID,
-    allowNull: true,
-    field: 'vendor_id',
-  },
   name: {
     type: DataTypes.STRING,
     allowNull: false,
@@ -86,52 +79,6 @@ const Location = sequelize.define('Location', {
     type: DataTypes.INTEGER,
     allowNull: true,
     field: 'max_advance_days',
-  },
-  // ----- Marketplace storefront & discovery (Phase 2) -----
-  latitude: {
-    type: DataTypes.DECIMAL(10, 7),
-    allowNull: true,
-  },
-  longitude: {
-    type: DataTypes.DECIMAL(10, 7),
-    allowNull: true,
-  },
-  // Radius (km) this store serves around its coordinates; null = no distance limit
-  serviceRadiusKm: {
-    type: DataTypes.DECIMAL(6, 2),
-    allowNull: true,
-    field: 'service_radius_km',
-  },
-  logoUrl: {
-    type: DataTypes.STRING,
-    allowNull: true,
-    field: 'logo_url',
-  },
-  bannerUrl: {
-    type: DataTypes.STRING,
-    allowNull: true,
-    field: 'banner_url',
-  },
-  description: {
-    type: DataTypes.TEXT,
-    allowNull: true,
-  },
-  // { mon: { open: "09:00", close: "21:00" }, ... }
-  hours: {
-    type: DataTypes.JSONB,
-    allowNull: true,
-  },
-  // Paid placement (labelled in the UI); billing is a later phase
-  isSponsored: {
-    type: DataTypes.BOOLEAN,
-    allowNull: false,
-    defaultValue: false,
-    field: 'is_sponsored',
-  },
-  sponsoredUntil: {
-    type: DataTypes.DATE,
-    allowNull: true,
-    field: 'sponsored_until',
   },
 }, {
   tableName: 'locations',

@@ -1,5 +1,5 @@
 name: istreecare_user
-description: "NClean customer app"
+description: "The Laundry Store: customer app for pickups, orders and payments"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -61,6 +61,7 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.4
+  image: any # tool/client.dart: launch logos (the version flutter_launcher_icons uses)
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -107,7 +108,7 @@ flutter:
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
 
-# App icons (Android, iOS) from the NClean "N" mark; the web icons in web/ are drawn separately. After changing the images in assets/icon/, run:
+# App icons (Android, iOS, web) from the logo mark. After changing the images in assets/icon/, run:
 #   dart run flutter_launcher_icons
 flutter_launcher_icons:
   image_path: "assets/icon/app_icon.png"
@@ -116,3 +117,8 @@ flutter_launcher_icons:
   adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
   ios: true
   remove_alpha_ios: true
+  web:
+    generate: true
+    image_path: "assets/icon/app_icon.png"
+    background_color: "#FFFFFF"
+    theme_color: "#0B44A8"

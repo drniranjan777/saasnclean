@@ -20,6 +20,10 @@ async function createAdmin() {
 
     const hashedPassword = await bcrypt.hash(ADMIN_PASSWORD, 12);
 
+    if (admin && admin.role === 'superadmin') {
+      console.error(`${ADMIN_EMAIL} is the Super Admin account. Use a different ADMIN_EMAIL for the store admin.`);
+      process.exit(1);
+    }
     if (admin) {
       // Update password
       admin.password = hashedPassword;

@@ -1,22 +1,51 @@
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { businessName } from '../api/company';
+
 /**
- * Thermal Receipt Print Component
- * Supports 58mm (2 inch) and 80mm (3 inch) paper
- * Use with window.print() — only this component shows when printing
+ * The receipt fills the width a thermal printer can print on: 72 mm of an 80 mm roll, 48 mm of a 58 mm roll. On a roll
+ * the printer's own paper is kept; on big paper (A4, Letter, Save as PDF) the page is the receipt itself. The same
+ * rules as the server's receipts (laundry-backend print.service.js, rollCss and receiptPage).
+ */
+const CSS = `
+.print-only { position: fixed; top: 0; left: -200mm; width: 72mm; visibility: hidden; }
+.print-only, .print-only * { box-sizing: border-box; color: #000; line-height: 1.3; }
+@media print {
+  @page { margin: 0; }
+  html, body { background: #fff; }
+  body > :not(.print-only) { display: none !important; }
+  .print-only { position: static; width: 100%; max-width: 72mm; margin: 0 auto; visibility: visible; }
+  .print-only tr, .print-only .keep { break-inside: avoid; }
+}
+@media print and (max-width: 70mm) { .print-only { max-width: 48mm; } }`;
+const pageCss = (heightMm) => `@media print and (min-width: 101mm) { @page { size: 80mm ${heightMm}mm; } }`;
+
+/**
+ * Thermal receipt (80 mm and 58 mm rolls) for an order without an invoice.
+ * Use with window.print(): only this component is printed.
  */
 export default function InvoicePrint({ order, gstSettings }) {
+  const boxRef = useRef(null);
+  const [height, setHeight] = useState(297);
+  useEffect(() => {
+    // Measured while it waits off screen, where it is as wide as on paper
+    if (boxRef.current) setHeight(Math.max(81, Math.ceil((boxRef.current.getBoundingClientRect().height * 25.4) / 96) + 5));
+  }, [order, gstSettings]);
   if (!order) return null;
 
   const booking = order.booking || order;
   const items = booking.items || [];
-  const barcodes = order.barcodes || items.map(i => ({ name: i.name, barcode: i.barcode, garmentColor: i.garmentColor }));
+  // Orders with garments have real tags, printed on their own
+  const barcodes = order.garments?.length ? [] : (order.barcodes || items).filter(b => b.barcode);
 
-  return (
-    <div className="print-only hidden print:block">
+  return createPortal(
+    <div ref={boxRef} className="print-only" aria-hidden="true">
+      <style>{CSS}{pageCss(height)}</style>
       {/* Receipt */}
-      <div className="receipt-container" style={{ width: '80mm', margin: '0 auto', fontFamily: 'monospace', fontSize: '12px', padding: '5mm' }}>
+      <div className="receipt-container" style={{ fontFamily: 'Consolas, "Courier New", monospace', fontSize: '12px', padding: '3mm 0' }}>
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: '8px', borderBottom: '1px dashed #000', paddingBottom: '8px' }}>
-          <h1 style={{ fontSize: '16px', fontWeight: 'bold', margin: '0' }}>{gstSettings?.businessName || 'NClean'}</h1>
+          <h1 style={{ fontSize: '16px', fontWeight: 'bold', margin: '0' }}>{gstSettings?.businessName || businessName()}</h1>
           <p style={{ margin: '2px 0', fontSize: '10px' }}>{gstSettings?.businessAddress || ''}</p>
           <p style={{ margin: '2px 0', fontSize: '10px' }}>Ph: {gstSettings?.businessPhone || ''}</p>
           {gstSettings?.gstin && <p style={{ margin: '2px 0', fontSize: '10px' }}>GSTIN: {gstSettings.gstin}</p>}
@@ -25,7 +54,7 @@ export default function InvoicePrint({ order, gstSettings }) {
         {/* Invoice Info */}
         <div style={{ marginBottom: '8px', fontSize: '11px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span>Invoice: {booking.invoiceNumber}</span>
+            <span>{booking.invoiceNumber ? `Invoice: ${booking.invoiceNumber}` : 'Receipt'}</span>
             <span>{new Date(booking.createdAt || Date.now()).toLocaleDateString()}</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -53,12 +82,12 @@ export default function InvoicePrint({ order, gstSettings }) {
           <tbody>
             {items.map((item, i) => (
               <tr key={i}>
-                <td style={{ padding: '2px 0', maxWidth: '40mm', overflow: 'hidden' }}>
+                <td style={{ padding: '2px 0', overflowWrap: 'anywhere' }}>
                   {item.name}
                   {item.garmentColor && <span style={{ fontSize: '9px' }}> ({item.garmentColor})</span>}
                 </td>
                 <td style={{ textAlign: 'center', padding: '2px' }}>{item.quantity}</td>
-                <td style={{ textAlign: 'right', padding: '2px 0' }}>₹{parseFloat(item.lineTotal || item.line_total || 0).toFixed(0)}</td>
+                <td style={{ textAlign: 'right', padding: '2px 0', whiteSpace: 'nowrap' }}>₹{parseFloat(item.lineTotal || item.line_total || 0).toFixed(0)}</td>
               </tr>
             ))}
           </tbody>
@@ -98,17 +127,17 @@ export default function InvoicePrint({ order, gstSettings }) {
 
         {/* Footer */}
         <div style={{ textAlign: 'center', marginTop: '12px', borderTop: '1px dashed #000', paddingTop: '8px', fontSize: '10px' }}>
-          <p style={{ margin: '2px 0' }}>Thank you for choosing NClean!</p>
+          <p style={{ margin: '2px 0' }}>Thank you for choosing {gstSettings?.businessName || businessName()}!</p>
           <p style={{ margin: '2px 0' }}>Premium Ironing, Delivered to Your Door</p>
         </div>
       </div>
 
       {/* Barcode Labels - separate page */}
       {barcodes.length > 0 && (
-        <div style={{ pageBreakBefore: 'always', padding: '5mm' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5mm' }}>
+        <div style={{ pageBreakBefore: 'always', padding: '3mm 0' }}>
+          <div>
             {barcodes.map((b, i) => (
-              <div key={i} style={{ border: '1px solid #000', padding: '3mm', width: '50mm', textAlign: 'center', fontFamily: 'monospace' }}>
+              <div key={i} className="keep" style={{ border: '1px solid #000', padding: '3mm', margin: '0 auto 3mm', width: '48mm', textAlign: 'center', fontFamily: 'monospace' }}>
                 <p style={{ fontSize: '9px', margin: '0 0 2px', fontWeight: 'bold' }}>{booking.customerName}</p>
                 <p style={{ fontSize: '8px', margin: '0 0 4px' }}>{b.name} {b.garmentColor ? `(${b.garmentColor})` : ''}</p>
                 {/* Barcode representation using CSS */}
@@ -122,6 +151,7 @@ export default function InvoicePrint({ order, gstSettings }) {
           </div>
         </div>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }

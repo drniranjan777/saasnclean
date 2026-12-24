@@ -6,14 +6,8 @@ const driverController = require('../controllers/driver.controller');
 const adminWallet = require('../controllers/admin-wallet.controller');
 const gstController = require('../controllers/gst.controller');
 const posController = require('../controllers/pos.controller');
+const posDrafts = require('../controllers/pos-draft.controller');
 const locationAdmin = require('../controllers/location-admin.controller');
-const vendorAdmin = require('../controllers/vendor-admin.controller');
-const marketplaceAdmin = require('../controllers/marketplace-admin.controller');
-const financeAdmin = require('../controllers/finance-admin.controller');
-const platform = require('../controllers/platform.controller');
-const saasPlan = require('../controllers/saas-plan.controller');
-const platformOffer = require('../controllers/platform-offer.controller');
-const platformReport = require('../controllers/platform-report.controller');
 const orderWorkflow = require('../controllers/order-workflow.controller');
 const pickupAdmin = require('../controllers/pickup-admin.controller');
 const billing = require('../controllers/billing.controller');
@@ -23,6 +17,9 @@ const { authenticate } = require('../middlewares/auth.middleware');
 const { authorize } = require('../middlewares/role.middleware');
 const { body } = require('express-validator');
 const { validate } = require('../middlewares/validation.middleware');
+const { STORE_ROLES, ALL_STORE, FRONT, MGMT } = require('../utils/roles');
+const staff = require('../controllers/staff.controller');
+const reportController = require('../controllers/report.controller');
 
 // Public - Admin login
 router.post('/login', [
@@ -30,117 +27,113 @@ router.post('/login', [
   body('password').notEmpty().withMessage('Password is required'),
 ], validate, adminController.adminLogin);
 
-// ===== Admins and branch managers (managers only see their own location) =====
-router.use(authenticate, authorize('admin', 'manager'));
+// ===== Store panel: the owner and every branch user (branch users only ever see their own store) =====
+// Each route below is limited further to the levels that may use it (the matrix in utils/roles.js and
+// laundry-admin/src/utils/roles.js CAPS):
+//   ALL   = owner, manager, counter staff, workshop staff (order board, processing, receiving count)
+//   FRONT = owner, manager, counter staff (POS, accept, payments, invoices, handover, customer lookup)
+//   MGMT  = owner, manager (dashboard, delivery partner changes, receiving approvals, store invoice settings, reports, the list of all invoices)
+router.use(authenticate, authorize(...STORE_ROLES));
+const all = authorize(...ALL_STORE);
+const front = authorize(...FRONT);
+const mgmt = authorize(...MGMT);
 
-router.get('/dashboard', adminController.getDashboardStats);
-router.get('/users', adminController.getAllUsers); // customer lookup for POS
-router.get('/gst', gstController.getGstSettings);
-router.get('/locations', locationAdmin.getLocations);
+// The signed-in user as they are now (the panel re-reads its saved copy: level and store changes on the Team page)
+router.get('/me', all, adminController.getMe);
+router.get('/dashboard', mgmt, adminController.getDashboardStats);
+router.get('/users', front, adminController.getAllUsers); // customer lookup for POS
+router.get('/gst', front, gstController.getGstSettings);
+router.get('/locations', all, locationAdmin.getLocations);
 
-// Delivery Boys CRUD
-router.post('/delivery-boys', driverController.createDeliveryBoy);
-router.get('/delivery-boys', driverController.getDeliveryBoys);
-router.put('/delivery-boys/:id', driverController.updateDeliveryBoy);
-router.delete('/delivery-boys/:id', driverController.deleteDeliveryBoy);
+// Delivery Boys: the front desk can list them (to assign one); only the owner / manager add or change them
+router.post('/delivery-boys', mgmt, driverController.createDeliveryBoy);
+router.get('/delivery-boys', front, driverController.getDeliveryBoys);
+router.put('/delivery-boys/:id', mgmt, driverController.updateDeliveryBoy);
+router.delete('/delivery-boys/:id', mgmt, driverController.deleteDeliveryBoy);
 
 // Assign driver to booking
-router.post('/bookings/:id/assign-driver', driverController.assignDriverToBooking);
+router.post('/bookings/:id/assign-driver', front, driverController.assignDriverToBooking);
 // Order history: driver-app actions, staff status changes, driver assignment
 // Order Management: tab counts, delivery / collection confirmation, corrections (admins only)
-router.get('/bookings/status-counts', orderWorkflow.statusCounts);
-router.post('/bookings/:id/deliver', orderWorkflow.confirmDelivered);
-router.post('/bookings/:id/collect', orderWorkflow.confirmCollected);
+router.get('/bookings/status-counts', all, orderWorkflow.statusCounts);
+router.get('/bookings/summary', all, orderWorkflow.orderSummary);
+router.post('/bookings/:id/deliver', front, orderWorkflow.confirmDelivered);
+router.post('/bookings/:id/collect', front, orderWorkflow.confirmCollected);
 router.post('/bookings/:id/correct-status', authorize('admin'), orderWorkflow.correctStatus);
-router.get('/bookings/:id/events', require('../controllers/booking-event.controller').getBookingEvents);
+// Edit the pickup date / slot and the due date / time of an order (the order card's pencil)
+router.patch('/bookings/:id/schedule', front, orderWorkflow.reschedule);
+router.get('/bookings/:id/events', all, require('../controllers/booking-event.controller').getBookingEvents);
 // Bill a bulk pickup once its clothes are counted
-router.put('/bookings/:id/bill', pickupAdmin.billBooking);
+router.put('/bookings/:id/bill', front, pickupAdmin.billBooking);
 
-// Schedule Pickup: managers can read (their own store); changes are admin-only below
-router.get('/pickup/summary', pickupAdmin.pickupSummary);
-router.get('/pickup/settings', pickupAdmin.getPickupSettings);
-router.get('/pickup/slots', pickupAdmin.listSlotsAdmin);
-router.get('/pickup/slot-overrides', pickupAdmin.listSlotOverrides);
-router.get('/pickup/date-exceptions', pickupAdmin.listDateExceptions);
-router.get('/pickup/delivery-charges', pickupAdmin.listChargeRules);
-router.get('/pickup/locations', pickupAdmin.listPickupLocations);
+// Schedule Pickup: the front desk can read (their own store); changes are admin-only below
+router.get('/pickup/summary', front, pickupAdmin.pickupSummary);
+router.get('/pickup/settings', front, pickupAdmin.getPickupSettings);
+router.get('/pickup/slots', front, pickupAdmin.listSlotsAdmin);
+router.get('/pickup/slot-overrides', front, pickupAdmin.listSlotOverrides);
+router.get('/pickup/date-exceptions', front, pickupAdmin.listDateExceptions);
+router.get('/pickup/delivery-charges', front, pickupAdmin.listChargeRules);
+router.get('/pickup/locations', front, pickupAdmin.listPickupLocations);
 
-// POS (Offline Orders)
-router.post('/pos/create-order', posController.createOfflineOrder);
-router.get('/pos/orders', posController.getOfflineOrders);
-router.get('/pos/orders/:id', posController.getOfflineOrderDetail);
-router.patch('/pos/orders/:id/barcode-printed', posController.markBarcodePrinted);
-router.post('/pos/scan-barcode', posController.scanBarcode);
-router.get('/pos/stats', posController.getOfflineStats);
+// POS (Offline Orders): the front desk
+router.post('/pos/create-order', front, posController.createOfflineOrder);
+router.get('/pos/orders', front, posController.getOfflineOrders);
+router.get('/pos/orders/:id', front, posController.getOfflineOrderDetail);
+router.patch('/pos/orders/:id/barcode-printed', front, posController.markBarcodePrinted);
+router.post('/pos/scan-barcode', front, posController.scanBarcode);
+router.get('/pos/stats', front, posController.getOfflineStats);
+// Counter billing page: the store's billing settings, customer lookup, and bills in progress (on hold, tags printed
+// before payment)
+router.get('/pos/config', front, posDrafts.getConfig);
+router.get('/pos/customers', front, posDrafts.searchCustomers);
+router.get('/pos/drafts', front, posDrafts.listDrafts);
+router.post('/pos/drafts', front, posDrafts.createDraft);
+router.put('/pos/drafts/:id', front, posDrafts.saveDraft);
+router.delete('/pos/drafts/:id', front, posDrafts.deleteDraft);
+router.post('/pos/drafts/:id/resume', front, posDrafts.resumeDraft);
+router.post('/pos/drafts/:id/tags/print', front, posDrafts.printDraftTags);
 
-// Branch receiving: count what arrived against the pickup, record differences, approve them
-router.get('/receiving/search', receiving.search);
-router.get('/receiving/:id', receiving.getSheet);
-router.post('/receiving/:id/verify', receiving.verify);
-router.post('/receiving/:id/approve', receiving.approve);
+// Branch receiving: anyone counts what arrived against the pickup; the owner / manager approve a difference
+router.get('/receiving/search', all, receiving.search);
+router.get('/receiving/:id', all, receiving.getSheet);
+router.post('/receiving/:id/verify', all, receiving.verify);
+router.post('/receiving/:id/approve', mgmt, receiving.approve);
 
-// Individual garments: list, add, split quantities, clone / duplicate, edit, remove, processing status, tags
-router.get('/bookings/:id/garments', billing.getGarments);
-router.post('/bookings/:id/garments', billing.addGarment);
-router.post('/bookings/:id/garments/expand', billing.expandGarments);
-router.patch('/bookings/:id/garments/status', billing.setGarmentsStatus);
-router.post('/bookings/:id/finalize-pricing', billing.finalizePricing);
-router.post('/bookings/:id/reopen-pricing', billing.reopenPricing);
-router.post('/bookings/:id/tags/print', billing.printTags);
-router.get('/garments/by-tag/:tag', billing.garmentByTag);
-router.post('/garments/:id/clone', billing.cloneGarment);
-router.patch('/garments/:id', billing.updateGarment);
-router.delete('/garments/:id', billing.removeGarment);
-router.patch('/garments/:id/status', billing.setGarmentStatus);
+// Individual garments: list, add, split quantities, clone / duplicate, edit, remove, processing status, tags.
+// Workshop staff may list them, set their processing status and print tags; pricing changes are the front desk's.
+router.get('/bookings/:id/garments', all, billing.getGarments);
+router.post('/bookings/:id/garments', front, billing.addGarment);
+router.post('/bookings/:id/garments/expand', front, billing.expandGarments);
+router.patch('/bookings/:id/garments/status', all, billing.setGarmentsStatus);
+router.post('/bookings/:id/finalize-pricing', front, billing.finalizePricing);
+router.post('/bookings/:id/reopen-pricing', front, billing.reopenPricing);
+router.post('/bookings/:id/tags/print', all, billing.printTags);
+router.get('/garments/by-tag/:tag', all, billing.garmentByTag);
+router.post('/garments/:id/clone', front, billing.cloneGarment);
+router.patch('/garments/:id', front, billing.updateGarment);
+router.delete('/garments/:id', front, billing.removeGarment);
+router.patch('/garments/:id/status', all, billing.setGarmentStatus);
 
-// Invoices and payments
-router.post('/bookings/:id/invoice', billing.generateInvoice);
-router.get('/bookings/:id/invoice', billing.getInvoice);
-router.get('/bookings/:id/payments', billing.getPayments);
-router.post('/bookings/:id/payments', billing.collectPayment);
-router.post('/invoices/:id/link', billing.invoicePrintLink);
-router.post('/invoices/:id/cancel', billing.cancelInvoice);
-router.get('/invoices/missing', billing.missingInvoices);
+// Invoices and payments: the front desk
+router.post('/bookings/:id/invoice', front, billing.generateInvoice);
+router.get('/bookings/:id/invoice', front, billing.getInvoice);
+router.get('/bookings/:id/payments', front, billing.getPayments);
+router.post('/bookings/:id/payments', front, billing.collectPayment);
+router.post('/invoices/:id/link', front, billing.invoicePrintLink);
+router.post('/invoices/:id/cancel', front, billing.cancelInvoice);
+router.get('/invoices/missing', front, billing.missingInvoices);
+router.get('/invoices', mgmt, billing.listInvoices); // the Invoices page: every invoice, with search
 
-// Services (read), invoice & printing settings (managers: their own store's allowed fields)
-router.get('/services', settings.listServices);
-router.get('/invoice-settings', settings.getInvoiceSettings);
-router.put('/invoice-settings', settings.saveInvoiceSettings);
-router.post('/invoice-settings/preview', settings.previewSettings);
+// Services (read), invoice & printing settings: the front desk reads them (printing); the owner / manager change
+// them (a manager: their own store's allowed fields)
+router.get('/services', all, settings.listServices);
+router.get('/invoice-settings', front, settings.getInvoiceSettings);
+router.put('/invoice-settings', mgmt, settings.saveInvoiceSettings);
+router.post('/invoice-settings/preview', mgmt, settings.previewSettings);
 
-// ===== Super admin (platform owner) only — the Platform console =====
-// Reachable only by super_admin; plain admins are blocked by the per-route guard even
-// though the hierarchy lets them pass the admin-only block below.
-router.get('/platform/overview', authorize('super_admin'), platform.getOverview);
-
-// Vendor (tenant) management: list, detail, onboard-with-owner, edit, status, owner reset.
-router.get('/platform/vendors', authorize('super_admin'), vendorAdmin.getVendors);
-router.post('/platform/vendors', authorize('super_admin'), vendorAdmin.createVendorWithOwner);
-router.get('/platform/vendors/:id', authorize('super_admin'), vendorAdmin.getVendor);
-router.put('/platform/vendors/:id', authorize('super_admin'), vendorAdmin.updateVendor);
-router.post('/platform/vendors/:id/approve', authorize('super_admin'), vendorAdmin.approveVendor);
-router.post('/platform/vendors/:id/suspend', authorize('super_admin'), vendorAdmin.suspendVendor);
-router.post('/platform/vendors/:id/reactivate', authorize('super_admin'), vendorAdmin.reactivateVendor);
-router.post('/platform/vendors/:id/owner/reset', authorize('super_admin'), vendorAdmin.resetVendorOwner);
-router.post('/platform/vendors/:id/plan', authorize('super_admin'), saasPlan.assignVendorPlan);
-
-// SaaS subscription plans (tiers)
-router.get('/platform/plans', authorize('super_admin'), saasPlan.getPlans);
-router.post('/platform/plans', authorize('super_admin'), saasPlan.createPlan);
-router.put('/platform/plans/:id', authorize('super_admin'), saasPlan.updatePlan);
-
-// Platform finance extras (the rest reuse /admin/finance/*, which super_admin passes)
-router.get('/platform/finance/transactions', authorize('super_admin'), financeAdmin.getTransactions);
-router.post('/platform/finance/run-payout-cycle', authorize('super_admin'), financeAdmin.runPayoutCycle);
-
-// Platform offers: global (platform-funded) CRUD + moderation of vendor-funded ones
-router.get('/platform/offers', authorize('super_admin'), platformOffer.listOffers);
-router.post('/platform/offers', authorize('super_admin'), platformOffer.createGlobalOffer);
-router.put('/platform/offers/:id', authorize('super_admin'), platformOffer.updateOffer);
-
-// Platform reports & dashboard
-router.get('/platform/reports/overview', authorize('super_admin'), platformReport.getOverview);
-router.get('/platform/reports/vendors', authorize('super_admin'), platformReport.getVendorReport);
+// Reports: the owner (all stores, or the store picked in the switcher) and the branch manager (own store only)
+router.get('/reports', mgmt, reportController.storeCatalogue);
+router.get('/reports/:report', mgmt, reportController.storeReport);
 
 // ===== Admin only =====
 router.use(authorize('admin'));
@@ -155,35 +148,17 @@ router.post('/invoice-settings/upload', settings.uploadBrandImage);
 router.post('/invoices/backfill', billing.backfillInvoices);
 router.post('/bookings/:id/refund-credit', billing.refundCredit);
 
-// Integrations: Razorpay and Twilio (secrets encrypted, never returned)
-router.get('/integrations', settings.getIntegrations);
-router.put('/integrations/:provider', settings.saveIntegration);
-router.post('/integrations/:provider/test', settings.testIntegration);
+// Payment gateway: the owner connects the business's own Razorpay account. The provider is fixed here, whatever the
+// request says: SMS / OTP providers (Twilio, YourBulkSMS) and OTP & SMS are Super Admin only (superadmin.routes.js).
+const razorpayOnly = (req, res, next) => { req.params.provider = 'razorpay'; next(); };
+router.get('/payment-gateway', settings.getPaymentGateway);
+router.put('/payment-gateway', razorpayOnly, settings.saveIntegration);
+router.post('/payment-gateway/test', razorpayOnly, settings.testIntegration);
 
-// Vendors (tenants): onboarding and management by the platform admin
-router.get('/vendors', vendorAdmin.getVendors);
-router.post('/vendors', vendorAdmin.createVendor);
-router.put('/vendors/:id', vendorAdmin.updateVendor);
-
-// Marketplace: configurable store ranking weights
-router.get('/marketplace/ranking-weights', marketplaceAdmin.getRanking);
-router.put('/marketplace/ranking-weights', marketplaceAdmin.updateRanking);
-
-// Financial platform: settings, commission rules, settlement, ledger, payouts.
-router.get('/finance/settings', financeAdmin.getSettings);
-router.put('/finance/settings', financeAdmin.updateSettings);
-router.get('/finance/commission-rules', financeAdmin.listCommissionRules);
-router.post('/finance/commission-rules', financeAdmin.createCommissionRule);
-router.post('/finance/settlements/run', financeAdmin.runSettlement);
-router.post('/finance/settlements/release', financeAdmin.releaseMatured);
-router.get('/finance/settlements', financeAdmin.listSettlements);
-router.get('/finance/ledger', financeAdmin.getLedger);
-router.get('/finance/vendor-balance', financeAdmin.getVendorBalance);
-router.get('/finance/withdrawals', financeAdmin.listWithdrawals);
-router.post('/finance/withdrawals/:id/approve', financeAdmin.approveWithdrawal);
-router.post('/finance/withdrawals/:id/reject', financeAdmin.rejectWithdrawal);
-router.post('/finance/withdrawals/:id/mark-paid', financeAdmin.markWithdrawalPaid);
-router.post('/finance/withdrawals/:id/fail', financeAdmin.failWithdrawal);
+// Store staff accounts (Team page): branch managers, counter staff and workshop staff of every store
+router.get('/staff', staff.listStaff);
+router.post('/staff', staff.createStaff);
+router.put('/staff/:id', staff.updateStaff);
 
 // Locations, branch managers, per-location prices and pickup slot capacity
 router.post('/locations', locationAdmin.createLocation);
@@ -202,7 +177,6 @@ router.get('/users/:id', adminController.getUserDetail);
 router.patch('/users/:id/block', adminController.toggleBlockUser);
 router.get('/drivers', adminController.getAllDrivers);
 router.post('/assign-driver', adminController.assignDriver);
-router.get('/reports/revenue', adminController.getRevenueReport);
 
 // Category CRUD
 router.post('/categories', adminManage.createCategory);

@@ -25,17 +25,20 @@ const getSlides = async (req, res, next) => {
  */
 const getAppConfig = async (req, res, next) => {
   try {
+    // Each client runs its own copy of this server: its name and contacts come from that copy's .env
+    // A client with a name of its own never gets someone else's contacts: what isn't set stays empty
+    const own = (value, old) => value || (process.env.APP_NAME ? null : old);
     const config = {
-      appName: 'NClean',
-      tagline: 'Premium Ironing, Delivered to Your Door',
+      appName: process.env.APP_NAME || 'NClean',
+      tagline: process.env.APP_TAGLINE || 'Premium Ironing, Delivered to Your Door',
       minimumAppVersion: '1.0.0',
       latestAppVersion: '1.0.0',
       forceUpdate: false,
       maintenanceMode: false,
-      supportPhone: '+919999999999',
-      supportEmail: 'support@tallygen.com',
-      termsUrl: 'https://istreecare.com/terms',
-      privacyUrl: 'https://istreecare.com/privacy',
+      supportPhone: own(process.env.SUPPORT_PHONE, '+919999999999'),
+      supportEmail: own(process.env.SUPPORT_EMAIL, 'support@tallygen.com'),
+      termsUrl: own(process.env.TERMS_URL, 'https://istreecare.com/terms'),
+      privacyUrl: own(process.env.PRIVACY_URL, 'https://istreecare.com/privacy'),
     };
 
     return sendSuccess(res, 200, 'App config fetched', config);

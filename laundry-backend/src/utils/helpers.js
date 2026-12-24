@@ -28,16 +28,23 @@ const formatCurrency = (amount) => {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount);
 };
 
-/** Cash still to collect for an order: its total for an unpaid cash order (COD, or a store order paid later), else 0 */
 /**
- * Cash the partner collects at delivery: COD orders, and bulk pickups (billed after pickup) that the customer
- * chose to pay online but hadn't paid by the time they are delivered.
+ * Cash still to collect at delivery / collection (the balance: total less what was paid), else 0. Collected for:
+ * - COD orders;
+ * - bulk pickups (billed after pickup) that the customer chose to pay online but hadn't paid by the time they are delivered;
+ * - part-paid orders (e.g. re-priced after the clothes were checked);
+ * - app card/UPI orders the store accepted or confirmed before the online payment went through (the customer
+ *   can still pay in the app; until then the partner collects it at the door). Not one still pending (the
+ *   customer hasn't paid and the store hasn't accepted it) or cancelled.
+ * A paid order has nothing to collect.
+ * The admin app mirrors this rule (laundry-admin/src/utils/orderStatus.js cashDue).
  */
 const cashDue = (booking) => {
   if (booking.paymentStatus === 'paid') return 0;
   const paid = Number(booking.amountPaid || 0);
-  // A part-paid order (e.g. re-priced after the clothes were checked) has its balance collected too
-  if (!(booking.paymentMethod === 'cod' || booking.bookingType === 'bulk_pickup' || paid > 0)) return 0;
+  const acceptedUnpaidOnline = booking.orderType === 'online' && ['card', 'upi'].includes(booking.paymentMethod)
+    && !['pending', 'cancelled'].includes(booking.status);
+  if (!(booking.paymentMethod === 'cod' || booking.bookingType === 'bulk_pickup' || paid > 0 || acceptedUnpaidOnline)) return 0;
   return Math.max(0, Math.round((Number(booking.total) - paid) * 100) / 100);
 };
 

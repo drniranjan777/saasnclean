@@ -5,6 +5,7 @@ const GstSettings = require('../models/gst-settings.model');
 const { Item } = require('../models/category.model');
 const { Location } = require('../models/location.model');
 const { BookingGarment, GarmentEvent, Service, ServiceItemPrice } = require('../models/billing.model');
+const PosDraft = require('../models/pos-draft.model');
 const { getPriceOverrides, priceAt } = require('./location.service');
 const { getEffectiveSettings } = require('./invoice-settings.service');
 const { syncBookingPayment } = require('./payment-ledger.service');
@@ -40,6 +41,30 @@ const defaultPrice = async ({ itemId, serviceId, locationId }, transaction) => {
   if (!item) return null;
   const overrides = await getPriceOverrides(locationId, [itemId], transaction);
   return priceAt(item, overrides.get(itemId));
+};
+
+/**
+ * defaultPrice for many garments at once: give it the items and services involved, get back (itemId, serviceId) →
+ * price or null. Items that are no longer in the catalogue have no price; has(itemId) tells whether one still is.
+ */
+const defaultPriceLookup = async ({ itemIds, serviceIds, locationId }, transaction) => {
+  const [items, servicePrices, overrides] = itemIds.length ? await Promise.all([
+    Item.findAll({ where: { id: itemIds }, transaction }),
+    ServiceItemPrice.findAll({ where: { itemId: itemIds, serviceId: serviceIds }, transaction }),
+    getPriceOverrides(locationId, itemIds, transaction),
+  ]) : [[], [], new Map()];
+  const byId = new Map(items.map(i => [i.id, i]));
+  const byService = new Map(servicePrices.map(p => [`${p.serviceId}|${p.itemId}`, p]));
+  return {
+    has: (itemId) => byId.has(itemId),
+    price: (itemId, serviceId) => {
+      const item = byId.get(itemId);
+      if (!item) return null;
+      const own = byService.get(`${serviceId}|${itemId}`);
+      if (own) return own.isAvailable ? Number(own.price) : null;
+      return priceAt(item, overrides.get(itemId));
+    },
+  };
 };
 
 const lineTotalPaise = (price, discount, extra) => toPaise(price) - toPaise(discount) + toPaise(extra);
@@ -87,7 +112,14 @@ const markPricingOpen = async (booking, transaction) => {
   }
 };
 
-const nextSequence = async (bookingId, transaction) => ((await BookingGarment.max('sequence', { where: { bookingId }, transaction })) || 0) + 1;
+/** After the highest number on the order, and after any printed at the counter for a garment that was taken off the bill */
+const nextSequence = async (bookingId, transaction) => {
+  const [highest, draft] = await Promise.all([
+    BookingGarment.max('sequence', { where: { bookingId }, transaction }),
+    PosDraft.findOne({ where: { bookingId }, attributes: ['printedTags'], transaction }),
+  ]);
+  return Math.max(highest || 0, ...(draft?.printedTags || [])) + 1;
+};
 
 const logEvent = (garment, type, { from = null, to = null, note = null, actorId = null }, transaction) => GarmentEvent.create({
   garmentId: garment.id, bookingId: garment.bookingId, tagNumber: garment.tagNumber, type,
@@ -105,15 +137,17 @@ const tagContext = async (booking, transaction) => {
 
 /**
  * Create garments for a locked order. specs: [{ itemId?, bookingItemId?, serviceId?, name, price, discount?,
- * extraCharges?, defaultPrice?, ...attributes }]. Each gets the next sequence and its own tag.
+ * extraCharges?, defaultPrice?, sequence?, ...attributes }]. Each gets its own tag and the next sequence, or the one
+ * given, with its tagNumber if printed (a counter bill, tags before payment); later garments continue after the highest.
  */
 const createGarments = async (booking, specs, actorId, transaction, { clonedFromId = null, eventType = 'created' } = {}) => {
   const existing = await BookingGarment.count({ where: { bookingId: booking.id }, transaction });
   if (existing + specs.length > MAX_PER_ORDER) throw garmentError(422, `An order can have at most ${MAX_PER_ORDER} garments`);
   const ctx = await tagContext(booking, transaction);
-  let sequence = await nextSequence(booking.id, transaction);
+  let next = await nextSequence(booking.id, transaction);
   const created = [];
   for (const spec of specs) {
+    const sequence = spec.sequence ?? next;
     const prices = priceFields({ price: spec.price, discount: spec.discount ?? 0, extraCharges: spec.extraCharges ?? 0 });
     const garment = await BookingGarment.create({
       bookingId: booking.id,
@@ -121,7 +155,7 @@ const createGarments = async (booking, specs, actorId, transaction, { clonedFrom
       itemId: spec.itemId || null,
       serviceId: spec.serviceId || null,
       sequence,
-      tagNumber: tagNumberFor(ctx.tag, ctx.code, booking.orderNumber, sequence),
+      tagNumber: spec.tagNumber || tagNumberFor(ctx.tag, ctx.code, booking.orderNumber, sequence),
       name: text(spec.name, 120) || 'Garment',
       defaultPrice: spec.defaultPrice ?? null,
       ...prices,
@@ -133,7 +167,7 @@ const createGarments = async (booking, specs, actorId, transaction, { clonedFrom
     }, { transaction });
     await logEvent(garment, eventType, { to: garment.price, note: spec.eventNote || null, actorId }, transaction);
     created.push(garment);
-    sequence += 1;
+    next = Math.max(next, sequence + 1);
   }
   return created;
 };
@@ -402,7 +436,7 @@ const recordTagPrint = async (garments, actorId, reason, transaction) => {
 };
 
 module.exports = {
-  GARMENT_STATUSES, garmentError, tagNumberFor, defaultPrice, lockBooking, assertOpen, assertPricingOpen,
+  GARMENT_STATUSES, garmentError, tagNumberFor, defaultPrice, defaultPriceLookup, lockBooking, assertOpen, assertPricingOpen,
   createGarments, addGarments, expandItems, cloneGarment, updateGarment, removeGarment, setGarmentStatus,
   computeTotals, finalizePricing, reopenPricing, recordTagPrint, unexpandedLines, resolveService, priceFields,
 };

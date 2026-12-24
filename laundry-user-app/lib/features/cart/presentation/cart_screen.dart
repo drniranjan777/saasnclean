@@ -10,6 +10,7 @@ import '../../catalogue/presentation/item_card.dart';
 import '../../catalogue/presentation/item_visual.dart';
 import '../application/cart_controller.dart';
 import '../data/cart_models.dart';
+import '../../../core/theme/brand_text.dart';
 
 /// The cart, priced by the backend for the customer's store, with the delivery-fee rule spelled out.
 class CartScreen extends ConsumerWidget {
@@ -62,7 +63,7 @@ class _CartBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final unavailable = cart.lines.where((l) => !l.isAvailable).length;
     return Column(
       children: [
@@ -132,7 +133,7 @@ class _CartLineTileState extends ConsumerState<_CartLineTile> {
   @override
   Widget build(BuildContext context) {
     final line = widget.line;
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Opacity(
@@ -204,7 +205,7 @@ class _Totals extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     Widget row(String label, String value, {bool bold = false, Color? color}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(children: [
@@ -231,7 +232,7 @@ class _Totals extends StatelessWidget {
               cart.deliveryFee == 0 ? 'Free' : rupees(cart.deliveryFee),
             ),
             if (cart.memberDiscount > 0)
-              row('${member?.planName ?? 'Member'} discount', '- ${rupees(cart.memberDiscount)}', color: const Color(0xFF16A34A)),
+              row('${member?.planName ?? 'Member'} discount', '- ${rupees(cart.memberDiscount)}', color: AppColors.success),
             const Divider(height: 18),
             row('Total', rupees(cart.total), bold: true),
             Text('GST and offers are added when you book.', style: text.bodySmall?.copyWith(color: AppColors.textMuted)),
@@ -249,7 +250,7 @@ class _EmptyCart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),

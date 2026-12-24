@@ -23,10 +23,6 @@ import '../../features/home/presentation/home_screen.dart';
 import '../../features/location/data/location_models.dart';
 import '../../features/location/data/location_repository.dart';
 import '../../features/location/presentation/choose_location_screen.dart';
-import '../../features/marketplace/presentation/discover_screen.dart';
-import '../../features/marketplace/presentation/store_favorites_screen.dart';
-import '../../features/marketplace/presentation/store_search_screen.dart';
-import '../../features/marketplace/presentation/storefront_screen.dart';
 import '../../features/onboarding/presentation/blocked_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/onboarding/presentation/splash_screen.dart';
@@ -55,7 +51,6 @@ class Routes {
   static const cart = '/cart';
   static const account = '/account';
   static const search = '/search';
-  static const stores = '/stores';
 
   /// Screens anyone can open without signing in.
   static const public = {splash, blocked, onboarding, signIn, otp};
@@ -123,12 +118,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       // Full-screen pages pushed over the tabs
       GoRoute(path: Routes.search, builder: (_, _) => const SearchScreen()),
-      // Marketplace: discover stores, search, favourites and storefronts.
-      // Static sub-paths are declared before '/stores/:id' so they are not captured by it.
-      GoRoute(path: Routes.stores, builder: (_, _) => const DiscoverStoresScreen()),
-      GoRoute(path: '/stores/search', builder: (_, _) => const StoreSearchScreen()),
-      GoRoute(path: '/stores/favorites', builder: (_, _) => const StoreFavoritesScreen()),
-      GoRoute(path: '/stores/:id', builder: (_, state) => StorefrontScreen(storeId: state.pathParameters['id']!)),
       GoRoute(
         path: '/category/:id',
         builder: (_, state) => CategoryScreen(categoryId: state.pathParameters['id']!, initialSubCategoryId: state.uri.queryParameters['sub']),

@@ -8,18 +8,20 @@ const { sequelize } = require('../config/db');
 const { generateOrderNumber, canChangeStatus } = require('../utils/helpers');
 const { Op } = require('sequelize');
 const { calculatePromoDiscount, markPromoUsed } = require('./promocode.controller');
+const { countPromoOnPayment } = require('./webhook.controller');
 const { debitWallet, refundToWallet } = require('./wallet.controller');
 const { findLocationByPincode, getPriceOverrides, priceAt } = require('../services/location.service');
-const { canAccessLocation } = require('../utils/location-scope');
+const { isUuid, canAccessLocation } = require('../utils/location-scope');
 const { Location } = require('../models/location.model');
-const Vendor = require('../models/vendor.model');
 const paymentService = require('../services/payment.service');
 const { failureSummaries, recordStaffEvent, customerTimeline } = require('./booking-event.controller');
 const { memberBenefits, memberDiscountOn } = require('../services/subscription.service');
-const { staffOrderFilters } = require('../utils/booking-filters');
+const { staffOrderFilters, searchTerm, likeText } = require('../utils/booking-filters');
 const { listDates, listSlots, assertBookable } = require('../services/pickup-availability.service');
 const { ruleFor, chargesFor } = require('../services/delivery-charge.service');
 const { ORDER_STATUS, ORDER_STATUS_BACKWARD } = require('../utils/constants');
+const { isStoreRole, canMoveStatus, FRONT } = require('../utils/roles');
+const { orderCardExtras, namedItems } = require('../services/order-card.service');
 const ledger = require('../services/payment-ledger.service');
 const { issueInvoice, invoiceBlocker, invoiceView } = require('../services/invoice.service');
 const { Invoice } = require('../models/billing.model');
@@ -115,15 +117,6 @@ const confirmBooking = async (req, res, next) => {
     // The store serving the pickup pincode handles the order, with its own prices and slot capacity
     const location = await findLocationByPincode(address.pincode, t);
 
-    // A suspended vendor (tenant) takes no new orders, even if one of its stores still serves the area.
-    if (location?.vendorId) {
-      const vendor = await Vendor.findByPk(location.vendorId, { attributes: ['status', 'isActive'], transaction: t });
-      if (vendor && (vendor.status === 'suspended' || !vendor.isActive)) {
-        await t.rollback();
-        return sendError(res, 409, 'This store is not accepting new orders right now.');
-      }
-    }
-
     // The date and slot must be bookable at this store (admin's window, working days, holidays, slot rules), and
     // the slot must still have room: concurrent bookings for the same slot, date and store queue on its lock.
     let timeSlot;
@@ -188,7 +181,6 @@ const confirmBooking = async (req, res, next) => {
         code: promoCode,
         promoCodeId,
         orderAmount: subtotal,
-        vendorId: location?.vendorId || null,
         transaction: t,
       });
       discount = result.discount;
@@ -342,17 +334,18 @@ const verifyBookingPayment = async (req, res, next) => {
       return sendError(res, 400, 'Paid amount does not match the amount due');
     }
 
+    const wasPending = booking.status === 'pending';
     // Recorded by Razorpay payment id, so the webhook for the same payment won't add it again
     const recorded = await ledger.recordPayment(booking, {
       amount: order.amount / 100, method: 'razorpay', source: 'online', gatewayOrderId: req.body.razorpayOrderId, gatewayPaymentId: req.body.razorpayPaymentId,
     }, t);
-    const wasPending = booking.status === 'pending';
+    // Paying a pending order confirms it; an order the store already accepted / confirmed keeps its status
     if (booking.paymentStatus === 'paid' && wasPending) booking.status = 'confirmed';
     await booking.save({ transaction: t });
 
-    if (booking.promoCodeId && wasPending && !recorded.duplicate) {
-      await markPromoUsed(req.user.id, booking.promoCodeId, t);
-    }
+    // The promo is counted with the payment that makes the order paid, whatever its status (never twice: see
+    // countPromoOnPayment). The order was unpaid until now (a paid one returned above), under the row lock.
+    await countPromoOnPayment(booking, { wasPaid: false, wasPending, recorded }, t);
 
     await t.commit();
     const invoice = await autoInvoice(booking);
@@ -365,7 +358,8 @@ const verifyBookingPayment = async (req, res, next) => {
   }
 };
 
-const isStaff = (user) => ['admin', 'manager'].includes(user.role);
+// Store panel users (owner, manager, counter and workshop staff) see the store's orders; anyone else only their own
+const isStaff = (user) => isStoreRole(user.role);
 const LOCATION_SUMMARY = { model: Location, as: 'location', attributes: ['id', 'name', 'code'] };
 
 /**
@@ -373,13 +367,22 @@ const LOCATION_SUMMARY = { model: Location, as: 'location', attributes: ['id', '
  * Get bookings - admin sees all (or the switcher's location), a branch manager
  * sees their location, a customer sees their own.
  * ?status= one status or several (comma separated). Staff can also filter with ?search= (order number, customer
- * name or mobile), ?dateFrom= / ?dateTo= (order date), ?driverId= and ?orderType=; staff results include the
- * delivery partner. Delivered and collected lists are sorted by when the handover happened.
+ * name or mobile), ?dateFrom= / ?dateTo= (order date), ?driverId=, ?orderType= and ?stage=new|accepted (the
+ * Orders page tabs; ANDed with ?status=), and the other filters in staffOrderFilters; staff results include
+ * the delivery partner.
+ * ?page= (from 1, default 1) and ?limit= (default 10, at most 100: more is capped); a value that isn't a
+ * number gives page 1 / 10 per page.
+ * Order of the list: a staff search's exact order / invoice number first; then by scheduled pickup
+ * (?sort=pickup, staff), or, when every asked status is delivered or collected, by when the order was handed
+ * over (latest first, orders without a handover time last); then newest placed first; then by id, so pages
+ * never repeat or skip an order.
  */
 const getBookings = async (req, res, next) => {
   try {
-    const { page = 1, limit = 10, status } = req.query;
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const { page, limit, status } = req.query;
+    const lim = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 100);
+    const pg = Math.max(parseInt(page, 10) || 1, 1);
+    const offset = (pg - 1) * lim;
 
     let where;
     if (isStaff(req.user)) {
@@ -393,37 +396,58 @@ const getBookings = async (req, res, next) => {
     if (statuses.some(s => !Object.values(ORDER_STATUS).includes(s))) return sendError(res, 422, 'Unknown order status');
     if (statuses.length) where.status = statuses.length === 1 ? statuses[0] : statuses;
 
-    // ?sort=pickup (staff): by scheduled pickup date, for the Schedule Pickup bookings list
+    // ?sort=pickup (staff): by scheduled pickup date, for the Schedule Pickup bookings list. Delivered / collected
+    // lists (the Orders page's Completed tab): by the handover time, whichever of the two the order has.
     const handoverOrder = isStaff(req.user) && req.query.sort === 'pickup' ? [['pickupDate', 'ASC'], [{ model: TimeSlot, as: 'timeSlot' }, 'startTime', 'ASC']]
-      : statuses.length === 1 && statuses[0] === 'delivered' ? [['deliveredAt', 'DESC']]
-        : statuses.length === 1 && statuses[0] === 'collected' ? [['collectedAt', 'DESC']] : [];
+      : statuses.length && statuses.every(s => ['delivered', 'collected'].includes(s))
+        ? [[sequelize.literal('COALESCE("Booking"."delivered_at", "Booking"."collected_at")'), 'DESC NULLS LAST']] : [];
+
+    // A staff search lists the order or invoice whose number is exactly the text first (found by id; the list
+    // query is a plain join, items come in a separate query, so "Booking" is the bookings table here)
+    const term = isStaff(req.user) ? searchTerm(req.query.search) : '';
+    let exactFirst = [];
+    if (term) {
+      const exact = await Booking.findAll({
+        // "17" or "#17" is order 0017 (order numbers are zero-padded to 4 digits)
+        where: { [Op.and]: [where, { [Op.or]: [{ orderNumber: /^\d{1,3}$/.test(term) ? [term, term.padStart(4, '0')] : term }, { invoiceNumber: { [Op.iLike]: likeText(term) } }] }] },
+        attributes: ['id'], limit: 20, raw: true,
+      });
+      if (exact.length) exactFirst = [[sequelize.literal(`CASE WHEN "Booking"."id" IN (${exact.map(e => sequelize.escape(e.id)).join(', ')}) THEN 0 ELSE 1 END`), 'ASC']];
+    }
 
     const { rows, count } = await Booking.findAndCountAll({
       where,
       include: [
-        { model: BookingItem, as: 'items' },
-        { model: TimeSlot, as: 'timeSlot', attributes: ['label'] },
+        // separate: items in their own query, so Booking isn't wrapped in a LIMIT subquery (orders on included
+        // columns, such as the pickup slot, then apply before the page is cut)
+        { model: BookingItem, as: 'items', separate: true },
+        // staff cards show the slot's start time ("Pickup today, 10 AM"); customers' responses stay as they were
+        { model: TimeSlot, as: 'timeSlot', attributes: isStaff(req.user) ? ['label', 'startTime', 'endTime'] : ['label'] },
         LOCATION_SUMMARY,
-        ...(isStaff(req.user) ? [{ model: User, as: 'driver', attributes: ['id', 'name', 'phone'] }] : []),
+        ...(isStaff(req.user) ? [
+          { model: User, as: 'driver', attributes: ['id', 'name', 'phone'] },
+          { model: Address, as: 'address', attributes: ['addressLine', 'city', 'pincode', 'label'] }, // the area on the order cards
+        ] : []),
       ],
       distinct: true,
-      order: [...handoverOrder, ['created_at', 'DESC']],
-      limit: parseInt(limit),
+      order: [...exactFirst, ...handoverOrder, ['created_at', 'DESC'], ['id', 'ASC']],
+      limit: lim,
       offset,
     });
 
-    // Staff lists also show failed pickup / delivery attempts reported from the driver app
+    // Staff lists also show failed pickup / delivery attempts reported from the driver app, and the order card
+    // fields (services, area, process stage, balance due: services/order-card.service.js)
     let bookings = rows;
     if (isStaff(req.user)) {
-      const summaries = await failureSummaries(rows.map(b => b.id));
-      bookings = rows.map(b => ({ ...b.toJSON(), failedAttempts: 0, lastFailure: null, ...summaries.get(b.id) }));
+      const [summaries, cards] = await Promise.all([failureSummaries(rows.map(b => b.id)), orderCardExtras(rows)]);
+      bookings = cards.map(b => ({ ...b, failedAttempts: 0, lastFailure: null, ...summaries.get(b.id) }));
     }
 
     return sendSuccess(res, 200, 'Bookings fetched', {
       bookings,
       total: count,
-      page: parseInt(page),
-      totalPages: Math.ceil(count / parseInt(limit)),
+      page: pg,
+      totalPages: Math.ceil(count / lim),
     });
   } catch (error) {
     next(error);
@@ -436,6 +460,7 @@ const getBookings = async (req, res, next) => {
  */
 const getBookingById = async (req, res, next) => {
   try {
+    if (!isUuid(req.params.id)) return sendError(res, 404, 'Booking not found');
     const where = { id: req.params.id };
     if (!isStaff(req.user)) {
       where.userId = req.user.id;
@@ -444,9 +469,10 @@ const getBookingById = async (req, res, next) => {
       where,
       include: [
         { model: BookingItem, as: 'items' },
-        { model: TimeSlot, as: 'timeSlot', attributes: ['label'] },
+        { model: TimeSlot, as: 'timeSlot', attributes: isStaff(req.user) ? ['label', 'startTime', 'endTime'] : ['label'] },
         { model: Address, as: 'address', attributes: ['fullName', 'phone', 'addressLine', 'city', 'state', 'pincode', 'label'] },
         { ...LOCATION_SUMMARY, attributes: ['id', 'name', 'code', 'phone'] },
+        ...(isStaff(req.user) ? [{ model: User, as: 'driver', attributes: ['id', 'name', 'phone'] }] : []),
       ],
     });
 
@@ -454,7 +480,7 @@ const getBookingById = async (req, res, next) => {
     // When each step happened (status changes recorded by staff and the driver app)
     const timeline = await customerTimeline(booking.id);
     const invoice = await Invoice.findOne({ where: { bookingId: booking.id, status: 'issued' }, attributes: ['id', 'invoiceNumber', 'total', 'issuedAt'] });
-    return sendSuccess(res, 200, 'Booking fetched', { ...booking.toJSON(), timeline, payment: ledger.paymentSummary(booking), invoice });
+    return sendSuccess(res, 200, 'Booking fetched', { ...booking.toJSON(), items: await namedItems(booking.items), timeline, payment: ledger.paymentSummary(booking), invoice });
   } catch (error) {
     next(error);
   }
@@ -489,7 +515,7 @@ const cancelWithRefund = async (booking, t) => {
 
 /**
  * PATCH /api/v1/bookings/:id/cancel
- * Cancel a booking
+ * The customer cancels their own app order (optional body { reason }); recorded in the order history
  */
 const cancelBooking = async (req, res, next) => {
   const t = await sequelize.transaction();
@@ -514,7 +540,21 @@ const cancelBooking = async (req, res, next) => {
       return sendError(res, 400, 'Booking cannot be cancelled at this stage');
     }
 
+    const fromStatus = booking.status;
     const refundedAmount = await cancelWithRefund(booking, t);
+    // The order history records who cancelled and when, in the same transaction (admin Order history; the
+    // Cancellations report tells customer cancels from staff ones by the actor's role)
+    const rawReason = req.body && typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
+    const reason = Array.from(rawReason).slice(0, 255).join('').trim();
+    await recordStaffEvent({
+      bookingId: booking.id,
+      actorId: req.user.id,
+      type: 'status',
+      fromStatus,
+      toStatus: 'cancelled',
+      reason: reason || null,
+      note: 'Cancelled by the customer in the app',
+    }, t);
     await t.commit();
 
     return sendSuccess(res, 200, refundedAmount > 0 ? `Booking cancelled. ₹${refundedAmount} refunded to your wallet` : 'Booking cancelled', {
@@ -531,7 +571,8 @@ const cancelBooking = async (req, res, next) => {
 
 /**
  * PATCH /api/v1/bookings/:id/status
- * Update booking status (admin, or the branch manager of its location)
+ * Update booking status (the owner, or a branch user of its location; the moves each level may make are in
+ * utils/roles.js canMoveStatus)
  */
 const updateBookingStatus = async (req, res, next) => {
   const t = await sequelize.transaction();
@@ -556,6 +597,12 @@ const updateBookingStatus = async (req, res, next) => {
     if (!canChangeStatus(booking.status, status)) {
       await t.rollback();
       return sendError(res, 400, `Cannot change status from ${booking.status} to ${status}`);
+    }
+    // Each store level makes only its own moves (Workshop Staff: start cleaning / mark ready; only the owner and
+    // the manager cancel)
+    if (!canMoveStatus(req.user.role, booking.status, status)) {
+      await t.rollback();
+      return sendError(res, 403, `Your role can't move an order from ${booking.status} to ${status}`);
     }
     // Cancelling, and sending an order back to Ready, need a reason for the history
     const needsReason = booking.status !== status && (status === 'cancelled' || ORDER_STATUS_BACKWARD.includes(`${booking.status}>${status}`));
@@ -595,6 +642,8 @@ const updateBookingStatus = async (req, res, next) => {
  * GET /api/v1/bookings/:id/invoice-link — a 30-minute link to the printable invoice (view, save as PDF, share)
  */
 const ownInvoice = async (req) => {
+  // Invoices are the front desk's (like /admin/bookings/:id/invoice): Workshop Staff don't see them
+  if (isStaff(req.user) && !FRONT.includes(req.user.role)) return { error: [403, 'You do not have permission to perform this action'] };
   const where = { id: req.params.id };
   if (!isStaff(req.user)) where.userId = req.user.id;
   const booking = await Booking.findOne({ where });

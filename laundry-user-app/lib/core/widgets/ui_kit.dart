@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../network/api_exception.dart';
 import '../theme/app_theme.dart';
+import '../theme/brand_text.dart';
 
 /// Shared building blocks for the account screens (wallet, orders, subscriptions, help), so they look alike.
 
@@ -44,7 +45,7 @@ class SectionHeader extends StatelessWidget {
     return Padding(
       padding: padding,
       child: Row(children: [
-        Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+        Expanded(child: Text(title, style: Theme.of(context).textTheme.branded.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
         if (action != null) TextButton(onPressed: onAction, child: Text(action!)),
       ]),
     );
@@ -63,7 +64,7 @@ class StatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-      child: Text(label, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color, fontWeight: FontWeight.w600)),
+      child: Text(label, style: Theme.of(context).textTheme.branded.labelMedium?.copyWith(color: color, fontWeight: FontWeight.w600)),
     );
   }
 }
@@ -80,7 +81,7 @@ class KeyValueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final style = bold ? text.titleMedium?.copyWith(fontWeight: FontWeight.w700) : text.bodyMedium;
     return Padding(
       padding: padding,
@@ -105,7 +106,7 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),

@@ -1,11 +1,11 @@
 {
-    "name": "NClean",
-    "short_name": "NClean",
+    "name": "The Laundry Store",
+    "short_name": "Laundry Store",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#FFFFFF",
-    "theme_color": "#062C5A",
-    "description": "NClean customer app",
+    "theme_color": "#0B44A8",
+    "description": "The Laundry Store: dry cleaning, wash, laundry and iron with doorstep pickup",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

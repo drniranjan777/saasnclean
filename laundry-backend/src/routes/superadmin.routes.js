@@ -1,0 +1,47 @@
+const express = require('express');
+const router = express.Router();
+const superadmin = require('../controllers/superadmin.controller');
+const settings = require('../controllers/settings.controller');
+const otpSettings = require('../controllers/otp-settings.controller');
+const reports = require('../controllers/report.controller');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { authorize } = require('../middlewares/role.middleware');
+
+/**
+ * Super Admin (role 'superadmin', its own login): customer subscription plans and subscriptions across all
+ * stores, OTP & SMS and integrations. Store admins and branch managers get 403 here, and the store login
+ * (/admin/login) doesn't accept Super Admin accounts.
+ */
+
+// Failed sign-ins are limited in the controller (per address + email and per address)
+router.post('/login', superadmin.login);
+
+router.use(authenticate, authorize('superadmin'));
+
+router.get('/me', superadmin.me);
+
+// Reports: every store report for all stores or one (?locationId=), plus the platform reports
+router.get('/locations', reports.superLocations);
+router.get('/reports', reports.superCatalogue);
+router.get('/reports/:report', reports.superReport);
+
+// Customer subscription plans, and every customer's subscription (all stores)
+router.get('/plans', superadmin.listPlans);
+router.post('/plans', superadmin.createPlan);
+router.put('/plans/:id', superadmin.updatePlan);
+router.delete('/plans/:id', superadmin.deletePlan);
+router.get('/subscriptions', superadmin.listSubscriptions);
+router.post('/subscriptions/:id/cancel', superadmin.cancelSubscription);
+router.post('/subscriptions/:id/extend', superadmin.extendSubscription);
+
+// OTP & SMS: static test OTP (no SMS, fixed code for test numbers) and paid-SMS limits
+router.get('/otp-settings', otpSettings.getOtpSettings);
+router.put('/otp-settings', otpSettings.saveOtpSettings);
+
+// Integrations: Razorpay, Twilio and YourBulkSMS (secrets encrypted, never returned)
+router.get('/integrations', settings.getIntegrations);
+router.put('/integrations/:provider', settings.saveIntegration);
+router.post('/integrations/bulksms/import-env', settings.importBulkSmsEnv);
+router.post('/integrations/:provider/test', settings.testIntegration);
+
+module.exports = router;

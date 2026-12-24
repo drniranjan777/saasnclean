@@ -1,6 +1,5 @@
 const { PromoCode, UserPromoCode } = require('../models/promocode.model');
 const { sendSuccess, sendError } = require('../utils/response');
-const { isUuid } = require('../utils/location-scope');
 const { Op } = require('sequelize');
 
 /**
@@ -11,12 +10,6 @@ const getPromoCodes = async (req, res, next) => {
   try {
     const now = new Date();
 
-    // Global codes (vendor_id null), plus one vendor's codes when a store/vendor is in
-    // context (?vendorId=). A vendor's codes are not shown in the generic list.
-    const vendorScope = isUuid(req.query.vendorId)
-      ? { [Op.or]: [{ vendorId: null }, { vendorId: req.query.vendorId }] }
-      : { vendorId: null };
-
     // Get public promos (not user-specific)
     const publicPromos = await PromoCode.findAll({
       where: {
@@ -24,7 +17,6 @@ const getPromoCodes = async (req, res, next) => {
         isUserSpecific: false,
         validFrom: { [Op.lte]: now },
         validUntil: { [Op.gt]: now },
-        ...vendorScope,
       },
       order: [['discountValue', 'DESC']],
     });
@@ -83,7 +75,7 @@ const promoError = (statusCode, message) => {
  * Looks the promo up by `code` or `promoCodeId`. Throws an error with a
  * statusCode when the promo can't be used.
  */
-const calculatePromoDiscount = async ({ userId, code, promoCodeId, orderAmount, vendorId, transaction }) => {
+const calculatePromoDiscount = async ({ userId, code, promoCodeId, orderAmount, transaction }) => {
   const now = new Date();
   const where = {
     isActive: true,
@@ -95,14 +87,6 @@ const calculatePromoDiscount = async ({ userId, code, promoCodeId, orderAmount, 
 
   const promo = await PromoCode.findOne({ where, transaction });
   if (!promo) throw promoError(404, 'Invalid or expired promo code');
-
-  // Vendor-funded coupon: valid only at its own vendor's stores. A global coupon
-  // (vendor_id null) is valid anywhere. `vendorId` is the order's store vendor; when
-  // it is not supplied a vendor coupon cannot be verified, so it is refused.
-  if (promo.vendorId) {
-    if (!vendorId) throw promoError(400, 'This coupon is only valid at a specific store');
-    if (promo.vendorId !== vendorId) throw promoError(400, 'This coupon is not valid for this store');
-  }
 
   // Check usage limit
   if (promo.usageLimit && promo.usedCount >= promo.usageLimit) {
@@ -165,16 +149,7 @@ const applyPromoCode = async (req, res, next) => {
   try {
     const { code } = req.body;
     const orderAmount = parseFloat(req.body.orderAmount);
-
-    // Store context, so a vendor coupon can be validated against the chosen store.
-    let vendorId = isUuid(req.body.vendorId) ? req.body.vendorId : null;
-    if (!vendorId && isUuid(req.body.storeId)) {
-      const { Location } = require('../models/location.model');
-      const store = await Location.findByPk(req.body.storeId, { attributes: ['vendorId'] });
-      vendorId = store ? store.vendorId : null;
-    }
-
-    const { promo, discount } = await calculatePromoDiscount({ userId: req.user.id, code, orderAmount, vendorId });
+    const { promo, discount } = await calculatePromoDiscount({ userId: req.user.id, code, orderAmount });
 
     return sendSuccess(res, 200, 'Promo code applied', {
       promoCodeId: promo.id,

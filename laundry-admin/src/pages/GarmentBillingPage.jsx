@@ -10,6 +10,7 @@ import { useAuth } from '../hooks/useAuth';
 import {
   rupee, errMsg, label, badgeClass, openPrintWindow, invoiceLink, GARMENT_STATUSES, PAPER_SIZES, LABEL_SIZES, loadCatalogue,
 } from '../utils/billing';
+import { can } from '../utils/roles';
 
 /**
  * Garments & billing for one order: every physical garment is its own record with its own tag and price.
@@ -19,8 +20,14 @@ import {
 export default function GarmentBillingPage() {
   const { id } = useParams();
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = user?.role === 'admin'; // owner only: "Cancel only" an invoice, refund to wallet (admin-only on the server)
+  // Pricing, invoices and payments (the front desk). Without it (Workshop Staff) the page is the garment list:
+  // set garment stages and print tags only.
+  const canBill = can(user?.role, 'billing');
+  // "Delivered" is handover work (can't be undone): Workshop Staff only get the processing stages
+  const stages = can(user?.role, 'orders.handover') ? GARMENT_STATUSES : GARMENT_STATUSES.filter(s => s !== 'delivered');
   const [board, setBoard] = useState(null);
+  const [loadError, setLoadError] = useState('');
   const [invoice, setInvoice] = useState(null);
   const [catalogue, setCatalogue] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -33,6 +40,7 @@ export default function GarmentBillingPage() {
   const [pay, setPay] = useState({ amount: '', method: 'cash', reference: '' });
 
   const loadInvoice = async () => {
+    if (!canBill) return; // the invoice endpoints are the front desk's
     try {
       const res = await api.get(`/admin/bookings/${id}/invoice`);
       setInvoice(res.data.invoice);
@@ -44,14 +52,18 @@ export default function GarmentBillingPage() {
     try {
       const res = await api.get(`/admin/bookings/${id}/garments`);
       setBoard(res.data);
+      setLoadError('');
       setOrderDiscount(String(res.data.booking.discount || ''));
     } catch (err) {
+      // Shown in place of the page only while there is no board yet; a later reload keeps the board and just warns
+      setLoadError(errMsg(err, 'Could not load the order'));
       toast.error(errMsg(err, 'Could not load the order'));
+      return; // no order, no invoice to look up
     }
     loadInvoice();
   };
-  useEffect(() => { load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (board?.booking?.location?.id) loadCatalogue(board.booking.location.id).then(setCatalogue).catch(() => {}); }, [board?.booking?.location?.id]);
+  useEffect(() => { setLoadError(''); load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (canBill && board?.booking?.location?.id) loadCatalogue(board.booking.location.id).then(setCatalogue).catch(() => {}); }, [canBill, board?.booking?.location?.id]);
 
   /** Run a request that returns the updated board */
   const run = async (fn, { reloadInvoice = false } = {}) => {
@@ -80,6 +92,20 @@ export default function GarmentBillingPage() {
     return [...m.entries()];
   }, [garments]);
 
+  if (!board && loadError) {
+    // Unknown id, or another store's order (the server answers 404 "Order not found" for both)
+    const notFound = /not found/i.test(loadError);
+    return (
+      <div className="max-w-md mx-auto text-center py-16" role="alert">
+        <p className="text-lg font-semibold text-gray-800">{notFound ? 'Order not found' : 'Could not load the order'}</p>
+        <p className="text-sm text-gray-500 mt-1">{notFound ? 'It may belong to another store, or the link is wrong.' : loadError}</p>
+        <div className="mt-4 flex justify-center gap-2">
+          <Link to="/orders" className="inline-flex items-center gap-1 px-4 py-2 bg-secondary text-white rounded-lg text-sm font-medium"><HiOutlineArrowLeft className="w-4 h-4" />Back to orders</Link>
+          {!notFound && <button type="button" onClick={() => { setLoadError(''); load(); }} className="px-4 py-2 border rounded-lg text-sm">Try again</button>}
+        </div>
+      </div>
+    );
+  }
   if (!board) return <p className="text-gray-400 text-center py-12">Loading…</p>;
   const { booking, payment, services, preview } = board;
 
@@ -154,7 +180,7 @@ export default function GarmentBillingPage() {
       <Link to="/orders" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mb-3"><HiOutlineArrowLeft className="w-4 h-4" />Orders</Link>
       <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
-          <h2 className="text-2xl font-bold text-gray-800">Order #{booking.orderNumber} · Garments &amp; billing</h2>
+          <h2 className="text-2xl font-bold text-gray-800">Order #{booking.orderNumber} · {canBill ? <>Garments &amp; billing</> : <>Garments &amp; tags</>}</h2>
           <p className="text-sm text-gray-500">{booking.customerName || '—'} · {booking.customerPhone || ''} · {booking.location?.name || 'No store'} · {label(booking.orderSource || booking.orderType)}</p>
         </div>
         <div className="flex flex-wrap gap-2 items-center text-xs">
@@ -170,7 +196,7 @@ export default function GarmentBillingPage() {
           The pieces received differ from the pickup. <Link to={`/receiving/${id}`} className="underline font-medium">Approve the difference</Link> before finalizing the price.
         </div>
       )}
-      {board.unexpanded.length > 0 && (
+      {board.unexpanded.length > 0 && canBill && (
         <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 mb-4 flex flex-wrap items-center gap-3">
           <HiOutlineViewList className="w-5 h-5 text-blue-600" />
           <p className="text-sm text-blue-900 flex-1">Not listed individually yet: {board.unexpanded.map(u => `${u.name} (${u.missing})`).join(', ')}. Split the order lines into one record per garment to tag and price each piece.</p>
@@ -188,7 +214,7 @@ export default function GarmentBillingPage() {
                 <>
                   <select onChange={(e) => { if (e.target.value) run(() => api.patch(`/admin/bookings/${id}/garments/status`, { status: e.target.value, garmentIds: [...selected] })); e.target.value = ''; }} className="border rounded-lg px-2 py-1.5 text-sm" defaultValue="">
                     <option value="">Move {selected.size} to…</option>
-                    {GARMENT_STATUSES.map(s => <option key={s} value={s}>{label(s)}</option>)}
+                    {stages.map(s => <option key={s} value={s}>{label(s)}</option>)}
                   </select>
                   <button onClick={() => printTags([...selected])} className="inline-flex items-center gap-1 px-3 py-1.5 border rounded-lg text-sm"><HiOutlineTag className="w-4 h-4" />Tags for {selected.size}</button>
                 </>
@@ -211,7 +237,7 @@ export default function GarmentBillingPage() {
                 </thead>
                 <tbody className="divide-y">
                   {garments.map(g => (
-                    <GarmentRow key={g.id} g={g} services={services} locked={finalized || closed} busy={busy} selected={selected.has(g.id)} onToggle={() => toggle(g.id)}
+                    <GarmentRow key={g.id} g={g} services={services} stages={stages} locked={finalized || closed || !canBill} canEdit={canBill} busy={busy} selected={selected.has(g.id)} onToggle={() => toggle(g.id)}
                       onPrice={onPriceBlur} onPatch={(body) => patchGarment(g, body)}
                       onClone={(mode) => run(() => api.post(`/admin/garments/${g.id}/clone`, { mode, count: 1 }))}
                       onRemove={() => { const reason = window.prompt(`Remove ${g.tagNumber}? Reason:`, 'Entered by mistake'); if (reason !== null) run(() => api.delete(`/admin/garments/${g.id}`, { data: { reason } })); }}
@@ -221,7 +247,7 @@ export default function GarmentBillingPage() {
                 </tbody>
               </table>
             )}
-            {!finalized && !closed && (
+            {!finalized && !closed && canBill && (
               <div className="flex flex-wrap items-end gap-2 px-4 py-3 border-t bg-gray-50">
                 <label className="text-xs text-gray-500">Garment
                   <select value={add.itemId} onChange={(e) => setAdd({ ...add, itemId: e.target.value, name: '' })} className="block border rounded-lg px-2 py-1.5 text-sm min-w-[10rem]">
@@ -255,7 +281,13 @@ export default function GarmentBillingPage() {
           </div>
         </div>
 
-        {/* Summary, invoice, payments */}
+        {/* Summary, invoice, payments (front desk only) */}
+        {!canBill ? (
+          <div className="bg-white rounded-xl shadow-sm p-4 self-start text-sm text-gray-500">
+            <p className="font-semibold text-gray-700 mb-1">Bill and payments</p>
+            Pricing, invoices and payments are handled at the counter. Here you can move garments through their stages and print tags.
+          </div>
+        ) : (
         <div className="space-y-4">
           <div className="bg-white rounded-xl shadow-sm p-4">
             <p className="font-semibold text-gray-700 mb-3">Bill</p>
@@ -357,6 +389,7 @@ export default function GarmentBillingPage() {
             )}
           </div>
         </div>
+        )}
       </div>
 
       {historyOf && <GarmentHistory tag={historyOf} onClose={() => setHistoryOf(null)} />}
@@ -373,7 +406,9 @@ function Row({ k, v, bold, warn }) {
   );
 }
 
-function GarmentRow({ g, services, locked, busy, selected, onToggle, onPrice, onPatch, onClone, onRemove, onStatus, onHistory }) {
+// locked: prices, service, clone / remove can't change (finalized, closed, or no billing right); canEdit: may save the
+// garment's details (colour, brand…), a front-desk write too. The stage select stays open to every store role.
+function GarmentRow({ g, services, stages, locked, canEdit, busy, selected, onToggle, onPrice, onPatch, onClone, onRemove, onStatus, onHistory }) {
   const [open, setOpen] = useState(false);
   const [vals, setVals] = useState({ price: g.price, discount: g.discount, extraCharges: g.extraCharges });
   const [attrs, setAttrs] = useState({ color: g.color || '', brand: g.brand || '', size: g.size || '', fabric: g.fabric || '', remarks: g.remarks || '' });
@@ -405,8 +440,10 @@ function GarmentRow({ g, services, locked, busy, selected, onToggle, onPrice, on
         <td className="px-2 py-2">{money('extraCharges')}</td>
         <td className="px-2 py-2 text-right font-semibold">{rupee(g.lineTotal)}</td>
         <td className="px-2 py-2">
-          <select value={g.status} onChange={(e) => onStatus(e.target.value)} className="border rounded px-1.5 py-1 text-xs">
-            {GARMENT_STATUSES.map(s => <option key={s} value={s}>{label(s)}</option>)}
+          {/* A stage this role can't set (Workshop Staff: delivered) still shows as the current one, read-only; a
+              delivered garment is read-only for everyone (the server refuses any change: 409) */}
+          <select value={g.status} disabled={g.status === 'delivered' || !stages.includes(g.status)} onChange={(e) => onStatus(e.target.value)} aria-label={`${g.tagNumber} stage`} className="border rounded px-1.5 py-1 text-xs disabled:bg-gray-50">
+            {(stages.includes(g.status) ? stages : [...stages, g.status]).map(s => <option key={s} value={s}>{label(s)}</option>)}
           </select>
         </td>
         <td className="px-2 py-2 whitespace-nowrap">
@@ -422,10 +459,10 @@ function GarmentRow({ g, services, locked, busy, selected, onToggle, onPrice, on
           <td colSpan={8} className="px-2 py-2">
             <div className="flex flex-wrap gap-2 items-end">
               {['color', 'brand', 'size', 'fabric'].map(k => (
-                <label key={k} className="text-xs text-gray-500">{label(k)}<input value={attrs[k]} onChange={(e) => setAttrs({ ...attrs, [k]: e.target.value })} className="block border rounded px-2 py-1 text-sm w-28" /></label>
+                <label key={k} className="text-xs text-gray-500">{label(k)}<input value={attrs[k]} readOnly={!canEdit} onChange={(e) => setAttrs({ ...attrs, [k]: e.target.value })} className="block border rounded px-2 py-1 text-sm w-28 read-only:bg-gray-50" /></label>
               ))}
-              <label className="text-xs text-gray-500 flex-1 min-w-[12rem]">Remarks<input value={attrs.remarks} onChange={(e) => setAttrs({ ...attrs, remarks: e.target.value })} className="block w-full border rounded px-2 py-1 text-sm" /></label>
-              <button disabled={busy} onClick={() => onPatch(attrs)} className="px-3 py-1.5 bg-secondary text-white rounded text-sm">Save details</button>
+              <label className="text-xs text-gray-500 flex-1 min-w-[12rem]">Remarks<input value={attrs.remarks} readOnly={!canEdit} onChange={(e) => setAttrs({ ...attrs, remarks: e.target.value })} className="block w-full border rounded px-2 py-1 text-sm read-only:bg-gray-50" /></label>
+              {canEdit && <button disabled={busy} onClick={() => onPatch(attrs)} className="px-3 py-1.5 bg-secondary text-white rounded text-sm">Save details</button>}
             </div>
           </td>
         </tr>

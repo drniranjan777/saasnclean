@@ -10,7 +10,6 @@ const walletRoutes = require('./wallet.routes');
 const subscriptionRoutes = require('./subscription.routes');
 const promocodeRoutes = require('./promocode.routes');
 const categoryRoutes = require('./category.routes');
-const storeRoutes = require('./store.routes');
 const cartRoutes = require('./cart.routes');
 const bookingRoutes = require('./booking.routes');
 const pickupRoutes = require('./pickup.routes');
@@ -18,7 +17,7 @@ const reviewRoutes = require('./review.routes');
 const contentRoutes = require('./content.routes');
 const driverRoutes = require('./driver.routes');
 const adminRoutes = require('./admin.routes');
-const vendorRoutes = require('./vendor.routes');
+const superadminRoutes = require('./superadmin.routes');
 const printController = require('../controllers/print.controller');
 
 router.use('/auth', authRoutes);
@@ -30,7 +29,6 @@ router.use('/wallet', walletRoutes);
 router.use('/subscriptions', subscriptionRoutes);
 router.use('/promocodes', promocodeRoutes);
 router.use('/categories', categoryRoutes);
-router.use('/stores', storeRoutes);
 router.use('/cart', cartRoutes);
 router.use('/bookings', bookingRoutes);
 router.use('/pickups', pickupRoutes);
@@ -38,7 +36,7 @@ router.use('/reviews', reviewRoutes);
 router.use('/content', contentRoutes);
 router.use('/drivers', driverRoutes);
 router.use('/admin', adminRoutes);
-router.use('/vendor', vendorRoutes);
+router.use('/superadmin', superadminRoutes);
 
 // Printable invoice / tag pages from signed, expiring links (no login)
 router.get('/print/invoice/:token', printController.invoicePage);

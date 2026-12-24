@@ -3,15 +3,20 @@ import toast from 'react-hot-toast';
 import {
   HiX, HiOutlineCheckCircle, HiOutlineUserAdd, HiOutlineExclamationCircle, HiOutlineCash, HiOutlineSwitchHorizontal,
   HiOutlineShoppingBag, HiOutlinePencilAlt, HiOutlineReply, HiOutlineBan, HiOutlineTruck, HiOutlineOfficeBuilding,
+  HiOutlineCalendar, HiOutlineDocumentText, HiOutlineClipboardCheck, HiOutlineCreditCard, HiOutlineCube,
 } from 'react-icons/hi';
 import api from '../api/axios';
+import { mediaUrl } from '../api/company';
 import { useAuth } from '../hooks/useAuth';
 import {
   statusLabel, statusBadge, cashDue, formatDateTime, toLocalInput, CORRECTIONS,
 } from '../utils/orderStatus';
+import { roleLabel } from '../utils/roles';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 
-/** Centered dialog shell used by all order actions */
+/** Centered dialog shell used by all order actions (keyboard focus moves in, stays in, and goes back on close) */
 function Dialog({ title, subtitle, onClose, children, footer, wide = false }) {
+  const focus = useDialogFocus();
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -20,9 +25,13 @@ function Dialog({ title, subtitle, onClose, children, footer, wide = false }) {
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={onClose}>
       <div
+        ref={focus.ref}
         role="dialog"
         aria-modal="true"
-        className={`bg-white rounded-2xl shadow-xl w-full ${wide ? 'max-w-xl' : 'max-w-md'} max-h-[92vh] flex flex-col`}
+        aria-label={typeof title === 'string' ? title : undefined}
+        tabIndex={-1}
+        onKeyDown={focus.onKeyDown}
+        className={`bg-white rounded-2xl shadow-xl w-full ${wide ? 'max-w-xl' : 'max-w-md'} max-h-[92vh] flex flex-col focus:outline-none`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 px-5 py-4 border-b">
@@ -96,7 +105,7 @@ const SubmitButton = ({ busy, disabled, onClick, children, tone = 'bg-green-600 
     {busy ? 'Saving…' : children}
   </button>
 );
-const CancelButton = ({ onClick }) => <button onClick={onClick} className="px-4 py-2 rounded-lg text-sm border text-gray-600 hover:bg-gray-50">Cancel</button>;
+const CancelButton = ({ onClick, disabled = false }) => <button onClick={onClick} disabled={disabled} className="px-4 py-2 rounded-lg text-sm border text-gray-600 hover:bg-gray-50 disabled:opacity-50">Cancel</button>;
 
 /** Confirm delivered: who received it, when, the delivery partner, notes and (optionally) cash received */
 export function ConfirmDeliveredDialog({ booking, drivers = [], onClose, onDone }) {
@@ -247,7 +256,7 @@ export function ReasonDialog({ booking, to, onClose, onDone }) {
       footer={<><CancelButton onClick={onClose} /><SubmitButton busy={busy} disabled={reason.trim().length < 3} onClick={submit} tone={cancelling ? 'bg-red-600 hover:bg-red-700' : 'bg-secondary hover:bg-secondary-dark'}>{copy.button}</SubmitButton></>}
     >
       <OrderSummary booking={booking} />
-      {refund && <p className="text-sm text-gray-600">The ₹{Number(booking.total).toFixed(2)} the customer paid goes back to their NClean wallet.</p>}
+      {refund && <p className="text-sm text-gray-600">The ₹{Number(booking.total).toFixed(2)} the customer paid goes back to their wallet.</p>}
       <Field label={copy.label}>
         <textarea className={inputClass} rows={3} maxLength={255} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={copy.placeholder} autoFocus />
       </Field>
@@ -319,8 +328,36 @@ const describeEvent = (e) => {
     case 'correction':
       return { icon: HiOutlinePencilAlt, tone: 'bg-amber-50 text-amber-700', title: 'Status corrected' };
     case 'billed':
+      // Two sources: a bulk pickup's bill, and garment pricing finalised at the store ("Priced 3 garments: ₹…")
+      if (/^Priced /.test(e.note || '')) return { icon: HiOutlineCash, tone: 'bg-teal-50 text-teal-700', title: `Garments priced ₹${Number(e.amount).toFixed(2)}`, detail: e.note, hideNote: true };
       return { icon: HiOutlineCash, tone: 'bg-teal-50 text-teal-700', title: `Bulk pickup billed ₹${Number(e.amount).toFixed(2)}` };
+    case 'rescheduled':
+      return { icon: HiOutlineCalendar, tone: 'bg-sky-50 text-sky-700', title: 'Dates changed', detail: rescheduleText(e.details) };
+    // The rows below carry no status, so they need their own words (the default would read "Marked" and nothing)
+    case 'invoice': {
+      // note: "Invoice INV-00032 issued" / "… issued (revision 2)" / "Invoice INV-00032 cancelled" (reason separate)
+      const cancelled = /cancelled/i.test(e.note || '');
+      const amount = !cancelled && e.amount !== null && e.amount !== undefined ? ` · ₹${Number(e.amount).toFixed(2)}` : '';
+      return { icon: HiOutlineDocumentText, tone: cancelled ? 'bg-red-50 text-red-600' : 'bg-indigo-50 text-indigo-600', title: `${e.note || 'Invoice updated'}${amount}`, hideNote: true };
+    }
+    case 'payment':
+      // note: the method and reference ("CASH", "UPI 1234", "Razorpay upi pay_…")
+      return { icon: HiOutlineCreditCard, tone: 'bg-green-50 text-green-600', title: `Payment received ₹${Number(e.amount).toFixed(2)}`, detail: e.note, hideNote: true };
+    case 'payment_failed':
+      return { icon: HiOutlineExclamationCircle, tone: 'bg-red-50 text-red-600', title: 'Online payment failed', detail: e.note, hideNote: true };
+    case 'pricing_reopened':
+      return { icon: HiOutlinePencilAlt, tone: 'bg-amber-50 text-amber-700', title: 'Pricing reopened' };
+    case 'received':
+      return { icon: HiOutlineClipboardCheck, tone: 'bg-sky-50 text-sky-700', title: 'Bag counted at the store' };
+    case 'discrepancy_approved':
+      return { icon: HiOutlineCheckCircle, tone: 'bg-green-50 text-green-600', title: 'Count difference approved' };
+    case 'pickup_items': {
+      const lines = (e.details?.lines || []).filter(l => Number(l.pickup) > 0).map(l => `${l.pickup} × ${l.name}`);
+      return { icon: HiOutlineCube, tone: 'bg-blue-50 text-blue-600', title: 'Pieces recorded at pickup', detail: lines.join(', ') };
+    }
     default: {
+      // A kind of row this panel doesn't know yet: its own note, else its type in words, never an empty "Marked"
+      if (!e.toStatus) return { icon: HiOutlineSwitchHorizontal, tone: 'bg-gray-100 text-gray-600', title: e.note || String(e.type || 'Update').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), hideNote: !!e.note };
       if (e.toStatus === 'delivered') return { icon: HiOutlineTruck, tone: 'bg-green-50 text-green-600', title: 'Delivered' };
       if (e.toStatus === 'collected') return { icon: HiOutlineOfficeBuilding, tone: 'bg-green-50 text-green-600', title: 'Collected at the shop' };
       if (e.toStatus === 'cancelled') return { icon: HiOutlineBan, tone: 'bg-red-50 text-red-600', title: 'Cancelled' };
@@ -337,7 +374,51 @@ const describeEvent = (e) => {
   }
 };
 
-const roleName = (role) => ({ admin: 'Admin', manager: 'Store manager', driver: 'Delivery partner', customer: 'Customer' }[role] || role);
+// Who did it: Owner, Branch Manager, Counter Staff, Workshop Staff, Delivery partner… (utils/roles.js)
+const roleName = roleLabel;
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/** "2026-12-22" → "Tue 22 Dec", like the board's cards (read as a calendar day, no time-zone shift) */
+const dayText = (d) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || ''));
+  if (!m) return '';
+  const weekday = WEEKDAYS[new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).getUTCDay()] || '';
+  return `${weekday} ${Number(m[3])} ${MONTHS[Number(m[2]) - 1] || ''}`.trim();
+};
+/** "16:30" → "4:30 PM", "10:00" → "10 AM" */
+const timeText = (t) => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(t || ''));
+  if (!m) return '';
+  const h = Number(m[1]);
+  return `${h % 12 === 0 ? 12 : h % 12}${m[2] === '00' ? '' : `:${m[2]}`} ${h < 12 ? 'AM' : 'PM'}`;
+};
+/**
+ * A "Dates changed" event's details ({ from, to }) as one line, e.g. "Pickup Tue 22 Dec, 10 AM → Wed 23 Dec, 2 PM ·
+ * Due Thu 24 Dec → Fri 25 Dec, 4 PM". Only what changed; empty when the server sent no details.
+ */
+const rescheduleText = (details) => {
+  const from = details?.from || {};
+  const to = details?.to || {};
+  const slot = (x) => x.timeSlotLabel || x.timeSlot?.label || (typeof x.timeSlot === 'string' ? x.timeSlot : '') || timeText(x.startTime);
+  const pickup = (x) => [dayText(x.pickupDate), slot(x)].filter(Boolean).join(', ');
+  const due = (x) => [dayText(x.dueDate || x.estimatedDeliveryDate), timeText(x.dueTime)].filter(Boolean).join(', ');
+  const has = (x, keys) => keys.some(k => k in x);
+  const parts = [];
+  [
+    ['Pickup', 'Pickup slot', pickup, ['pickupDate'], ['timeSlotId', 'timeSlot', 'timeSlotLabel', 'startTime']],
+    ['Due', 'Due time', due, ['dueDate', 'estimatedDeliveryDate'], ['dueTime']],
+  ].forEach(([name, timeName, text, dateKeys, timeKeys]) => {
+    const a = text(from);
+    const b = text(to);
+    if (a === b) return;
+    // Older events kept only the part that changed: a time-only change has no date on either side, so "not set"
+    // is about the time ("Due time not set → 4 PM"), not the date. Newer ones keep both ("Due Mon 21 Dec → Mon 21 Dec, 4 PM").
+    const timeOnly = !has(from, dateKeys) && !has(to, dateKeys) && (has(from, timeKeys) || has(to, timeKeys));
+    parts.push(`${timeOnly ? timeName : name} ${a || 'not set'} → ${b || 'not set'}`);
+  });
+  return parts.join(' · ');
+};
 
 /**
  * Chronological order history: placed → each status change (previous → new), who did it (staff or delivery
@@ -394,6 +475,7 @@ export function OrderHistoryModal({ booking, onClose }) {
                     <Icon className="w-4 h-4" />
                   </span>
                   <p className="text-sm font-medium text-gray-800">{d.title}</p>
+                  {d.detail && <p className="text-xs text-gray-700 mt-0.5">{d.detail}</p>}
                   {e.fromStatus && e.toStatus && e.fromStatus !== e.toStatus && (
                     <p className="text-xs mt-0.5 flex items-center gap-1.5">
                       <span className={`px-1.5 py-0.5 rounded ${statusBadge(e.fromStatus)}`}>{statusLabel(e.fromStatus)}</span>
@@ -407,8 +489,8 @@ export function OrderHistoryModal({ booking, onClose }) {
                   {e.itemCount !== null && e.itemCount !== undefined && <p className="text-xs text-gray-600 mt-0.5">{e.itemCount} piece{e.itemCount === 1 ? '' : 's'} counted</p>}
                   {!d.hideNote && e.note && <p className="text-xs text-gray-600 italic mt-0.5">"{e.note}"</p>}
                   {e.photoUrl && (
-                    <a href={e.photoUrl} target="_blank" rel="noreferrer" className="inline-block mt-1.5" title="Open photo">
-                      <img src={e.photoUrl} alt="Proof" className="w-16 h-16 object-cover rounded-lg border" />
+                    <a href={mediaUrl(e.photoUrl)} target="_blank" rel="noreferrer" className="inline-block mt-1.5" title="Open photo">
+                      <img src={mediaUrl(e.photoUrl)} alt="Proof" className="w-16 h-16 object-cover rounded-lg border" />
                     </a>
                   )}
                   <p className="text-[11px] text-gray-400 mt-1">

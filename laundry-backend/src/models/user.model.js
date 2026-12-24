@@ -50,21 +50,15 @@ const User = sequelize.define('User', {
     field: 'is_verified',
   },
   role: {
-    // manager = branch manager of one location; vendor = vendor owner (all their stores);
-    // admin = platform/NClean operations; super_admin = platform owner (manages all vendors,
-    // SaaS plans, platform finance). super_admin outranks admin (see role.middleware.js).
-    type: DataTypes.ENUM('customer', 'driver', 'admin', 'manager', 'vendor', 'super_admin'),
+    // admin = store owner (every store); manager = branch manager of one location; counter_staff / workshop_staff =
+    // front-desk / processing staff of one location (see utils/roles.js); superadmin = platform account (own login)
+    type: DataTypes.ENUM('customer', 'driver', 'admin', 'manager', 'superadmin', 'counter_staff', 'workshop_staff'),
     defaultValue: 'customer',
   },
   locationId: {
     type: DataTypes.UUID,
-    allowNull: true, // Location a driver or branch manager works at
+    allowNull: true, // Location a driver or a branch user (manager, counter or workshop staff) works at
     field: 'location_id',
-  },
-  vendorId: {
-    type: DataTypes.UUID,
-    allowNull: true, // Vendor (tenant) a vendor owner / branch staff belongs to; null for platform admins and customers
-    field: 'vendor_id',
   },
   avatar: {
     type: DataTypes.STRING,

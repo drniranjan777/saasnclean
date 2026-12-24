@@ -4,42 +4,18 @@
 
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: #f8fafc; /* slate-50, the store panel's page colour (also behind overscroll) */
 }
 
-/* Print styles - hide everything except .print-only content */
-@media print {
-  body * {
-    visibility: hidden;
-  }
-  .print-only,
-  .print-only * {
-    visibility: visible !important;
-    display: block !important;
-  }
-  .print-only {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-  }
-  .print-only table {
-    display: table !important;
-  }
-  .print-only thead {
-    display: table-header-group !important;
-  }
-  .print-only tbody {
-    display: table-row-group !important;
-  }
-  .print-only tr {
-    display: table-row !important;
-  }
-  .print-only th,
-  .print-only td {
-    display: table-cell !important;
-  }
-  @page {
-    margin: 0;
-    size: 80mm auto;
+/* People who ask their device for less motion: no animations or transitions (the bell shake, card hovers, menu
+   chevrons, switches); things still change state, just instantly */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

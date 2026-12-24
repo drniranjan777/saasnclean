@@ -24,7 +24,9 @@ const paymentSummary = (booking) => {
   const paid = toPaise(booking.amountPaid);
   const balance = total - paid;
   let paymentState = 'unpaid';
-  if (booking.paymentStatus === 'refunded' && paid <= 0) paymentState = 'refunded';
+  // Refunded: the ledger shows nothing kept (a gateway refund), or the order is covered but its money went back
+  // another way (a cancelled prepaid order is refunded to the wallet without a ledger refund row)
+  if (booking.paymentStatus === 'refunded' && (paid <= 0 || balance <= 0)) paymentState = 'refunded';
   else if (paid > 0 && balance > 0) paymentState = 'partially_paid';
   else if (paid > 0 && balance < 0) paymentState = 'overpaid';
   else if (total > 0 && balance <= 0) paymentState = 'paid';

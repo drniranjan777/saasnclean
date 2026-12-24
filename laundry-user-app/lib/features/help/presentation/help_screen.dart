@@ -8,6 +8,7 @@ import '../../../core/utils/contact.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../onboarding/data/onboarding_repository.dart';
 import '../data/help_repository.dart';
+import '../../../core/theme/brand_text.dart';
 
 /// Help & support: call / WhatsApp / email support, searchable FAQs by topic, and the legal pages.
 class HelpScreen extends ConsumerStatefulWidget {
@@ -28,7 +29,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final config = ref.watch(appConfigProvider);
     final faqs = ref.watch(faqsProvider);
     final phone = config?.supportPhone;
@@ -57,7 +58,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
               child: _ContactTile(
                 icon: Icons.chat_outlined,
                 label: 'WhatsApp',
-                onTap: phone == null || phone.isEmpty ? null : () => _open(Contact.whatsApp(phone, message: 'Hi NClean, I need help with')),
+                onTap: phone == null || phone.isEmpty ? null : () => _open(Contact.whatsApp(phone, message: 'Hi, I need help with')),
               ),
             ),
             const SizedBox(width: 10),
@@ -65,7 +66,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
               child: _ContactTile(
                 icon: Icons.mail_outline,
                 label: 'Email',
-                onTap: email == null || email.isEmpty ? null : () => _open(Contact.email(email, subject: 'NClean support')),
+                onTap: email == null || email.isEmpty ? null : () => _open(Contact.email(email, subject: '${Env.appName} support')),
               ),
             ),
           ]),
@@ -127,7 +128,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
           AppCard(
             padding: EdgeInsets.zero,
             child: Column(children: [
-              _LinkRow(icon: Icons.info_outline, label: 'About NClean', onTap: () => context.push('/content/about')),
+              _LinkRow(icon: Icons.info_outline, label: 'About ${Env.appName}', onTap: () => context.push('/content/about')),
               const Divider(height: 1, indent: 56),
               _LinkRow(icon: Icons.description_outlined, label: 'Terms & conditions', onTap: () => context.push('/content/terms')),
               const Divider(height: 1, indent: 56),
@@ -135,7 +136,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
             ]),
           ),
           const SizedBox(height: 20),
-          Center(child: Text('NClean ${Env.appVersion}', style: text.bodySmall?.copyWith(color: AppColors.textMuted))),
+          Center(child: Text('${Env.appName} ${Env.appVersion}', style: text.bodySmall?.copyWith(color: AppColors.textMuted))),
         ],
       ),
     );
@@ -163,7 +164,7 @@ class _ContactTile extends StatelessWidget {
             child: Icon(icon, color: AppColors.primary),
           ),
           const SizedBox(height: 8),
-          Text(label, style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600)),
+          Text(label, style: Theme.of(context).textTheme.branded.labelLarge?.copyWith(fontWeight: FontWeight.w600)),
         ]),
       ),
     );
@@ -195,7 +196,7 @@ class ContentScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final page = ref.watch(contentPageProvider(slug));
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return Scaffold(
       appBar: AppBar(title: Text(page.value?.title ?? '')),
       body: AsyncView(

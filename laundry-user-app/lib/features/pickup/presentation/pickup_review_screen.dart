@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/env.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
@@ -11,6 +12,7 @@ import '../../checkout/data/razorpay_checkout.dart';
 import '../../orders/data/orders_repository.dart';
 import '../application/pickup_draft.dart';
 import '../data/pickup_repository.dart';
+import '../../../core/theme/brand_text.dart';
 import 'pickup_widgets.dart';
 
 /// Schedule Pickup, screen 2: pickup details (store, address, date and slot), what is known about the price,
@@ -56,11 +58,11 @@ class _PickupReviewScreenState extends ConsumerState<PickupReviewScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Your store', style: Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+              Text('Your store', style: Theme.of(c).textTheme.branded.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               Text(
                 '${config.store?.name ?? 'The nearest store'} serves pincode ${draft.address?.pincode ?? ''}. To be served by another store, choose a pickup address in its area.',
-                style: Theme.of(c).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
+                style: Theme.of(c).textTheme.branded.bodyMedium?.copyWith(color: AppColors.textMuted),
               ),
               const SizedBox(height: 16),
               FilledButton(
@@ -152,7 +154,7 @@ class _PickupReviewScreenState extends ConsumerState<PickupReviewScreen> {
   }
 
   Widget _content(BuildContext context, PickupDraft draft, PickupConfig c) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final charges = c.charges;
     final chargeText = charges.isFree
         ? 'Free'
@@ -236,7 +238,7 @@ class _PickupReviewScreenState extends ConsumerState<PickupReviewScreen> {
                       KeyValueRow(
                         'Member discount',
                         '${c.memberDiscountPercent.toStringAsFixed(c.memberDiscountPercent % 1 == 0 ? 0 : 1)}% off the bill',
-                        valueColor: const Color(0xFF16A34A),
+                        valueColor: AppColors.success,
                       ),
                     const KeyValueRow('Taxes', 'As applicable on the bill'),
                     const Divider(height: 16),
@@ -279,7 +281,7 @@ class _PickupReviewScreenState extends ConsumerState<PickupReviewScreen> {
                 _PaymentOption(
                   method: m,
                   selected: draft.payment == m,
-                  note: m == PickupPayment.online && !RazorpayCheckout.isSupported ? 'Pay from the NClean app on your phone' : null,
+                  note: m == PickupPayment.online && !RazorpayCheckout.isSupported ? 'Pay from ${Env.appName} app on your phone' : null,
                   onTap: () => ref.read(pickupDraftProvider.notifier).setPayment(m),
                 ),
                 const SizedBox(height: 8),
@@ -341,7 +343,7 @@ class _PaymentOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return Semantics(
       selected: selected,
       button: true,

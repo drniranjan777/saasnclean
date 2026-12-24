@@ -30,11 +30,46 @@ const fmtDate = (value, format = 'DD MMM YYYY') => {
   return `${dd} ${MONTHS[ist.getUTCMonth()]} ${yyyy}`;
 };
 
+/** "18:00" → "6 PM", "18:30" → "6:30 PM" */
+const fmtTime = (hhmm) => {
+  const m = /^(\d{2}):(\d{2})$/.exec(hhmm || '');
+  if (!m) return '';
+  const h = Number(m[1]);
+  return `${h % 12 || 12}${m[2] === '00' ? '' : `:${m[2]}`} ${h < 12 ? 'AM' : 'PM'}`;
+};
+
 const PAGE_CSS = {
   a4: '@page { size: A4; margin: MARGINmm; } .sheet { max-width: 190mm; }',
   a5: '@page { size: A5; margin: MARGINmm; } .sheet { max-width: 132mm; } body { font-size: calc(var(--fs) - 1px); }',
-  '80mm': '@page { margin: 0; } .sheet { width: 72mm; padding: 2mm 0; }',
-  '58mm': '@page { margin: 0; } .sheet { width: 48mm; padding: 2mm 0; } body { font-size: 10px; }',
+};
+
+/** Thermal rolls: the paper's width and the part of it the printer can print on, in mm (the same margin on both sides) */
+const ROLLS = { '80mm': { paper: 80, text: 72 }, '58mm': { paper: 58, text: 48 } };
+
+/**
+ * The page size of a receipt, used only when the printer is set to a big paper (A4, Letter, Save as PDF): the page is
+ * then the receipt itself. On a roll the printer's own paper is kept: with a size of our own the browser would centre
+ * the receipt on that paper (feeding blank paper first) or shrink a long bill to fit it.
+ */
+const receiptPage = (roll, heightMm) => `@media print and (min-width: 101mm) { @page { size: ${ROLLS[roll].paper}mm ${heightMm}mm; } }`;
+
+/**
+ * A receipt fills the width the printer can print on, whatever the driver calls the paper (80 or 72 mm, 58 or 48 mm).
+ * The height is the same on screen and on paper, so the page script can measure it. Text is all black: a thermal
+ * printer turns grey and red into faint dots.
+ */
+const rollCss = (roll) => {
+  const { paper, text } = ROLLS[roll];
+  const narrow = 'font-size: 11px;'; // 58 mm: about 36 letters to a line
+  return `@page { margin: 0; }
+${roll === '58mm' ? `body { ${narrow} }` : ''}
+.sheet { width: ${paper}mm; padding: 3mm ${(paper - text) / 2}mm; }
+.receipt, .receipt .muted, .receipt .kv td:first-child, .receipt .sum tr.due td { color: #000; }
+@media print {
+  .sheet { width: 100%; max-width: ${text}mm; margin: 0 auto; padding: 3mm 0; }
+  .receipt tr, .receipt .keep { break-inside: avoid; }
+}
+${roll === '80mm' ? `@media print and (max-width: 70mm) { .sheet { max-width: ${ROLLS['58mm'].text}mm; } body { ${narrow} } }` : ''}`;
 };
 
 const toolbar = (sizes, current, extra = '') => `
@@ -45,8 +80,11 @@ const toolbar = (sizes, current, extra = '') => `
   <button type="button" data-act="share">Share</button>
 </div>`;
 
-/** Toolbar actions and optional auto-print (nonce-allowed script; the page CSP blocks all other scripts) */
-const pageScript = (nonce, autoPrint) => (!nonce ? '' : `<script nonce="${esc(nonce)}">
+/**
+ * Toolbar actions and optional auto-print (nonce-allowed script; the page CSP blocks all other scripts).
+ * roll ('80mm' | '58mm'): also makes the page exactly as long as the receipt (see receiptPage), once its logo is there.
+ */
+const pageScript = (nonce, autoPrint, roll) => (!nonce ? '' : `<script nonce="${esc(nonce)}">
 document.querySelectorAll('[data-act]').forEach(function (b) {
   b.addEventListener('click', function () {
     if (b.dataset.act === 'print') return window.print();
@@ -54,6 +92,14 @@ document.querySelectorAll('[data-act]').forEach(function (b) {
     if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(function () { alert('Link copied'); });
   });
 });
+${roll ? `function fitPage() {
+  var tall = 0;
+  document.querySelectorAll('.receipt').forEach(function (r) { tall = Math.max(tall, r.getBoundingClientRect().height); });
+  var mm = Math.max(${ROLLS[roll].paper + 1}, Math.ceil(tall * 25.4 / 96) + 5);
+  document.getElementById('receipt-page').textContent = ${JSON.stringify(receiptPage(roll, 'HEIGHT'))}.replace('HEIGHT', mm);
+}
+window.addEventListener('load', fitPage);
+window.addEventListener('beforeprint', fitPage);` : ''}
 ${autoPrint ? 'window.addEventListener("load", function () { setTimeout(function () { window.print(); }, 300); });' : ''}
 </script>`);
 
@@ -205,6 +251,7 @@ const receiptInvoice = (inv) => {
   return `
 <div class="sheet receipt">
   ${inv.status === 'cancelled' ? '<div class="center b">*** CANCELLED ***</div>' : ''}
+  ${m.header ? `<div class="center small text">${esc(m.header)}</div>` : ''}
   <div class="center">
     ${show.logo && s.logoUrl ? `<img src="${esc(s.logoUrl)}" alt="" style="max-height:12mm;max-width:40mm"><br>` : ''}
     <div class="b" style="font-size:1.2em">${esc(s.companyName)}</div>
@@ -225,17 +272,18 @@ const receiptInvoice = (inv) => {
     ${show.deliveryDate && m.deliveryDate ? `<tr><td>Delivery</td><td class="right">${fmtDate(m.deliveryDate, fmt)}</td></tr>` : ''}
   </table>
   <div class="rule"></div>
-  <table class="small">
+  <table class="small lines">
     <tr class="b"><td>Item</td><td class="right">Qty</td><td class="right">Amt</td></tr>
     ${(inv.lines || []).map(l => `<tr><td>${esc(l.name)}${show.serviceType && l.service ? ` <span class="muted">(${esc(l.service)})</span>` : ''}<div class="muted">@ ${money(l.unitPrice)}${Number(l.discount) > 0 && show.discount ? ` − ${money(l.discount)}` : ''}</div></td><td class="right">${l.quantity}</td><td class="right">${money(l.lineTotal)}</td></tr>`).join('')}
   </table>
   <div class="rule"></div>
   <table class="small sum">${summaryRows(inv, show).map(([k, v, cls]) => `<tr class="${cls}"><td>${esc(k)}</td><td class="right">${esc(v)}</td></tr>`).join('')}</table>
   ${show.paymentHistory && (inv.payments || []).length ? `<div class="rule"></div><table class="small">${inv.payments.map(p => `<tr><td>${fmtDate(p.at, 'DD/MM/YYYY')} ${esc(p.kind === 'refund' ? 'Refund' : p.method.toUpperCase())}</td><td class="right">${p.kind === 'refund' ? '− ' : ''}${money(p.amount)}</td></tr>`).join('')}</table>` : ''}
-  ${show.barcode ? `<div style="margin:2mm auto 0;width:90%">${barcodeSvg(inv.invoiceNumber, { height: '9mm' })}</div>` : ''}
-  ${show.terms && m.terms ? `<div class="rule"></div><div class="small">${esc(m.terms)}</div>` : ''}
+  ${show.barcode ? `<div class="keep" style="margin:2mm auto 0;width:90%">${barcodeSvg(inv.invoiceNumber, { height: '9mm' })}</div>` : ''}
+  ${show.terms && m.terms ? `<div class="rule"></div><div class="small text">${esc(m.terms)}</div>` : ''}
+  ${m.instructions ? `<div class="rule"></div><div class="small text">${esc(m.instructions)}</div>` : ''}
   ${show.thankYou && m.thankYou ? `<div class="center b" style="margin-top:2mm">${esc(m.thankYou)}</div>` : ''}
-  ${m.footer ? `<div class="center small">${esc(m.footer)}</div>` : ''}
+  ${m.footer ? `<div class="center small text">${esc(m.footer)}</div>` : ''}
 </div>`;
 };
 
@@ -254,6 +302,9 @@ const INVOICE_CSS = `
 .sign { margin-top: 8mm; } .sign td { vertical-align: bottom; }
 .receipt { font-family: Consolas, "Courier New", monospace; } .receipt td { padding: .6mm 0; vertical-align: top; }
 .receipt .rule { border-top: 1px dashed #000; margin: 2mm 0; }
+.receipt .text { white-space: pre-line; overflow-wrap: anywhere; }
+.receipt .kv td:first-child { padding-left: 0; white-space: nowrap; } .receipt .kv td:last-child { overflow-wrap: anywhere; }
+.receipt .lines td:first-child { overflow-wrap: anywhere; } .receipt .lines td + td, .receipt .sum td + td { white-space: nowrap; padding-left: 2mm; }
 .receipt .sum tr.grand td { border-top: 1px solid #000; font-size: 1.1em; }
 `;
 
@@ -263,14 +314,14 @@ const SIZES = ['a4', 'a5', '80mm', '58mm'];
 const renderInvoiceHtml = (inv, { size, autoPrint = false, query = '', nonce = '' } = {}) => {
   const m = inv.meta || {};
   const paper = SIZES.includes(size) ? size : (SIZES.includes(m.paperSize) ? m.paperSize : 'a4');
-  const thermal = paper === '80mm' || paper === '58mm';
+  const roll = ROLLS[paper] ? paper : '';
   const copies = Math.max(1, Math.min(5, Number(m.copies) || 1));
-  const body = thermal ? receiptInvoice(inv) : pageInvoice(inv);
+  const body = roll ? receiptInvoice(inv) : pageInvoice(inv);
   const pages = Array.from({ length: copies }, (_, i) => (i ? `<div style="page-break-before:always"></div>${body}` : body)).join('');
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Invoice ${esc(inv.invoiceNumber)}</title>
-<style>:root { --fs: ${Number(m.fontSize) || 12}px; }${BASE_CSS}${INVOICE_CSS}${PAGE_CSS[paper].replace('MARGIN', Number(m.marginMm ?? 10))}</style></head>
-<body>${nonce ? toolbar(SIZES, paper, query) : ''}${pages}${pageScript(nonce, autoPrint)}</body></html>`;
+<style>:root { --fs: ${Number(m.fontSize) || 12}px; }${BASE_CSS}${INVOICE_CSS}${roll ? rollCss(roll) : PAGE_CSS[paper].replace('MARGIN', Number(m.marginMm ?? 10))}</style>${roll ? `<style id="receipt-page">${receiptPage(roll, 297)}</style>` : ''}</head>
+<body>${nonce ? toolbar(SIZES, paper, query) : ''}${pages}${pageScript(nonce, autoPrint, roll)}</body></html>`;
 };
 
 // ----- Garment tags -----
@@ -282,18 +333,63 @@ const LABELS = {
   a4: { w: 63, h: 34, sheet: true },
 };
 
-/** One tag. tag = { brand, name, index, count, service, tagNumber, orderNumber, branch, orderDate, deliveryDate, customerRef, remarks } */
+/**
+ * Width of a label's small print in mm, from Arial's letter widths (rounded up a little). The server can't measure
+ * text, and this only decides whether something optional still fits.
+ */
+const metaWidth = (text) => {
+  let em = 0;
+  for (const ch of String(text)) {
+    if (/[\s/.,:;·'|!()\-]/.test(ch)) em += 0.33;
+    else if (/[MW%@]/.test(ch)) em += 0.95;
+    else if (/[A-Z&]/.test(ch)) em += 0.72;
+    else if (/[a-z0-9•]/.test(ch)) em += 0.56;
+    else em += 1;
+  }
+  return em * 5.6 * 0.3528; // .meta is 5.6pt
+};
+
+/**
+ * Width of capitals in Arial Black, as a share of the letter size: Windows prints the garment line (weight 800) in it.
+ * Other systems use a narrower font, so this is the most it takes.
+ */
+const CAPS = { 1: 'W', 0.944: 'M', 0.889: '&', 0.833: 'GHKNOQU', 0.778: 'ABCDRVXY', 0.722: 'EPSTZ', 0.667: 'FJL0123456789', 0.389: 'I()', 0.333: ' -,./' };
+const CAP_WIDTH = new Map(Object.entries(CAPS).flatMap(([w, letters]) => [...letters].map(ch => [ch, Number(w)])));
+const capsWidth = (text) => [...String(text)].reduce((sum, ch) => sum + (CAP_WIDTH.get(ch) ?? 1), 0);
+
+/**
+ * Letter size (pt) of a tag's garment line, "WINDOW CURTAIN - 01 WASH & IRON": 8, or as much smaller as it takes to
+ * fit the label, so the service isn't cut off. Not below 6, where it would be hard to read. The service is printed
+ * at 3/4 of it, in Arial Bold: letters at most 95% as wide.
+ */
+const nameSize = (name, service, width) => {
+  const mmPerPt = (capsWidth(name) + capsWidth(service) * 0.95 * 0.75) * 0.3528;
+  return Math.min(8, Math.max(6, Math.floor((width / mmPerPt) * 10) / 10));
+};
+
+/**
+ * One tag. tag = { brand, name, index, count, service, tagNumber, orderNumber, branch, orderDate, deliveryDate,
+ * deliveryTime?, customerRef, remarks }
+ */
 const tagHtml = (t, opts) => {
   // 25 mm-high labels have room for one line of dates/remarks only, so remarks join that line there.
   const compact = opts.h < 30;
-  const dates = [t.orderDate ? `In ${esc(t.orderDate)}` : '', t.deliveryDate ? `Due ${esc(t.deliveryDate)}` : '', t.customerRef ? esc(t.customerRef) : '']
-    .concat(compact && t.remarks ? [`<span class="rem">${esc(t.remarks)}</span>`] : [])
-    .filter(Boolean).join(' · ');
+  const line = (time, html = (v) => v, remarks = html) => [
+    t.orderDate ? `In ${html(t.orderDate)}` : '', t.deliveryDate ? `Due ${html(t.deliveryDate)}${time ? ` ${html(time)}` : ''}` : '', t.customerRef ? html(t.customerRef) : '',
+    compact && t.remarks ? remarks(t.remarks) : '',
+  ].filter(Boolean).join(' · ');
+  // The due time goes on only when the whole line still fits: it must not push a remark off a small label
+  const width = opts.w - (compact ? 2.8 : 3.2); // without the label's padding
+  const withTime = t.deliveryTime && metaWidth(line(t.deliveryTime)) <= width;
+  const name = `${String(t.name).toUpperCase()} - ${String(t.index).padStart(2, '0')}`;
+  const service = String(t.service || '').toUpperCase();
+  const size = nameSize(service ? `${name} ` : name, service, width);
+  const dates = line(withTime ? t.deliveryTime : '', esc, (v) => `<span class="rem">${esc(v)}</span>`);
   return `
 <div class="tag${compact ? ' compact' : ''}" style="width:${opts.w}mm;height:${opts.h}mm">
   <div class="inner" style="transform:translate(${opts.dx}mm,${opts.dy}mm)">
     <div class="brand">${esc(t.brand)}</div>
-    <div class="name">${esc(String(t.name).toUpperCase())} - ${String(t.index).padStart(2, '0')}${t.service ? ` <span class="svc">${esc(String(t.service).toUpperCase())}</span>` : ''}</div>
+    <div class="name"${size < 8 ? ` style="font-size:${size}pt"` : ''}>${esc(name)}${service ? ` <span class="svc">${esc(service)}</span>` : ''}</div>
     <div class="bc">${barcodeSvg(t.tagNumber, { height: opts.h >= 30 ? '9mm' : '6mm' })}</div>
     <div class="tn">${esc(t.tagNumber)}</div>
     <div class="meta">Order ${esc(t.orderNumber)} · ${esc(t.branch)} · ${esc(t.seq)}</div>
@@ -316,7 +412,7 @@ const renderTagsHtml = (tags, tagSettings = {}, { size, autoPrint = false, query
 .tag { overflow: hidden; padding: 1.2mm 1.6mm; font-family: Arial, sans-serif; color: #000; }
 .tag .brand { font-weight: 800; font-size: 7pt; text-align: center; letter-spacing: .05em; border-bottom: .3mm solid #000; padding-bottom: .4mm; }
 .tag .name { font-weight: 800; font-size: 8pt; text-align: center; margin-top: .6mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tag .svc { font-weight: 600; font-size: 6pt; }
+.tag .svc { font-weight: 600; font-size: .75em; }
 .tag .bc { margin: .6mm 0 0; }
 .tag .tn { font-family: Consolas, monospace; font-size: 7pt; text-align: center; font-weight: 700; }
 .tag .meta { font-size: 5.6pt; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -330,31 +426,35 @@ ${page}</style></head>
 ${pageScript(nonce, autoPrint)}</body></html>`;
 };
 
-/** Tag view models for an order's garments (index = nth garment of that name, e.g. SHIRT - 02) */
+/**
+ * Tag view models for an order's garments (index = nth garment of that name, e.g. SHIRT - 02). Also used for a
+ * counter bill that isn't saved yet (print.controller draftTags), so its tags are the same before and after payment.
+ */
 const tagModels = ({ garments, booking, location, settings, serviceNames }) => {
   const perName = new Map();
   const counts = new Map();
   for (const g of garments) counts.set(g.name, (counts.get(g.name) || 0) + 1);
   const all = garments.length;
   const phone = String(booking.customerPhone || '').replace(/\D/g, '');
-  return garments.map((g) => {
+  return garments.map((g, i) => {
     perName.set(g.name, (perName.get(g.name) || 0) + 1);
     return {
-      brand: (settings.companyName || 'N Clean Laundry').toUpperCase(),
+      brand: (settings.companyName || process.env.APP_NAME || 'N Clean Laundry').toUpperCase(),
       name: g.name,
       index: perName.get(g.name),
       count: counts.get(g.name),
-      seq: `${g.sequence}/${all}`,
+      seq: `${i + 1}/${all}`, // piece 2 of 3; not the sequence, which has gaps once a garment was taken off
       service: serviceNames.get(g.serviceId) || '',
       tagNumber: g.tagNumber,
       orderNumber: booking.orderNumber,
       branch: location?.code || '',
       orderDate: fmtDate(booking.get ? booking.get('created_at') : booking.created_at, 'DD/MM/YYYY'),
       deliveryDate: settings.tag?.showDeliveryDate && booking.estimatedDeliveryDate ? fmtDate(booking.estimatedDeliveryDate, 'DD/MM/YYYY') : '',
+      deliveryTime: settings.tag?.showDeliveryDate && booking.estimatedDeliveryDate ? fmtTime(booking.dueTime) : '',
       customerRef: settings.tag?.showCustomerRef && phone ? `Ref ••${phone.slice(-4)}` : '',
       remarks: settings.tag?.showRemarks ? (g.remarks || '') : '',
     };
   });
 };
 
-module.exports = { signPrintLink, verifyPrintLink, printCsp, renderInvoiceHtml, renderTagsHtml, tagModels, esc, fmtDate, SIZES, LABELS };
+module.exports = { signPrintLink, verifyPrintLink, printCsp, renderInvoiceHtml, renderTagsHtml, tagModels, esc, fmtDate, fmtTime, SIZES, LABELS };

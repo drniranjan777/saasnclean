@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { HiOutlinePrinter, HiOutlineRefresh, HiOutlineUpload, HiOutlineExclamation } from 'react-icons/hi';
 import api from '../api/axios';
+import { mediaUrl } from '../api/company';
 import { useAuth } from '../hooks/useAuth';
 import { useLocations } from '../context/LocationContext';
 import { errMsg, label, rupee, PAPER_SIZES, LABEL_SIZES } from '../utils/billing';
+import { can } from '../utils/roles';
 
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 const merge = (base, over) => {
@@ -91,8 +93,10 @@ function Section({ title, children, note }) {
 
 export default function InvoiceSettingsPage() {
   const { user } = useAuth();
+  // isManager: bound to one store (the Branch Manager here; the page is for owner and manager only)
   const { locations, isManager, current } = useLocations();
-  const isAdmin = user?.role === 'admin';
+  // Owner-only extras: generating missing invoices in bulk (and the logo uploads, which managers can't edit anyway)
+  const isAdmin = can(user?.role, 'settings');
   const [scope, setScope] = useState(isManager ? (current?.id || 'mine') : 'global');
   const [meta, setMeta] = useState(null); // { defaults, global, override, effective }
   const [form, setForm] = useState(null);
@@ -212,7 +216,7 @@ export default function InvoiceSettingsPage() {
               {['logo', 'signature', 'seal'].map(kind => (
                 <div key={kind} className="border rounded-lg p-3 text-center">
                   <p className="text-xs text-gray-500 mb-2">{label(kind)}</p>
-                  {val(`${kind}Url`) ? <img src={val(`${kind}Url`)} alt={kind} className="h-14 mx-auto object-contain mb-2" /> : <div className="h-14 flex items-center justify-center text-xs text-gray-300 mb-2">None</div>}
+                  {val(`${kind}Url`) ? <img src={mediaUrl(val(`${kind}Url`))} alt={kind} className="h-14 mx-auto object-contain mb-2" /> : <div className="h-14 flex items-center justify-center text-xs text-gray-300 mb-2">None</div>}
                   <div className="flex justify-center gap-2">
                     <label className={`inline-flex items-center gap-1 px-2 py-1 border rounded text-xs ${editable(`${kind}Url`) ? 'cursor-pointer' : 'opacity-50'}`}>
                       <HiOutlineUpload className="w-3.5 h-3.5" />Upload
@@ -286,7 +290,7 @@ export default function InvoiceSettingsPage() {
               <span className="text-xs text-gray-400 mr-auto">Live preview · sample data</span>
               <button onClick={testPrint} className="inline-flex items-center gap-1 px-3 py-1.5 border rounded-lg text-sm"><HiOutlinePrinter className="w-4 h-4" />Test print</button>
             </div>
-            <iframe ref={frame} title="Preview" srcDoc={previewHtml} sandbox="allow-same-origin allow-modals" className="w-full h-[75vh] border rounded-lg bg-gray-100" />
+            <iframe ref={frame} title="Preview" srcDoc={previewHtml.replace(/src="(\/uploads\/[^"]+)"/g, (_, p) => `src="${mediaUrl(p)}"`)} sandbox="allow-same-origin allow-modals" className="w-full h-[75vh] border rounded-lg bg-gray-100" />
             <p className="text-[11px] text-gray-400 mt-2">Thermal and label sizes depend on the printer driver. Check alignment with a test print and use the printer offsets if needed.</p>
           </div>
         </div>

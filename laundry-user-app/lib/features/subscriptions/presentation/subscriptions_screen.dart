@@ -10,6 +10,7 @@ import '../../../core/widgets/ui_kit.dart';
 import '../../cart/application/cart_controller.dart';
 import '../../wallet/data/wallet_repository.dart';
 import '../data/subscriptions_repository.dart';
+import '../../../core/theme/brand_text.dart';
 
 /// Membership: the current plan (with cancel), the plans to choose from, paid from the wallet
 /// (a plan's free trial the first time), and how it works.
@@ -85,7 +86,7 @@ class _Intro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return BrandHeroCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Icon(Icons.workspace_premium, color: Colors.white, size: 34),
@@ -140,7 +141,7 @@ class _CurrentPlanCardState extends ConsumerState<_CurrentPlanCard> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final sub = widget.sub;
     final white70 = Colors.white.withValues(alpha: 0.8);
     final statusLabel = sub.isTrial ? 'Free trial' : (sub.isCancelled ? 'Cancelled' : 'Active');
@@ -206,7 +207,7 @@ class _PlanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
@@ -295,7 +296,7 @@ class _ConfirmSheetState extends ConsumerState<_ConfirmSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final plan = widget.plan;
     final balance = ref.watch(walletBalanceProvider).value;
     final trial = plan.trialAvailable;
@@ -311,12 +312,12 @@ class _ConfirmSheetState extends ConsumerState<_ConfirmSheet> {
           Text(
             trial
                 ? '${plan.name} free for ${plan.trialDays} days. No payment now; after the trial it\'s ${rupees(plan.price)} ${plan.per} if you choose to continue.'
-                : '${rupees(plan.price)} ${plan.per}, paid from your NClean wallet. No automatic renewal.',
+                : '${rupees(plan.price)} ${plan.per}, paid from your wallet. No automatic renewal.',
             style: text.bodyMedium?.copyWith(color: AppColors.textMuted),
           ),
           const SizedBox(height: 16),
           AppCard(
-            color: AppColors.surfaceMuted,
+            color: AppColors.primaryTint,
             child: Column(children: [
               KeyValueRow('Plan', plan.name),
               KeyValueRow('Price', trial ? 'Free for ${plan.trialDays} days' : '${rupees(plan.price)} ${plan.per}'),
@@ -351,7 +352,7 @@ class _HowItWorks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     Widget point(IconData icon, String title, String body) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -374,7 +375,7 @@ class _HowItWorks extends StatelessWidget {
         Text('How membership works', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
         point(Icons.shopping_bag_outlined, 'Benefits apply on their own', 'Your discount and free delivery show up at checkout on every order.'),
-        point(Icons.account_balance_wallet_outlined, 'Pay from your wallet', 'Plans are paid from your NClean wallet. Add money any time.'),
+        point(Icons.account_balance_wallet_outlined, 'Pay from your wallet', 'Plans are paid from your wallet. Add money any time.'),
         point(Icons.event_repeat_outlined, 'No surprise charges', 'Plans don\'t renew automatically. Renew here when yours ends.'),
         point(Icons.cancel_outlined, 'Cancel any time', 'Your benefits stay until the end date.'),
       ]),

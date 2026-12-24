@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/env.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/utils/format.dart';
@@ -48,7 +49,7 @@ class WalletTxn {
         'order_payment' => 'Order payment',
         'refund' => 'Refund',
         'subscription' => 'Membership',
-        'admin_credit' => isCredit ? 'Credit from NClean' : 'Adjustment',
+        'admin_credit' => isCredit ? 'Credit from ${Env.appName}' : 'Adjustment',
         _ => isCredit ? 'Credit' : 'Debit',
       };
 

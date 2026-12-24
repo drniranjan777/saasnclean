@@ -6,6 +6,7 @@ const { authenticate } = require('../middlewares/auth.middleware');
 const { authorize } = require('../middlewares/role.middleware');
 const { body, query } = require('express-validator');
 const { validate } = require('../middlewares/validation.middleware');
+const { STORE_ROLES } = require('../utils/roles');
 
 router.use(authenticate);
 
@@ -32,7 +33,8 @@ router.get('/', bookingController.getBookings);
 router.get('/:id', bookingController.getBookingById);
 router.get('/:id/invoice', bookingController.getMyInvoice);
 router.get('/:id/invoice-link', bookingController.getMyInvoiceLink);
-router.patch('/:id/status', authorize('admin', 'manager'), [
+// Store panel users; which moves each level may make is checked in the controller (utils/roles.js canMoveStatus)
+router.patch('/:id/status', authorize(...STORE_ROLES), [
   body('status').isIn(['pending', 'confirmed', 'pickup_scheduled', 'picked_up', 'in_process', 'ready', 'out_for_delivery', 'delivered', 'ready_for_pickup', 'collected', 'cancelled']).withMessage('Invalid status'),
 ], validate, bookingController.updateBookingStatus);
 router.patch('/:id/cancel', bookingController.cancelBooking);

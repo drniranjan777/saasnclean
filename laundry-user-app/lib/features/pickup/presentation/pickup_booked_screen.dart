@@ -5,6 +5,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../data/pickup_repository.dart';
+import '../../../core/theme/brand_text.dart';
 
 /// "Pickup Booked!" confirmation after POST /pickups succeeded (only ever shown for a real order).
 class PickupBookedScreen extends StatelessWidget {
@@ -15,7 +16,7 @@ class PickupBookedScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final date = DateTime.tryParse(booked.pickupDate);
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     final dateText = date == null ? booked.pickupDate : '${date.day} ${months[date.month - 1]} ${date.year}';
@@ -32,6 +33,7 @@ class PickupBookedScreen extends StatelessWidget {
         if (!didPop) context.go(Routes.home);
       },
       child: Scaffold(
+        backgroundColor: Colors.white, // the picture's own background
         body: SafeArea(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
@@ -187,7 +189,7 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(

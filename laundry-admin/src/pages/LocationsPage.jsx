@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
 import {
@@ -6,6 +7,7 @@ import {
   HiOutlineCurrencyRupee, HiOutlineUserAdd, HiOutlineSearch, HiEye, HiEyeOff, HiOutlineClock,
 } from 'react-icons/hi';
 import { useLocations } from '../context/LocationContext';
+import { roleLabel } from '../utils/roles';
 
 const EMPTY_LOCATION = { name: '', code: '', invoicePrefix: '', addressLine: '', city: '', state: '', pincode: '', phone: '', email: '', gstin: '', sortOrder: '0', isActive: true };
 const EMPTY_MANAGER = { name: '', email: '', phone: '', password: '', locationId: '' };
@@ -96,7 +98,7 @@ export default function LocationsPage() {
   };
 
   const toggleLocation = async (l) => {
-    if (l.isActive && !window.confirm(`Deactivate ${l.name}? Its managers can't log in and it stops taking new orders until you activate it again.`)) return;
+    if (l.isActive && !window.confirm(`Deactivate ${l.name}? Its staff can't log in and it stops taking new orders until you activate it again.`)) return;
     try {
       await api.put(`/admin/locations/${l.id}`, { isActive: !l.isActive });
       toast.success(l.isActive ? 'Location deactivated' : 'Location activated');
@@ -152,7 +154,7 @@ export default function LocationsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
           <h2 className="text-2xl font-bold text-gray-800">Locations</h2>
-          <p className="text-sm text-gray-500">Your laundry stores. Each store has its own pincodes, delivery boys, prices, managers and invoice series.</p>
+          <p className="text-sm text-gray-500">Your laundry stores. Each store has its own pincodes, delivery partners, prices, staff and invoice series.</p>
         </div>
         <button onClick={openNewLocation} className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary-dark">
           <HiPlus className="w-4 h-4" /> Add Location
@@ -203,8 +205,9 @@ export default function LocationsPage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 mt-4">
-                {[['Orders', l.counts.orders], ['Pincodes', l.counts.pincodes], ['Delivery boys', l.counts.drivers]].map(([label, value]) => (
+              {/* Staff: every level at the store (a store with any of these can't be deleted, only deactivated) */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
+                {[['Orders', l.counts.orders], ['Pincodes', l.counts.pincodes], ['Delivery boys', l.counts.drivers], ['Staff', l.counts.staff ?? 0]].map(([label, value]) => (
                   <div key={label} className="rounded-lg bg-gray-50 px-3 py-2">
                     <p className="text-lg font-bold text-gray-800 leading-tight">{value}</p>
                     <p className="text-[11px] text-gray-500">{label}</p>
@@ -214,11 +217,14 @@ export default function LocationsPage() {
 
               <div className="mt-4 pt-3 border-t flex-1">
                 <div className="flex items-center justify-between mb-2">
-                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Branch managers</p>
-                  <button onClick={() => openNewManager(l)} className="flex items-center gap-1 text-xs text-secondary hover:underline"><HiOutlineUserAdd className="w-4 h-4" /> Add manager</button>
+                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{roleLabel('manager')}s</p>
+                  <span className="flex items-center gap-3">
+                    <Link to="/team" className="text-xs text-secondary hover:underline" title="Counter and workshop staff, and every store's managers">All staff</Link>
+                    <button onClick={() => openNewManager(l)} className="flex items-center gap-1 text-xs text-secondary hover:underline"><HiOutlineUserAdd className="w-4 h-4" aria-hidden="true" /> Add manager</button>
+                  </span>
                 </div>
                 {l.managers.length === 0 ? (
-                  <p className="text-xs text-gray-400">No manager yet. Admins can still run this store.</p>
+                  <p className="text-xs text-gray-400">No branch manager yet. The owner can still run this store.</p>
                 ) : (
                   <ul className="space-y-1.5">
                     {l.managers.map(m => (
@@ -227,7 +233,7 @@ export default function LocationsPage() {
                         <span className="font-medium text-gray-700">{m.name}</span>
                         <span className="text-xs text-gray-400 truncate">{m.email}</span>
                         <div className="ml-auto flex items-center gap-2">
-                          <button onClick={() => toggleManager(m)} className={`text-xs ${m.isActive ? 'text-gray-400 hover:text-red-500' : 'text-green-600 hover:underline'}`}>{m.isActive ? 'Deactivate' : 'Activate'}</button>
+                          <button onClick={() => toggleManager(m)} aria-label={`${m.isActive ? 'Deactivate' : 'Activate'} ${m.name}`} className={`text-xs ${m.isActive ? 'text-gray-400 hover:text-red-500' : 'text-green-600 hover:underline'}`}>{m.isActive ? 'Deactivate' : 'Activate'}</button>
                           <button onClick={() => openEditManager(m, l)} className="p-1 text-gray-400 hover:text-blue-500" aria-label={`Edit ${m.name}`}><HiPencil className="w-3.5 h-3.5" /></button>
                         </div>
                       </li>
@@ -237,7 +243,9 @@ export default function LocationsPage() {
               </div>
 
               <div className="mt-4 flex justify-end">
-                <button onClick={() => toggleLocation(l)} className={`text-xs ${l.isActive ? 'text-gray-400 hover:text-red-500' : 'text-green-600 hover:underline'}`}>
+                {/* Every card has this button: the store name tells them apart for screen readers (the name starts with
+                    the visible words, so voice control's "click Deactivate location" still finds it) */}
+                <button onClick={() => toggleLocation(l)} aria-label={`${l.isActive ? 'Deactivate' : 'Activate'} location ${l.name}`} className={`text-xs ${l.isActive ? 'text-gray-400 hover:text-red-500' : 'text-green-600 hover:underline'}`}>
                   {l.isActive ? 'Deactivate location' : 'Activate location'}
                 </button>
               </div>
@@ -259,7 +267,7 @@ export default function LocationsPage() {
           )}
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label="Store name *" className="sm:col-span-2"><input value={locationForm.name} onChange={setLoc('name')} placeholder="e.g. NClean Koramangala" className={inputClass} /></Field>
+            <Field label="Store name *" className="sm:col-span-2"><input value={locationForm.name} onChange={setLoc('name')} placeholder="e.g. Koramangala" className={inputClass} /></Field>
             <Field label="Short code *" hint="2-10 letters/digits, e.g. KRM">
               <input value={locationForm.code} onChange={(e) => setLocationForm({ ...locationForm, code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) })} className={`${inputClass} font-mono`} />
             </Field>
@@ -277,7 +285,7 @@ export default function LocationsPage() {
             </Field>
             <Field label="Sort order"><input value={locationForm.sortOrder} type="number" onChange={setLoc('sortOrder')} className={inputClass} /></Field>
             <label className="flex items-center gap-2 text-sm text-gray-700 sm:col-span-2">
-              <input type="checkbox" checked={locationForm.isActive} onChange={setLoc('isActive')} className="w-4 h-4 accent-secondary" /> Active (takes orders, managers can log in)
+              <input type="checkbox" checked={locationForm.isActive} onChange={setLoc('isActive')} className="w-4 h-4 accent-secondary" /> Active (takes orders, its staff can log in)
             </label>
           </div>
           <p className="mt-4 text-xs text-gray-500">Assign pincodes to this store on the <span className="font-medium">Serviceable Areas</span> page; online orders from those pincodes come here.</p>
@@ -314,7 +322,7 @@ export default function LocationsPage() {
               </select>
             </Field>
           </div>
-          <p className="mt-4 text-xs text-gray-500">Managers log in on the same admin login page and only see this store's dashboard, orders, order status, delivery boys and POS.</p>
+          <p className="mt-4 text-xs text-gray-500">Branch managers sign in on the store panel login and only see this store: its orders, new orders (POS), receiving, delivery partners, dashboard and invoice settings. Add counter and workshop staff on the <Link to="/team" className="text-secondary hover:underline">Team</Link> page.</p>
         </Modal>
       )}
 

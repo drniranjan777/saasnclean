@@ -1,14 +1,18 @@
-const { fn, col } = require('sequelize');
-const { Booking } = require('../models/booking.model');
+const { fn, col, Op } = require('sequelize');
+const { Booking, TimeSlot } = require('../models/booking.model');
+const { LocationTimeSlot } = require('../models/location.model');
 const BookingEvent = require('../models/booking-event.model');
 const User = require('../models/user.model');
 const { sequelize } = require('../config/db');
 const { sendSuccess, sendError } = require('../utils/response');
-const { isUuid, canAccessLocation } = require('../utils/location-scope');
-const { staffOrderFilters } = require('../utils/booking-filters');
+const { isUuid, canAccessLocation, locationFilter } = require('../utils/location-scope');
+const { staffOrderFilters, startOfIndiaDay, stageOf } = require('../utils/booking-filters');
 const { cashDue } = require('../utils/helpers');
 const { ORDER_STATUS, ORDER_STATUS_CORRECTIONS } = require('../utils/constants');
 const { recordPayment } = require('../services/payment-ledger.service');
+const { dayIn, isDay } = require('../services/pickup-availability.service');
+const { recordStaffEvent } = require('./booking-event.controller');
+const { loadStaffCard } = require('../services/order-card.service');
 
 const STATUSES = Object.values(ORDER_STATUS);
 const label = (status) => (status || '').replace(/_/g, ' ');
@@ -214,18 +218,213 @@ const correctStatus = async (req, res, next) => {
  * GET /api/v1/admin/bookings/status-counts
  * Number of orders in each status, counted in the database with the same filters as the order lists
  * (store, search, order date, delivery partner, order type). Every status is present (0 when none).
+ * byType: the same filters in every status, but for both order types (the Orders page's Online / Offline switch).
+ * stages: { new, accepted } with the same filters, the asked order type included (see staffOrderFilters ?stage=).
+ * A ?stage= is ignored, so the tab counts never depend on the open tab.
  */
 const statusCounts = async (req, res, next) => {
   try {
-    const { where, error } = staffOrderFilters(req);
+    const { where, error } = staffOrderFilters(req, { stage: false });
     if (error) return sendError(res, 422, error);
-    const rows = await Booking.findAll({ where, attributes: ['status', [fn('COUNT', col('id')), 'count']], group: ['status'], raw: true });
+    const anyType = { ...where };
+    delete anyType.orderType;
+    const rows = await Booking.findAll({
+      where: anyType,
+      attributes: ['status', [col('order_type'), 'type'], [fn('COUNT', col('id')), 'count']],
+      group: ['status', col('order_type')],
+      raw: true,
+    });
     const counts = Object.fromEntries(STATUSES.map(s => [s, 0]));
-    for (const r of rows) counts[r.status] = Number(r.count);
-    return sendSuccess(res, 200, 'Status counts fetched', { counts, total: Object.values(counts).reduce((a, b) => a + b, 0) });
+    const byType = { online: 0, offline: 0 };
+    const stages = { new: 0, accepted: 0 };
+    for (const r of rows) {
+      const n = Number(r.count);
+      if (r.type in byType) byType[r.type] += n;
+      if (!where.orderType || r.type === where.orderType) {
+        counts[r.status] = (counts[r.status] || 0) + n;
+        const stage = stageOf(r.status, r.type);
+        if (stage) stages[stage] += n;
+      }
+    }
+    return sendSuccess(res, 200, 'Status counts fetched', { counts, total: Object.values(counts).reduce((a, b) => a + b, 0), byType, stages });
   } catch (error) {
     next(error);
   }
 };
 
-module.exports = { confirmDelivered, confirmCollected, correctStatus, statusCounts };
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * GET /api/v1/admin/bookings/summary
+ * The Orders page figures for the picked store (a branch manager's own store), in India time:
+ * - today: orders placed today, in all and per type
+ * - yesterday: orders placed yesterday up to this time of day (for a fair "vs yesterday" trend)
+ * - inProcess, ready (ready + ready for pickup at the shop): orders waiting at those steps now, whenever placed
+ * - completedToday: orders delivered or collected today
+ */
+const orderSummary = async (req, res, next) => {
+  try {
+    const scope = locationFilter(req);
+    const now = new Date();
+    const todayStart = startOfIndiaDay(now);
+    const placed = async (from, to) => {
+      const rows = await Booking.findAll({
+        where: { ...scope, created_at: { [Op.gte]: from, [Op.lt]: to } },
+        attributes: [[col('order_type'), 'type'], [fn('COUNT', col('id')), 'count']],
+        group: [col('order_type')],
+        raw: true,
+      });
+      const byType = { online: 0, offline: 0 };
+      for (const r of rows) if (r.type in byType) byType[r.type] += Number(r.count);
+      return { total: byType.online + byType.offline, ...byType };
+    };
+    const today = await placed(todayStart, new Date(now.getTime() + 60 * 1000));
+    const yesterday = await placed(new Date(todayStart.getTime() - DAY_MS), new Date(now.getTime() - DAY_MS));
+
+    const waiting = await Booking.findAll({
+      where: { ...scope, status: ['in_process', 'ready', 'ready_for_pickup'] },
+      attributes: ['status', [fn('COUNT', col('id')), 'count']],
+      group: ['status'],
+      raw: true,
+    });
+    const n = (status) => Number(waiting.find(r => r.status === status)?.count || 0);
+    const completedToday = await Booking.count({
+      where: {
+        ...scope,
+        [Op.or]: [
+          { status: 'delivered', deliveredAt: { [Op.gte]: todayStart } },
+          { status: 'collected', collectedAt: { [Op.gte]: todayStart } },
+        ],
+      },
+    });
+
+    return sendSuccess(res, 200, 'Order summary fetched', {
+      today, yesterday, inProcess: n('in_process'), ready: n('ready') + n('ready_for_pickup'), completedToday, asOf: now.toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ===== Edit an order's dates (the order card's pencil) =====
+
+const INDIA_TZ = 'Asia/Kolkata';
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const BEFORE_PICKUP = ['pending', 'confirmed', 'pickup_scheduled']; // an app order not picked up yet
+const FINISHED = ['delivered', 'collected', 'cancelled'];
+// Fields the order history records together (see reschedule)
+const SCHEDULE_PAIRS = [['pickupDate', 'timeSlotId'], ['dueDate', 'dueTime']];
+
+/** May an active slot be used at this store? Same rule as the pickup slot lists (pickup-availability listSlots). */
+const slotAtStore = async (slot, locationId, transaction) => {
+  if (!locationId) return true;
+  const own = await LocationTimeSlot.findOne({ where: { locationId, timeSlotId: slot.id }, transaction });
+  if (own) return own.maxBookings > 0; // 0 = closed at this store
+  return slot.allLocations; // not assigned to this store
+};
+
+/**
+ * PATCH /api/v1/admin/bookings/:id/schedule  (owner, manager, counter staff)
+ * Body: { pickupDate?, timeSlotId?, dueDate?, dueTime?, note? }
+ * - pickupDate (YYYY-MM-DD, today or later, India time) / timeSlotId: only an app order not picked up yet
+ *   (pending, confirmed, pickup_scheduled). The slot must be active and offered at the order's store; staff may
+ *   overbook it (no capacity check, unlike the customer's booking).
+ * - dueDate (YYYY-MM-DD; null clears it and the time): saved as estimatedDeliveryDate (the customer app, invoices
+ *   and tags read it). Not before the day the order was placed nor before its pickup date.
+ * - dueTime ("HH:MM", 24-hour; null clears it): needs a due date.
+ * A delivered, collected or cancelled order can't be changed (409). Recorded in the order history as
+ * 'rescheduled' with details { from, to }: the pickup (pickupDate, timeSlotId, timeSlot label) and / or the due
+ * (dueDate, dueTime), each in full when any part of it changed. Returns the order as a staff list row.
+ */
+const reschedule = async (req, res, next) => {
+  if (!isUuid(req.params.id)) return sendError(res, 404, 'Booking not found');
+  const body = req.body || {};
+  const has = (key) => Object.prototype.hasOwnProperty.call(body, key) && body[key] !== undefined;
+  if (!has('pickupDate') && !has('timeSlotId') && !has('dueDate') && !has('dueTime')) return sendError(res, 422, 'Send a pickup date or slot, or a due date or time');
+
+  if (has('pickupDate') && !isDay(body.pickupDate)) return sendError(res, 422, 'Enter the pickup date as YYYY-MM-DD');
+  if (has('timeSlotId') && !isUuid(body.timeSlotId)) return sendError(res, 422, 'Choose a time slot');
+  if (has('dueDate') && body.dueDate !== null && !isDay(body.dueDate)) return sendError(res, 422, 'Enter the due date as YYYY-MM-DD');
+  const dueTimeIn = has('dueTime') ? (body.dueTime === null || body.dueTime === '' ? null : body.dueTime) : undefined;
+  if (dueTimeIn && !(typeof dueTimeIn === 'string' && HHMM.test(dueTimeIn))) return sendError(res, 422, 'Enter the due time as HH:MM (24-hour)');
+  const note = cleanText(body.note);
+  if (note.length > 500) return sendError(res, 422, 'Notes can be at most 500 characters');
+
+  const t = await sequelize.transaction();
+  const fail = async (code, message) => { await t.rollback(); return sendError(res, code, message); };
+  try {
+    const booking = await Booking.findByPk(req.params.id, { lock: t.LOCK.UPDATE, transaction: t });
+    if (!booking || !canAccessLocation(req, booking.locationId)) return fail(404, 'Booking not found');
+    if (FINISHED.includes(booking.status)) return fail(409, `Order ${booking.orderNumber} is ${label(booking.status)}: its dates can't be changed`);
+
+    // Only what differs from the order counts as a change (a form may send the current values back)
+    const pickupChanged = has('pickupDate') && body.pickupDate !== booking.pickupDate;
+    const slotChanged = has('timeSlotId') && body.timeSlotId !== booking.timeSlotId;
+    const dueChanged = has('dueDate') && (body.dueDate || null) !== (booking.estimatedDeliveryDate || null);
+    if ((pickupChanged || slotChanged) && !(booking.orderType === 'online' && BEFORE_PICKUP.includes(booking.status))) {
+      return fail(409, 'The pickup can only be changed for an app order that hasn\'t been picked up yet');
+    }
+
+    if (pickupChanged && body.pickupDate < dayIn(new Date(), INDIA_TZ)) return fail(422, 'The pickup date can\'t be in the past');
+    let slot = null;
+    if (slotChanged) {
+      slot = await TimeSlot.findByPk(body.timeSlotId, { transaction: t });
+      if (!slot || !slot.isActive) return fail(422, 'Choose an active time slot');
+      if (!(await slotAtStore(slot, booking.locationId, t))) return fail(422, 'This time slot isn\'t offered at the order\'s store');
+    }
+
+    const pickupDate = pickupChanged ? body.pickupDate : booking.pickupDate;
+    const dueDate = dueChanged ? body.dueDate : booking.estimatedDeliveryDate;
+    // Clearing the due date clears its time too (unless a time was sent, which needs a date)
+    const dueTime = dueTimeIn !== undefined ? dueTimeIn : (dueChanged && !dueDate ? null : booking.dueTime);
+    if (dueTime && !dueDate) return fail(422, 'Set a due date for the due time');
+    if (dueChanged && dueDate) {
+      const placed = booking.get('created_at') ? dayIn(new Date(booking.get('created_at')), INDIA_TZ) : null;
+      if (placed && dueDate < placed) return fail(422, 'The due date can\'t be before the order was placed');
+    }
+    if ((dueChanged || pickupChanged) && dueDate && pickupDate && dueDate < pickupDate) {
+      return fail(422, dueChanged ? 'The due date can\'t be before the pickup date' : 'The new pickup date is after the due date: change the due date too');
+    }
+
+    // What changed, for the history (and nothing to save when nothing did)
+    const before = { pickupDate: booking.pickupDate, timeSlotId: booking.timeSlotId, dueDate: booking.estimatedDeliveryDate, dueTime: booking.dueTime };
+    const after = { pickupDate: pickupDate || null, timeSlotId: slot ? slot.id : booking.timeSlotId, dueDate: dueDate || null, dueTime: dueTime || null };
+    const changed = Object.keys(after).filter(k => (before[k] || null) !== (after[k] || null));
+    if (!changed.length) {
+      await t.rollback();
+      return sendSuccess(res, 200, 'Nothing changed', await loadStaffCard(booking.id));
+    }
+    // The history gets each pair whole (pickup date + slot, due date + time) when any part of it changed, so a
+    // time-only change still shows its date ("Due 21 Dec → 21 Dec, 4 PM", not "Due not set → 4 PM")
+    const from = {};
+    const to = {};
+    for (const pair of SCHEDULE_PAIRS) {
+      if (!pair.some(k => changed.includes(k))) continue;
+      for (const k of pair) { from[k] = before[k] || null; to[k] = after[k] || null; }
+    }
+    if ('timeSlotId' in from) {
+      const old = before.timeSlotId ? await TimeSlot.findByPk(before.timeSlotId, { attributes: ['label'], transaction: t }) : null;
+      from.timeSlot = old?.label || null;
+      to.timeSlot = slot ? slot.label : from.timeSlot; // no new slot: the same one
+    }
+
+    booking.pickupDate = after.pickupDate;
+    booking.timeSlotId = after.timeSlotId;
+    booking.estimatedDeliveryDate = after.dueDate;
+    booking.dueTime = after.dueTime;
+    await booking.save({ transaction: t });
+    await recordStaffEvent({
+      bookingId: booking.id, actorId: req.user.id, type: 'rescheduled', note: note || null, details: { from, to },
+    }, t);
+    await t.commit();
+
+    return sendSuccess(res, 200, `Order ${booking.orderNumber} dates updated`, await loadStaffCard(booking.id));
+  } catch (error) {
+    // The answer (loadStaffCard) is read after the commit / rollback above: a failure there must still reach the
+    // error handler, not fail again on rolling back a finished transaction
+    if (!t.finished) await t.rollback();
+    next(error);
+  }
+};
+
+module.exports = { confirmDelivered, confirmCollected, correctStatus, statusCounts, orderSummary, reschedule };

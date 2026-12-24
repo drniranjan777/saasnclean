@@ -85,12 +85,6 @@ const PromoCode = sequelize.define('PromoCode', {
     defaultValue: true,
     field: 'is_active',
   },
-  // Owning vendor for a vendor-funded coupon; null = a global NClean code valid at any vendor.
-  vendorId: {
-    type: DataTypes.UUID,
-    allowNull: true,
-    field: 'vendor_id',
-  },
 }, {
   tableName: 'promo_codes',
   timestamps: true,

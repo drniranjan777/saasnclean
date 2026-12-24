@@ -8,10 +8,11 @@ const { sendSuccess, sendError } = require('../utils/response');
 const { canChangeStatus, cashDue } = require('../utils/helpers');
 const { Location } = require('../models/location.model');
 const { isUuid, scopedLocationId, locationFilter, canAccessLocation } = require('../utils/location-scope');
+const { isBranchRole } = require('../utils/roles');
 
-/** Location for a driver being created or moved: a manager's own, else the admin's choice */
+/** Location for a driver being created or moved: a branch user's own store (whatever they send), else the owner's choice */
 const pickDriverLocation = async (req, requested) => {
-  const locationId = req.user.role === 'manager' ? req.user.locationId : (isUuid(requested) ? requested : scopedLocationId(req));
+  const locationId = isBranchRole(req.user.role) ? req.user.locationId : (isUuid(requested) ? requested : scopedLocationId(req));
   if (!locationId) return null;
   return Location.findByPk(locationId);
 };
@@ -183,17 +184,39 @@ const deleteDeliveryBoy = async (req, res, next) => {
 
 /**
  * POST /api/v1/admin/bookings/:id/assign-driver
- * Assign a delivery boy to a booking
+ * Assign a delivery boy to a booking. A pending / confirmed order moves to pickup_scheduled.
+ * Refused (409) for a delivered, collected or cancelled order, and for a store (POS) order that isn't
+ * ready or out for delivery.
+ * Optional body key expectedDriverId (a partner id, or null for none): the partner the client last saw. When it is
+ * sent and the order's partner is no longer that one (someone else changed it meanwhile), nothing changes: 409.
+ * Without the key there is no such check.
  */
 const assignDriverToBooking = async (req, res, next) => {
   const { driverId } = req.body;
   if (!driverId) return sendError(res, 422, 'Driver ID is required');
+  const checkExpected = Object.prototype.hasOwnProperty.call(req.body, 'expectedDriverId');
+  const { expectedDriverId } = req.body;
+  if (checkExpected && expectedDriverId !== null && !isUuid(expectedDriverId)) {
+    return sendError(res, 422, 'expectedDriverId must be a delivery partner id or null');
+  }
+  const expected = checkExpected && expectedDriverId ? expectedDriverId.toLowerCase() : null;
 
   const t = await sequelize.transaction();
   try {
     // Lock the booking so a cancellation made meanwhile isn't overwritten below
     const booking = await Booking.findByPk(req.params.id, { lock: t.LOCK.UPDATE, transaction: t });
     if (!booking || !canAccessLocation(req, booking.locationId)) { await t.rollback(); return sendError(res, 404, 'Booking not found'); }
+    // Lost-update check, against the locked row: the partner must still be the one the client saw
+    if (checkExpected && (booking.driverId ? String(booking.driverId).toLowerCase() : null) !== expected) {
+      await t.rollback();
+      return sendError(res, 409, 'Someone else just changed the partner for this order. Refresh and try again.');
+    }
+    // A finished or cancelled order gets no partner; a store (POS) order only for its delivery (ready / out for delivery)
+    if (['delivered', 'collected', 'cancelled'].includes(booking.status)
+      || (booking.orderType === 'offline' && !['ready', 'out_for_delivery'].includes(booking.status))) {
+      await t.rollback();
+      return sendError(res, 409, `This order can't get a partner now (it is ${booking.status.replace(/_/g, ' ')})`);
+    }
 
     const driver = await User.findOne({ where: { id: driverId, role: 'driver', isActive: true }, transaction: t });
     if (!driver) { await t.rollback(); return sendError(res, 404, 'Driver not found or inactive'); }
@@ -316,7 +339,8 @@ const driverLogin = async (req, res, next) => {
  * - address
  * - store: the order's location
  * - itemCount
- * - amountToCollect: cash due on delivery for unpaid COD orders (and billed bulk pickups not yet paid online)
+ * - amountToCollect: cash due on delivery (utils/helpers cashDue): unpaid COD orders, billed bulk pickups not yet paid
+ *   online, part-paid balances, and app card/UPI orders the store accepted before the payment went through
  * - bookingType: standard | bulk_pickup (counted and billed after pickup, so it may have no items yet)
  */
 const DRIVER_STAGES = {

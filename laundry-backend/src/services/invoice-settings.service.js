@@ -1,12 +1,15 @@
 const { InvoiceSettings } = require('../models/billing.model');
 
+// Each client runs its own copy of this server: its name comes from the .env until the owner sets one
+const BUSINESS = process.env.APP_NAME || 'N Clean Laundry';
+
 /**
  * Invoice & printing settings. One global row (location_id null) and optional per-store overrides that are
  * merged over it. Statutory fields (invoice number and date, seller GSTIN when GST applies, taxes, totals) are
  * always printed and have no switch.
  */
 const DEFAULTS = Object.freeze({
-  companyName: 'N Clean Laundry',
+  companyName: BUSINESS,
   legalName: '',
   address: '',
   phone: '',
@@ -28,7 +31,7 @@ const DEFAULTS = Object.freeze({
   footer: '',
   terms: 'Garments are processed at the owner\'s risk. Colour fastness and shrinkage are not guaranteed. Claims must be made within 24 hours of delivery.',
   instructions: '',
-  thankYou: 'Thank you for choosing N Clean Laundry!',
+  thankYou: `Thank you for choosing ${BUSINESS}!`,
   roundOff: false, // round new bills to the nearest rupee
   show: {
     logo: true,
@@ -49,7 +52,7 @@ const DEFAULTS = Object.freeze({
     thankYou: true,
   },
   tag: {
-    brand: 'NCL',
+    brand: process.env.TAG_BRAND || 'NCL',
     format: '{BRAND}-{BRANCH}-{ORDER}-{SEQ}',
     labelSize: '50x25', // 40x25 | 50x25 | 50x30 | a4
     showDeliveryDate: true,

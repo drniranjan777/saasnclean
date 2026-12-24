@@ -11,12 +11,16 @@ const { generateOrderNumber } = require('../utils/helpers');
 const { Op } = require('sequelize');
 const crypto = require('crypto');
 const GstSettings = require('../models/gst-settings.model');
+const drafts = require('../services/pos-draft.service');
 const { BookingGarment, Invoice } = require('../models/billing.model');
 const { createGarments, resolveService } = require('../services/garment.service');
 const { recordPayment, methodFor, paymentSummary } = require('../services/payment-ledger.service');
 const { issueInvoice } = require('../services/invoice.service');
 const { getEffectiveSettings } = require('../services/invoice-settings.service');
-const { toPaise, fromPaise, isAmount, gstOn, roundToRupee } = require('../utils/money');
+const { toPaise, fromPaise, isAmount } = require('../utils/money');
+
+/** Today in India, YYYY-MM-DD */
+const indiaToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
 /**
  * Generate unique barcode for an item
@@ -57,8 +61,17 @@ const posResponse = async (req, bookingId, location) => {
  * Create an offline (walk-in) order. Each item line is either
  * - standard pricing: { itemId, name, quantity, price, … }  (quantity × price), or
  * - individual pricing: { itemId, name, pricingMode: 'individual', garments: [{ price, discount?, color?, brand?, remarks? }] }.
+ * Or, instead of items, garments: [{ itemId?, name, serviceId?, price, discount?, color?, size?, remarks?, sequence? }],
+ * one entry per piece (1 to 200): alike pieces become one line, the garments keep the given order and sequences.
  * Every physical garment gets its own record and tag either way. Totals are worked out here in paise.
+ * expectedDeliveryDate (YYYY-MM-DD) and dueTime (HH:MM, needs the date): when the order is due.
+ * draftId: the counter bill this was (pos-draft.service): the order gets its reserved number, and tags printed before
+ * payment are recorded on the garments. 409 with errors: [{ code }] when it can't be used: DRAFT_DONE (already saved,
+ * with orderId and orderNumber), DRAFT_TAKEN (another screen took the bill over since draftHolder was given) or
+ * DRAFT_GONE (deleted, or of another store).
  * idempotencyKey: a repeated submit (double click, retry) returns the first order instead of a second bill.
+ * earlierKeys: keys of submits of this bill that got no answer before it was changed; if one of them was saved, the
+ * answer is DRAFT_DONE with that order, instead of billing the same clothes twice.
  * amountReceived: optional part payment (advance) when less than the total.
  */
 const createOfflineOrder = async (req, res, next) => {
@@ -71,16 +84,30 @@ const createOfflineOrder = async (req, res, next) => {
     paymentStatus = 'paid', // paid, pending (for pay_later)
     expectedDeliveryDate,
     amountReceived,
+    draftId,
+    draftHolder,
   } = req.body;
-  const idempotencyKey = typeof req.body.idempotencyKey === 'string' && /^[A-Za-z0-9_-]{8,80}$/.test(req.body.idempotencyKey) ? req.body.idempotencyKey : null;
+  const isKey = (key) => typeof key === 'string' && /^[A-Za-z0-9_-]{8,80}$/.test(key);
+  const idempotencyKey = isKey(req.body.idempotencyKey) ? req.body.idempotencyKey : null;
+  const earlierKeys = Array.isArray(req.body.earlierKeys) ? req.body.earlierKeys.filter(isKey).slice(0, 20) : [];
 
   // Validate
   if (!customerName || !customerPhone) return sendError(res, 422, 'Customer name and phone are required');
-  if (!items || !Array.isArray(items) || items.length === 0) return sendError(res, 422, 'At least one item is required');
+  const piecewise = Array.isArray(req.body.garments);
+  if (!piecewise && (!items || !Array.isArray(items) || items.length === 0)) return sendError(res, 422, 'At least one item is required');
   if (!isAmount(discount, 1000000)) return sendError(res, 422, 'Discount must be an amount');
   if (amountReceived !== undefined && amountReceived !== null && amountReceived !== '' && !isAmount(amountReceived, 1000000)) return sendError(res, 422, 'Amount received must be an amount');
+  let due;
+  let pieceList = [];
+  try {
+    due = drafts.dueInput(expectedDeliveryDate, req.body.dueTime);
+    if (piecewise) pieceList = drafts.orderGarments(req.body.garments);
+  } catch (error) {
+    if (error.statusCode) return sendError(res, error.statusCode, error.message);
+    return next(error);
+  }
   const lines = [];
-  for (const item of items) {
+  for (const item of piecewise ? [] : items) {
     const individual = item.pricingMode === 'individual' && Array.isArray(item.garments);
     const name = typeof item.name === 'string' ? item.name.trim().slice(0, 120) : '';
     if (!name) return sendError(res, 422, 'Each item needs a name');
@@ -108,28 +135,43 @@ const createOfflineOrder = async (req, res, next) => {
       await t.rollback();
       return sendError(res, 422, 'Choose an active store location for this bill');
     }
-    // Tenant boundary: a vendor-scoped caller can only bill for one of their own stores (no-op for an unscoped admin)
-    if (!canAccessLocation(req, location.id)) {
-      await t.rollback();
-      return sendError(res, 403, 'That store belongs to another vendor');
-    }
 
     // Same submit again: return the order it created
     if (idempotencyKey) {
       const existing = await Booking.findOne({ where: { idempotencyKey, locationId: location.id, orderType: 'offline' }, transaction: t });
       if (existing) {
-        await t.rollback();
+        if (draftId) await drafts.dropSpare({ id: draftId, locationId: location.id, holder: draftHolder }, t);
+        await t.commit();
         return sendSuccess(res, 200, 'Order already created', await posResponse(req, existing.id, location));
       }
     }
+    const before = earlierKeys.length
+      ? await Booking.findOne({ where: { idempotencyKey: earlierKeys, locationId: location.id, orderType: 'offline' }, attributes: ['id', 'orderNumber'], transaction: t })
+      : null;
+    if (before) {
+      // The number reserved since then would stay in the list of waiting bills, to be billed a second time
+      if (draftId) await drafts.dropSpare({ id: draftId, locationId: location.id, holder: draftHolder }, t);
+      await t.commit();
+      throw drafts.doneError({ bookingId: before.id, orderNumber: before.orderNumber });
+    }
+    // A bill held for days: its date has to be chosen again (the same rule as changing an order's dates)
+    if (piecewise && due.date && due.date < indiaToday()) throw drafts.draftError(422, 'The due date can\'t be before the day the order is placed');
 
-    // Generate order number and the store's next invoice number
-    const orderNumber = await generateOrderNumber(t);
-    const invoiceNumber = await nextInvoiceNumber(location.id, t);
+    // The bill's reserved number (its tags may be printed already); the lock lets only one counter save it
+    const draft = draftId ? await drafts.lockDraftForOrder({ id: draftId, locationId: location.id, holder: draftHolder }, t) : null;
+    if (draft?.status === 'done') {
+      // Saved while this request waited for the lock: the same submit gets that order, another one is told
+      const saved = idempotencyKey ? await Booking.findOne({ where: { id: draft.bookingId, idempotencyKey }, attributes: ['id'], transaction: t }) : null;
+      if (!saved) throw drafts.doneError(draft);
+      await t.rollback();
+      return sendSuccess(res, 200, 'Order already created', await posResponse(req, saved.id, location));
+    }
+
+    const orderNumber = draft ? draft.orderNumber : await generateOrderNumber(t);
     const defaultService = await resolveService(null, t);
 
     // Lines and their garments (individual pricing: one line per distinct price so qty × price still holds)
-    const orderItems = [];
+    const orderItems = piecewise ? await drafts.orderLines(pieceList, { locationId: location.id, defaultService }, t) : [];
     for (const item of lines) {
       const base = {
         itemId: item.itemId || null, name: item.name, color: item.color || null, size: item.size || null,
@@ -157,14 +199,11 @@ const createOfflineOrder = async (req, res, next) => {
 
     // Totals in paise: subtotal, discount, GST (the store's GST setting), round-off when configured
     const subtotalP = orderItems.reduce((s, i) => s + toPaise(i.lineTotal), 0);
-    const discountP = Math.min(subtotalP, toPaise(discount));
     const gst = await GstSettings.findOne({ transaction: t });
-    const rate = gst?.isEnabled ? Number(gst.gstRate) || 0 : 0;
-    const mode = gst?.gstType === 'inclusive' ? 'inclusive' : 'exclusive';
-    const tax = gstOn(subtotalP - discountP, rate, mode);
-    let totalP = mode === 'exclusive' ? subtotalP - discountP + tax.tax : subtotalP - discountP;
     const settings = await getEffectiveSettings(location.id, t);
-    if (settings.roundOff) totalP = roundToRupee(totalP).total;
+    const { discount: discountP, rate, tax, total: totalP } = drafts.billTotals({ subtotalP, discountP: toPaise(discount) }, gst, settings.roundOff);
+    // The store's next invoice number. A bill of 0 is never invoiced: taking one would leave a gap in the invoice series.
+    const invoiceNumber = totalP > 0 ? await nextInvoiceNumber(location.id, t) : null;
 
     // Check if customer exists (link to app user if phone matches)
     const existingUser = await User.findOne({ where: { phone: String(customerPhone).slice(-10) }, transaction: t });
@@ -197,7 +236,8 @@ const createOfflineOrder = async (req, res, next) => {
       customerPhone,
       customerNote: customerNote || null,
       disclaimerAccepted: true,
-      estimatedDeliveryDate: expectedDeliveryDate || null,
+      estimatedDeliveryDate: due.date,
+      dueTime: due.time,
       barcodePrinted: false,
       pricingStatus: 'finalized',
       pricingFinalizedAt: new Date(),
@@ -213,10 +253,13 @@ const createOfflineOrder = async (req, res, next) => {
           bookingItemId: row.id, itemId: line.itemId, serviceId: line.serviceId, name: line.name,
           price: g.price, discount: g.discount || 0,
           color: g.color || null, brand: g.brand || null, size: g.size || line.size || null, remarks: g.remarks || null,
+          ...(piecewise ? { sequence: g.sequence, tagNumber: draft?.tagNumbers[g.sequence], defaultPrice: g.defaultPrice, at: g.at } : {}),
         });
       }
     }
-    await createGarments(booking, specs, req.user.id, t);
+    if (piecewise) specs.sort((a, b) => a.at - b.at); // in the order of the bill, not line by line
+    const created = await createGarments(booking, specs, req.user.id, t);
+    if (draft) await drafts.finishDraft(draft, booking, created, req.user.id, t);
 
     // Payment: paid in full, an advance (amountReceived), or nothing yet (pay later)
     const methodLedger = methodFor(paymentMethod === 'wallet' ? 'cash' : paymentMethod);
@@ -235,14 +278,15 @@ const createOfflineOrder = async (req, res, next) => {
     await issueInvoice(booking.id, { actorId: req.user.id }).catch(() => null);
     return sendSuccess(res, 201, 'Offline order created', await posResponse(req, booking.id, location));
   } catch (error) {
-    await t.rollback();
+    // After the commit (reading the answer failed) there is nothing left to roll back
+    if (!t.finished) await t.rollback();
     if (error.name === 'SequelizeUniqueConstraintError' && idempotencyKey) {
       // A concurrent identical submit won the race: return that order
       const existing = await Booking.findOne({ where: { idempotencyKey, orderType: 'offline' } });
       const location = existing && await Location.findByPk(existing.locationId);
       if (existing && location) return sendSuccess(res, 200, 'Order already created', await posResponse(req, existing.id, location));
     }
-    if (error.statusCode) return sendError(res, error.statusCode, error.message);
+    if (error.statusCode) return sendError(res, error.statusCode, error.message, error.errors || null);
     next(error);
   }
 };

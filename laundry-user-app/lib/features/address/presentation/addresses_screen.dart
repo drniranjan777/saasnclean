@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/address_repository.dart';
+import '../../../core/theme/brand_text.dart';
 
 /// Saved addresses. With [selectMode] (checkout) tapping one pops it back as the pickup address.
 class AddressesScreen extends ConsumerWidget {
@@ -29,7 +30,7 @@ class AddressesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final addresses = ref.watch(addressesProvider);
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return Scaffold(
       appBar: AppBar(title: Text(selectMode ? 'Pickup address' : 'Saved addresses')),
       floatingActionButton: FloatingActionButton.extended(
@@ -83,7 +84,7 @@ class AddressesScreen extends ConsumerWidget {
                                   const SizedBox(width: 8),
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(6)),
+                                    decoration: BoxDecoration(color: AppColors.primaryTint, borderRadius: BorderRadius.circular(6)),
                                     child: Text('Default', style: text.labelSmall),
                                   ),
                                 ],

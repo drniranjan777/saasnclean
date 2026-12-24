@@ -5,6 +5,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../data/checkout_repository.dart';
+import '../../../core/theme/brand_text.dart';
 
 /// Shown after POST /bookings/confirm (and Razorpay, for online payment).
 class OrderPlacedScreen extends StatelessWidget {
@@ -16,7 +17,7 @@ class OrderPlacedScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     Widget row(IconData icon, String label, String value) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(children: [
@@ -41,8 +42,8 @@ class OrderPlacedScreen extends StatelessWidget {
               Container(
                 width: 96,
                 height: 96,
-                decoration: const BoxDecoration(color: Color(0xFFE8F7EE), shape: BoxShape.circle),
-                child: const Icon(Icons.check_rounded, size: 60, color: Color(0xFF16A34A)),
+                decoration: const BoxDecoration(color: AppColors.successTint, shape: BoxShape.circle),
+                child: const Icon(Icons.check_rounded, size: 60, color: AppColors.success),
               ),
               const SizedBox(height: 20),
               Text('Pickup booked!', textAlign: TextAlign.center, style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
@@ -64,8 +65,8 @@ class OrderPlacedScreen extends StatelessWidget {
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: const Color(0xFFFFF4E5), borderRadius: BorderRadius.circular(12)),
-                  child: Text(note!, style: text.bodyMedium?.copyWith(color: const Color(0xFF92400E))),
+                  decoration: BoxDecoration(color: AppColors.warningTint, borderRadius: BorderRadius.circular(12)),
+                  child: Text(note!, style: text.bodyMedium?.copyWith(color: AppColors.warning)),
                 ),
               ],
               const SizedBox(height: 16),

@@ -49,4 +49,13 @@ module.exports = {
   // SMS
   SMS_API_KEY: process.env.SMS_API_KEY || '',
   SMS_SENDER_ID: process.env.SMS_SENDER_ID || '',
+  // YourBulkSMS OTP fallback (Super Admin → Integrations overrides these while enabled)
+  SMS_DLT_TEMPLATE_ID: process.env.SMS_DLT_TEMPLATE_ID || '',
+  SMS_OTP_TEMPLATE: process.env.SMS_OTP_TEMPLATE || '',
+  SMS_ROUTE: process.env.SMS_ROUTE || '2',
+  SMS_BASE_URL: process.env.SMS_BASE_URL || '',
+  // Most OTP SMS the server may send through YourBulkSMS per hour / per day (0 = no limit): a cap on credit
+  // draining by scripted sign-up attempts. Counted from auth_audit_logs, so it holds across restarts.
+  SMS_HOURLY_LIMIT: Number.isFinite(Number(process.env.SMS_HOURLY_LIMIT)) && process.env.SMS_HOURLY_LIMIT !== '' ? Number(process.env.SMS_HOURLY_LIMIT) : 300,
+  SMS_DAILY_LIMIT: Number.isFinite(Number(process.env.SMS_DAILY_LIMIT)) && process.env.SMS_DAILY_LIMIT !== '' ? Number(process.env.SMS_DAILY_LIMIT) : 2000,
 };

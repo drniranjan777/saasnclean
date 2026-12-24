@@ -13,6 +13,7 @@ const { ruleFor, chargesFor, summarise, money } = require('../services/delivery-
 const { getPriceOverrides, priceAt } = require('../services/location.service');
 const { memberBenefits, memberDiscountOn } = require('../services/subscription.service');
 const { audit } = require('../services/audit.service');
+const { isBranchRole } = require('../utils/roles');
 
 /**
  * Admin side of Schedule Pickup: settings, dates, time slots, delivery charge rules, per-store pickup settings,
@@ -31,6 +32,17 @@ const isTimezone = (tz) => {
   try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch { return false; }
 };
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
+
+/**
+ * A branch user's own store (Manager, Counter or Workshop Staff only see their store's rows; same rule as
+ * GET /admin/locations), or null for the owner, who configures every store here.
+ */
+const branchStore = (req) => (isBranchRole(req.user?.role) ? scopedLocationId(req) : null);
+/** `where` fragment for rows that apply to every store (locationId null) or to one: a branch user gets theirs only */
+const ownOrShared = (req) => {
+  const own = branchStore(req);
+  return own ? { [Op.or]: [{ locationId: null }, { locationId: own }] } : {};
+};
 
 // ===== Settings =====
 
@@ -123,7 +135,13 @@ const listSlotsAdmin = async (req, res, next) => {
       raw: true,
     });
     const counts = new Map(upcoming.map(u => [u.timeSlotId, Number(u.count)]));
-    return sendSuccess(res, 200, 'Time slots fetched', slots.map(s => ({ ...slotJson(s), upcomingBookings: counts.get(s.id) || 0 })));
+    // A branch user gets only their own store's capacity (not the other stores' ids and numbers)
+    const own = branchStore(req);
+    const json = (s) => {
+      const j = slotJson(s);
+      return own ? { ...j, locations: j.locations.filter(l => l.locationId === own) } : j;
+    };
+    return sendSuccess(res, 200, 'Time slots fetched', slots.map(s => ({ ...json(s), upcomingBookings: counts.get(s.id) || 0 })));
   } catch (error) {
     next(error);
   }
@@ -258,7 +276,7 @@ const listSlotOverrides = async (req, res, next) => {
   try {
     const settings = await getSettings();
     const from = isDay(req.query.from) ? req.query.from : dayIn(new Date(), settings.timezone);
-    const where = { date: { [Op.gte]: from, ...(isDay(req.query.to) ? { [Op.lte]: req.query.to } : {}) } };
+    const where = { date: { [Op.gte]: from, ...(isDay(req.query.to) ? { [Op.lte]: req.query.to } : {}) }, ...ownOrShared(req) };
     const rows = await SlotDateOverride.findAll({
       where,
       include: [{ model: TimeSlot, as: 'timeSlot', attributes: ['id', 'label'] }, { model: Location, as: 'location', attributes: ['id', 'name'] }],
@@ -322,7 +340,7 @@ const listDateExceptions = async (req, res, next) => {
     const settings = await getSettings();
     const from = isDay(req.query.from) ? req.query.from : dayIn(new Date(), settings.timezone);
     const rows = await PickupDateException.findAll({
-      where: { date: { [Op.gte]: from, ...(isDay(req.query.to) ? { [Op.lte]: req.query.to } : {}) } },
+      where: { date: { [Op.gte]: from, ...(isDay(req.query.to) ? { [Op.lte]: req.query.to } : {}) }, ...ownOrShared(req) },
       include: [{ model: Location, as: 'location', attributes: ['id', 'name'] }],
       order: [['date', 'ASC']],
     });
@@ -372,11 +390,15 @@ const deleteDateException = async (req, res, next) => {
 
 // ===== Delivery charge rules =====
 
-/** GET /api/v1/admin/pickup/delivery-charges — all rules, and which one applies today per store */
+/**
+ * GET /api/v1/admin/pickup/delivery-charges — all rules, and which one applies today per store.
+ * A branch user gets the default rules, their own store's rules and their own store only.
+ */
 const listChargeRules = async (req, res, next) => {
   try {
-    const rules = await DeliveryChargeRule.findAll({ include: [{ model: Location, as: 'location', attributes: ['id', 'name'] }], order: [['location_id', 'ASC NULLS FIRST'], ['effectiveFrom', 'ASC NULLS FIRST']] });
-    const locations = await Location.findAll({ where: { isActive: true }, attributes: ['id', 'name'], order: [['sortOrder', 'ASC']] });
+    const own = branchStore(req);
+    const rules = await DeliveryChargeRule.findAll({ where: ownOrShared(req), include: [{ model: Location, as: 'location', attributes: ['id', 'name'] }], order: [['location_id', 'ASC NULLS FIRST'], ['effectiveFrom', 'ASC NULLS FIRST']] });
+    const locations = await Location.findAll({ where: { isActive: true, ...(own ? { id: own } : {}) }, attributes: ['id', 'name'], order: [['sortOrder', 'ASC']] });
     const applying = await Promise.all(locations.map(async (l) => ({ locationId: l.id, name: l.name, rule: summarise(await ruleFor(l.id)) })));
     return sendSuccess(res, 200, 'Delivery charge rules fetched', { rules, applying });
   } catch (error) {
@@ -632,12 +654,21 @@ const billBooking = async (req, res, next) => {
 
 // ===== Audit log and summary =====
 
+/**
+ * What the store admin's activity log may show. Super Admin changes (OTP & SMS, integrations, subscription plans and
+ * customers' subscriptions) are left out: they can hold the static test OTP, test numbers and gateway settings.
+ * A list of what is allowed, so a new Super Admin entity is hidden unless it is added here on purpose.
+ */
+const STORE_AUDIT_ENTITIES = ['pickup_settings', 'time_slot', 'slot_override', 'date_exception', 'delivery_charge_rule', 'location', 'booking', 'service', 'invoice_settings'];
+
 /** GET /api/v1/admin/pickup/audit-logs?entity=&page=&limit= */
 const listAuditLogs = async (req, res, next) => {
   try {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 30));
-    const where = req.query.entity ? { entity: String(req.query.entity) } : {};
+    const asked = req.query.entity ? String(req.query.entity) : null;
+    if (asked && !STORE_AUDIT_ENTITIES.includes(asked)) return sendSuccess(res, 200, 'Audit log fetched', { logs: [], total: 0, page, totalPages: 1 });
+    const where = { entity: asked || STORE_AUDIT_ENTITIES };
     const { rows, count } = await AdminAuditLog.findAndCountAll({
       where,
       include: [{ model: User, as: 'actor', attributes: ['id', 'name', 'role'] }],

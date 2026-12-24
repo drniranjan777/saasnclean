@@ -8,6 +8,7 @@ import '../../cart/application/cart_controller.dart';
 import '../../cart/presentation/cart_bar.dart';
 import '../data/catalogue_models.dart';
 import '../data/catalogue_repository.dart';
+import '../../../core/theme/brand_text.dart';
 import 'item_card.dart';
 import 'item_visual.dart';
 
@@ -70,7 +71,7 @@ class _ItemDetailState extends ConsumerState<_ItemDetail> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final favorite = ref.watch(favoritesProvider.select((f) => f.value?.any((x) => x.item.id == item.id) ?? false));
     final inCart = ref.watch(cartProvider.select((c) => c.value?.quantityOf(item.id) ?? 0));
 
@@ -115,7 +116,7 @@ class _ItemDetailState extends ConsumerState<_ItemDetail> {
                     style: text.titleMedium?.copyWith(color: AppColors.textMuted, decoration: TextDecoration.lineThrough)),
               if (item.discountPercent > 0) ...[
                 const SizedBox(width: 8),
-                Text('${item.discountPercent}% off', style: text.titleSmall?.copyWith(color: const Color(0xFF16A34A))),
+                Text('${item.discountPercent}% off', style: text.titleSmall?.copyWith(color: AppColors.success)),
               ],
             ],
           ),
@@ -167,7 +168,7 @@ class _Options extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+        Text(title, style: Theme.of(context).textTheme.branded.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -178,10 +179,10 @@ class _Options extends StatelessWidget {
                 label: Text(o),
                 selected: selected == o,
                 showCheckmark: false,
-                selectedColor: AppColors.secondary,
+                selectedColor: AppColors.primary,
                 backgroundColor: Colors.white,
                 labelStyle: TextStyle(color: selected == o ? Colors.white : AppColors.text),
-                shape: StadiumBorder(side: BorderSide(color: selected == o ? AppColors.secondary : AppColors.border)),
+                shape: StadiumBorder(side: BorderSide(color: selected == o ? AppColors.primary : AppColors.border)),
                 onSelected: (on) => onSelect(on ? o : null),
               ),
           ],

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:istreecare_user/core/router/app_router.dart';
 import 'package:istreecare_user/core/theme/app_theme.dart';
 import 'package:istreecare_user/core/widgets/ui_kit.dart';
+import 'package:istreecare_user/features/cart/application/cart_controller.dart';
 import 'package:istreecare_user/features/cart/data/cart_models.dart';
 import 'package:istreecare_user/features/orders/data/orders_repository.dart';
 import 'package:istreecare_user/features/orders/presentation/order_detail_screen.dart';
@@ -35,6 +38,27 @@ Map<String, dynamic> _orderJson({String status = 'picked_up', List<Map<String, d
       'address': {'fullName': 'Asha', 'phone': '9876543210', 'addressLine': '12 MG Road', 'city': 'Hyderabad', 'pincode': '500039', 'label': 'Home'},
       'timeline': timeline ?? const [],
     };
+
+/// A counter bill with the same Shirt in two services, and a line as an older server sends it (no serviceName).
+Map<String, dynamic> _twoServicesJson() => {
+      ..._orderJson(status: 'collected'),
+      'orderType': 'offline',
+      'items': [
+        {'itemId': 'i1', 'name': 'Shirt', 'quantity': 1, 'price': '20.00', 'lineTotal': '20.00', 'serviceName': null},
+        {'itemId': 'i1', 'name': 'Shirt', 'quantity': 1, 'price': '90.00', 'lineTotal': '90.00', 'serviceName': 'Dry Cleaning'},
+        {'itemId': 'i2', 'name': 'Trouser', 'quantity': 2, 'price': '25.00', 'lineTotal': '50.00'},
+      ],
+    };
+
+class _FakeCart extends CartController {
+  final added = <String>[];
+
+  @override
+  Future<Cart> build() async => Cart.empty;
+
+  @override
+  Future<void> add(String itemId, {int quantity = 1, String? color, String? size}) async => added.add('$itemId x$quantity');
+}
 
 Widget _app(Widget child, List overrides) => ProviderScope(
       overrides: [...overrides],
@@ -86,13 +110,24 @@ void main() {
       expect(o.timeline[1].isFailure, isTrue);
       expect(o.canCancel, isFalse); // already picked up
       expect(o.reorderable.map((l) => l.name), ['Shirt']); // custom store items can't go back in the cart
-      expect(o.paymentLabel, 'NClean wallet · Paid');
+      expect(o.paymentLabel, 'Wallet · Paid');
 
       final fresh = Order.fromJson({..._orderJson(status: 'confirmed'), 'paymentMethod': 'cod', 'paymentStatus': 'pending', 'timeSlot': '10:00 AM - 12:00 PM'});
       expect(fresh.canCancel, isTrue);
       expect(fresh.slot, '10:00 AM - 12:00 PM');
       expect(fresh.paymentLabel, 'Cash on delivery · Pay on delivery');
       expect(Order.fromJson({..._orderJson(status: 'confirmed'), 'orderType': 'offline'}).canCancel, isFalse); // store orders
+    });
+
+    test('order line service: named, default (null), blank and missing on an older server', () {
+      final o = Order.fromJson(_twoServicesJson());
+      expect(o.lines.map((l) => l.serviceName), [null, 'Dry Cleaning', null]);
+      expect(OrderLine.fromJson({'name': 'Shirt', 'serviceName': ' '}).serviceName, isNull);
+
+      // The cart has no service: a Dry Cleaning line can't go back in as the default service
+      expect(o.reorderable.map((l) => l.price), [20, 25]);
+      expect(o.servicesNotReordered, ['Dry Cleaning']);
+      expect(Order.fromJson(_orderJson()).servicesNotReordered, isEmpty);
     });
 
     test('shop collection statuses: ready to collect and collected', () {
@@ -185,6 +220,57 @@ void main() {
       expect(find.text('- ₹60'), findsOneWidget);
       expect(find.text('Reorder'), findsOneWidget);
       expect(find.text('Cancel order'), findsNothing); // too late to cancel
+    });
+
+    testWidgets('order details: the service under the item name, only on the line that has one', (tester) async {
+      await tester.pumpWidget(_app(const OrderDetailScreen(orderId: 'b1'), [
+        orderDetailProvider.overrideWith((ref, id) async => Order.fromJson(_twoServicesJson())),
+      ]));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Bill details'), 300);
+
+      expect(find.text('Shirt'), findsNWidgets(2));
+      expect(find.text('Trouser'), findsOneWidget);
+      expect(find.text('Dry Cleaning'), findsOneWidget);
+      // In the ₹90 Shirt's own block, between its name and its quantity
+      final block = find.ancestor(of: find.text('1 × ₹90'), matching: find.byType(Column)).first;
+      expect(tester.widgetList<Text>(find.descendant(of: block, matching: find.byType(Text))).map((t) => t.data), ['Shirt', 'Dry Cleaning', '1 × ₹90']);
+      final plain = find.ancestor(of: find.text('1 × ₹20'), matching: find.byType(Column)).first;
+      expect(tester.widgetList<Text>(find.descendant(of: plain, matching: find.byType(Text))).map((t) => t.data), ['Shirt', '1 × ₹20']);
+    });
+
+    testWidgets('reorder leaves a Dry Cleaning line out of the cart and says so', (tester) async {
+      final cart = _FakeCart();
+      final router = GoRouter(initialLocation: '/order', routes: [
+        GoRoute(path: '/order', builder: (_, _) => const OrderDetailScreen(orderId: 'b1')),
+        GoRoute(path: Routes.cart, builder: (_, _) => const Scaffold(body: Text('Cart page'))),
+      ]);
+      addTearDown(router.dispose);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          orderDetailProvider.overrideWith((ref, id) async => Order.fromJson(_twoServicesJson())),
+          cartProvider.overrideWith(() => cart),
+        ],
+        child: MaterialApp.router(theme: AppTheme.light(useGoogleFonts: false), routerConfig: router),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reorder'));
+      await tester.pumpAndSettle();
+
+      expect(cart.added, ['i1 x1', 'i2 x2']); // the ₹20 Shirt and the Trousers, not the ₹90 Shirt
+      expect(find.text('Cart page'), findsOneWidget);
+      expect(find.text("Added to your cart. Dry Cleaning items can't be reordered in the app"), findsOneWidget);
+    });
+
+    testWidgets('no Reorder button when every item had another service', (tester) async {
+      final json = _twoServicesJson();
+      final order = Order.fromJson({...json, 'items': [(json['items'] as List)[1]]});
+      await tester.pumpWidget(_app(const OrderDetailScreen(orderId: 'b1'), [
+        orderDetailProvider.overrideWith((ref, id) async => order),
+      ]));
+      await tester.pumpAndSettle();
+      expect(find.text('Order #0012'), findsOneWidget);
+      expect(find.text('Reorder'), findsNothing);
     });
 
     testWidgets('store order ready to collect: tracker with the store steps', (tester) async {

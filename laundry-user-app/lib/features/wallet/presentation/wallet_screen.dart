@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/env.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../data/wallet_repository.dart';
+import '../../../core/theme/brand_text.dart';
 
 /// Wallet: balance with what was added and spent, recharge offers, and the full history.
 class WalletScreen extends ConsumerWidget {
@@ -105,14 +107,14 @@ class _BalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final muted = Colors.white.withValues(alpha: 0.75);
     return BrandHeroCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           const Icon(Icons.account_balance_wallet_outlined, color: Colors.white, size: 20),
           const SizedBox(width: 8),
-          Text('NClean wallet', style: text.titleSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w600)),
+          Flexible(child: Text('${Env.appName} wallet', maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w600))),
         ]),
         const SizedBox(height: 18),
         Text('Available balance', style: text.bodyMedium?.copyWith(color: muted)),
@@ -149,7 +151,7 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return Row(children: [
       Container(
         padding: const EdgeInsets.all(6),
@@ -175,7 +177,7 @@ class _OfferCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return SizedBox(
       width: 150,
       child: AppCard(
@@ -203,7 +205,7 @@ class _NoTransactions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: AppCard(
@@ -227,11 +229,11 @@ class TransactionTile extends StatelessWidget {
 
   final WalletTxn txn;
 
-  static const _green = Color(0xFF16A34A);
+  static const _green = AppColors.success;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final icon = switch (txn.kind) {
       'recharge' => Icons.add_card_outlined,
       'package_bonus' => Icons.card_giftcard_outlined,
@@ -279,7 +281,7 @@ class WalletChip extends ConsumerWidget {
     final balance = ref.watch(walletBalanceProvider).value;
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: AppColors.primary.withValues(alpha: 0.12)));
     return Material(
-      color: AppColors.tealTint,
+      color: AppColors.primaryTint,
       shape: shape,
       child: InkWell(
         customBorder: shape,
@@ -293,7 +295,7 @@ class WalletChip extends ConsumerWidget {
             const Icon(Icons.account_balance_wallet_outlined, size: 20, color: AppColors.secondary),
             const SizedBox(width: 6),
             Text(balance == null ? '₹ —' : '₹ ${balance.toStringAsFixed(2)}',
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(color: AppColors.secondary, fontWeight: FontWeight.w700)),
+                style: Theme.of(context).textTheme.branded.labelLarge?.copyWith(color: AppColors.secondary, fontWeight: FontWeight.w700)),
             const SizedBox(width: 6),
             Semantics(
               button: true,
@@ -307,7 +309,7 @@ class WalletChip extends ConsumerWidget {
                 child: Container(
                   width: 24,
                   height: 24,
-                  decoration: const BoxDecoration(color: AppColors.deepTeal, shape: BoxShape.circle),
+                  decoration: const BoxDecoration(color: AppColors.accentDeep, shape: BoxShape.circle),
                   child: const Icon(Icons.add, size: 18, color: Colors.white),
                 ),
               ),

@@ -49,3 +49,14 @@ Thumbs.db
 
 # ── Claude Code local session state ─────────────────────
 .claude/settings.local.json
+
+# ── This project ────────────────────────────────────────
+**/key.properties
+**/clients.json
+**/uploads/
+# Old copy of the customer app, kept only on this computer
+/laundry-user-app-original/
+# Server package: built from the folders above; only the steps and the nginx config are kept
+/deploy/*/panel/
+/deploy/*/backend/
+/deploy/*/directory/

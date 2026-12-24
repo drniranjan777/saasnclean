@@ -10,6 +10,6 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   runApp(ProviderScope(
     overrides: [sharedPrefsProvider.overrideWithValue(prefs)],
-    child: const NCleanApp(),
+    child: const LaundryStoreApp(),
   ));
 }

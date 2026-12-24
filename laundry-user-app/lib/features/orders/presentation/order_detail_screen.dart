@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/config/env.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -17,6 +18,7 @@ import '../../onboarding/data/onboarding_repository.dart';
 import '../../pickup/data/pickup_repository.dart';
 import '../../wallet/data/wallet_repository.dart';
 import '../data/orders_repository.dart';
+import '../../../core/theme/brand_text.dart';
 
 /// One order: status and tracker, items, pickup details, bill and payment, with Cancel / Reorder / Help.
 class OrderDetailScreen extends ConsumerStatefulWidget {
@@ -42,7 +44,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
       builder: (c) => AlertDialog(
         title: Text('Cancel order #${order.orderNumber}?'),
         content: Text(refund
-            ? 'The ${rupees(order.total)} you paid goes back to your NClean wallet right away.'
+            ? 'The ${rupees(order.total)} you paid goes back to your wallet right away.'
             : 'Your pickup on ${shortDate(DateTime.tryParse(order.pickupDate ?? ''))} will be cancelled.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep order')),
@@ -87,7 +89,11 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (added == 0) return _toast(problem ?? 'These items aren\'t available any more');
-    _toast(problem == null ? 'Added to your cart' : 'Added $added of ${order.reorderable.length} items. $problem');
+    final skipped = order.servicesNotReordered;
+    _toast([
+      problem == null ? 'Added to your cart' : 'Added $added of ${order.reorderable.length} items. $problem',
+      if (skipped.isNotEmpty) "${skipped.join(' and ')} items can't be reordered in the app",
+    ].join('. '));
     context.go(Routes.cart);
   }
 
@@ -133,7 +139,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text('Help with order #${order.orderNumber}', style: Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            child: Text('Help with order #${order.orderNumber}', style: Theme.of(c).textTheme.branded.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
           ),
           if (storePhone != null && storePhone.isNotEmpty)
             ListTile(
@@ -145,14 +151,14 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
           if (supportPhone != null && supportPhone.isNotEmpty) ...[
             ListTile(
               leading: const Icon(Icons.support_agent_outlined, color: AppColors.primary),
-              title: const Text('Call NClean support'),
+              title: const Text('Call support'),
               subtitle: Text(supportPhone),
               onTap: () => _open(c, Contact.call(supportPhone)),
             ),
             ListTile(
               leading: const Icon(Icons.chat_outlined, color: AppColors.primary),
               title: const Text('Chat on WhatsApp'),
-              onTap: () => _open(c, Contact.whatsApp(supportPhone, message: 'Hi, I need help with my NClean order #${order.orderNumber}')),
+              onTap: () => _open(c, Contact.whatsApp(supportPhone, message: 'Hi, I need help with my order #${order.orderNumber} at ${Env.appName}')),
             ),
           ],
           ListTile(
@@ -268,7 +274,7 @@ class _StatusHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final s = order.status;
     final pickup = DateTime.tryParse(order.pickupDate ?? '');
     final subtitle = switch (s) {
@@ -279,9 +285,9 @@ class _StatusHeader extends StatelessWidget {
         order.estimatedDelivery == null ? 'Your clothes are being cared for' : 'Expected back by ${shortDate(DateTime.tryParse(order.estimatedDelivery!))}',
       OrderStatus.ready => 'Your clothes are ready and will be delivered soon',
       OrderStatus.outForDelivery => 'Your clothes are on the way to you',
-      OrderStatus.delivered => 'Thank you for choosing NClean',
+      OrderStatus.delivered => 'Thank you for choosing ${Env.appName}',
       OrderStatus.readyForPickup => 'Your clothes are ready. Collect them at ${order.storeName ?? 'the store'}',
-      OrderStatus.collected => 'Collected at ${order.storeName ?? 'the store'}. Thank you for choosing NClean',
+      OrderStatus.collected => 'Collected at ${order.storeName ?? 'the store'}. Thank you for choosing ${Env.appName}',
       OrderStatus.cancelled => order.paymentStatus == 'refunded' ? 'The amount paid was refunded to your wallet' : 'This order was cancelled',
     };
     final icon = switch (s) {
@@ -323,10 +329,9 @@ class _Tracker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final collecting = order.status == OrderStatus.readyForPickup || order.status == OrderStatus.collected;
-    final steps = order.isStoreOrder ? OrderStatus.storeSteps : (collecting ? OrderStatus.collectionSteps : OrderStatus.trackerSteps);
-    final current = order.status == OrderStatus.pending ? 0 : steps.indexOf(order.status).clamp(0, steps.length - 1);
+    final text = Theme.of(context).textTheme.branded;
+    final steps = order.steps;
+    final current = order.stepIndex;
     DateTime? when(OrderStatus s) {
       if (s == OrderStatus.confirmed) return order.createdAt;
       final hits = order.timeline.where((e) => e.status == s || (s == OrderStatus.pickupScheduled && e.type == 'driver_assigned'));
@@ -377,12 +382,12 @@ class _TrackerRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final color = switch (state) {
       _Dot.done => AppColors.primary,
       _Dot.current => AppColors.blue,
       _Dot.todo => AppColors.border,
-      _Dot.warning => const Color(0xFFB45309),
+      _Dot.warning => AppColors.warning,
     };
     return IntrinsicHeight(
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -434,7 +439,7 @@ class _ItemsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     if (order.awaitingBill || (order.isBulkPickup && order.lines.isEmpty)) {
       return AppCard(
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -477,8 +482,9 @@ class _ItemsCard extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(l.name, style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
+                  if (l.serviceName != null) Text(l.serviceName!, style: text.bodySmall?.copyWith(color: AppColors.primary, fontWeight: FontWeight.w600)),
                   Text('${l.quantity} × ${rupees(l.price)}${l.options.isEmpty ? '' : ' · ${l.options}'}', style: text.bodySmall?.copyWith(color: AppColors.textMuted)),
-                  if (l.note != null && l.note!.isNotEmpty) Text(l.note!, style: text.bodySmall?.copyWith(color: const Color(0xFFB45309))),
+                  if (l.note != null && l.note!.isNotEmpty) Text(l.note!, style: text.bodySmall?.copyWith(color: AppColors.warning)),
                 ]),
               ),
               Text(rupees(l.lineTotal), style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
@@ -496,7 +502,7 @@ class _PickupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     Widget line(IconData icon, String title, String? value) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -536,8 +542,8 @@ class _BillCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    const green = Color(0xFF16A34A);
+    final text = Theme.of(context).textTheme.branded;
+    const green = AppColors.success;
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Bill details', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),

@@ -3,7 +3,10 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import App from './App';
+import { startCompany } from './api/company';
 import './index.css';
+
+startCompany();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

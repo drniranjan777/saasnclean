@@ -202,7 +202,7 @@ export default function BookingsTab({ onChanged }) {
         )}
       </div>
       <p className="text-xs text-gray-500 mt-3">
-        Status changes, delivery and collection are handled in <Link to="/order-status" className="text-secondary font-medium hover:underline">Order Management</Link> (filter Booking: Bulk pickups).
+        Status changes, delivery and collection are handled on the <Link to="/orders" className="text-secondary font-medium hover:underline">Orders</Link> board.
       </p>
 
       {dialog?.kind === 'bill' && <BillPickupDialog booking={dialog.booking} onClose={() => setDialog(null)} onDone={afterBill} />}

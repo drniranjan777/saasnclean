@@ -46,3 +46,12 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Play Store upload key: never commit the keystore or its passwords
+**/key.properties
+**/*.jks
+**/*.keystore
+
+# The client in place, and finished builds (tool/client.dart)
+/.client/
+/dist/

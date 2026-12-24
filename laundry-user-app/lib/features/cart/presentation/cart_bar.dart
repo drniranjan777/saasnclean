@@ -6,6 +6,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../application/cart_controller.dart';
+import '../../../core/theme/brand_text.dart';
 
 /// "3 items · ₹360   View cart" bar at the bottom of browsing screens; hidden while the cart is empty.
 class CartBar extends ConsumerWidget {
@@ -15,7 +16,7 @@ class CartBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final cart = ref.watch(cartProvider).value;
     if (cart == null || cart.isEmpty) return const SizedBox.shrink();
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return SafeArea(
       top: false,
       child: Padding(

@@ -7,7 +7,7 @@ import { errMsg, rupee } from '../utils/billing';
 const EMPTY = { name: '', code: '', description: '', sortOrder: 0, isActive: true };
 
 /**
- * Service master: Laundry, Dry Cleaning, Steam Ironing… The pickup partner picks a service per garment; the
+ * Service master: Wash & Iron, Wash & Fold, Dry Cleaning, Steam Ironing… The pickup partner picks a service per garment; the
  * store prices garments from the service price (if set), else the store's price, else the catalogue price.
  */
 export default function ServicesPage() {

@@ -1,20 +1,25 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/config/env.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/brand_widgets.dart';
 import '../../wallet/presentation/wallet_screen.dart';
 import '../data/pickup_repository.dart';
+import '../../../core/theme/brand_text.dart';
 
 /// Shared pieces of the Schedule Pickup screens: the branded app bar, numbered step cards and info cards.
 
-/// Back · NClean logo (no tagline) · wallet balance with "+" · avatar, as in the design.
+/// Back · The Laundry Store logo (no tagline) · wallet balance with "+" · avatar, as in the design.
 PreferredSizeWidget pickupAppBar(BuildContext context) => AppBar(
   toolbarHeight: 68,
   centerTitle: false,
   backgroundColor: AppColors.surfaceMuted,
   titleSpacing: 0,
-  title: Image.asset('assets/images/logo_wordmark.png', height: 32, semanticLabel: 'NClean'),
+  title: Padding(
+    padding: const EdgeInsets.only(right: 12),
+    child: Image.asset('assets/images/logo_wordmark.png', height: 34, fit: BoxFit.contain, semanticLabel: Env.appName),
+  ),
   actions: const [WalletChip(), SizedBox(width: 10), BrandAvatar(size: 40), SizedBox(width: 16)],
 );
 
@@ -29,7 +34,7 @@ class StepCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
       decoration: BoxDecoration(
@@ -100,10 +105,10 @@ class BulkInfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
-      decoration: BoxDecoration(color: const Color(0xFFE7F6FE), borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: AppColors.skyTint, borderRadius: BorderRadius.circular(16)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -142,7 +147,7 @@ class DeliveryChargeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final items = charges.minItemsFree != null && charges.minItemsFree! > 0 ? ' or have fewer than ${charges.minItemsFree} pieces' : '';
     final message = charges.isFree
         ? 'Pickup and delivery are free at this store.'
@@ -198,7 +203,7 @@ class DetailTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(

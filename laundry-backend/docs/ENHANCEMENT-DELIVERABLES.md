@@ -47,7 +47,7 @@ Only the POS created invoices: `pos.controller.createOfflineOrder` was the one p
 | Area | What was delivered | Status |
 |---|---|---|
 | Online invoice generation | Automatic and idempotent; manual generate; missing-invoice recovery; cancel and re-issue as a revision | Tested, Verified |
-| Service master | Laundry, Dry Cleaning and Steam Ironing (editable); default service; per-item service prices; deleting a used service deactivates it | Tested, Verified |
+| Service master | Wash & Iron (called Laundry before migration 040), Wash & Fold, Dry Cleaning and Steam Ironing (editable); default service; per-item service prices; deleting a used service deactivates it | Tested, Verified |
 | Pickup app | Garment list with service per garment, +/− counts, remarks and total; no prices for the partner; count-only mode for bags | Verified (web build) |
 | Branch receiving | Counts against the pickup; condition; reason required for any difference; extra pieces; manager/admin approval of differences; history | Tested, Verified |
 | Individual garment pricing | One row per garment; price, discount and extra charges; clone, duplicate, split and remove (with reason); status per garment; bill preview; finalize then invoice | Tested, Verified |
@@ -159,7 +159,7 @@ Rollback is described in section 20.
 
 All existing endpoints keep their request and response shape; new fields are only added. Base path: `/api/v1`.
 
-**Admin and branch manager** (managers are limited to their own store; endpoints marked *admin* are Super Admin only)
+**Admin and branch manager** (managers are limited to their own store; endpoints marked *admin* are store admin only). Integrations and OTP & SMS have since moved to the separate Super Admin API: see section 23.
 
 | Method and path | Purpose |
 |---|---|
@@ -182,6 +182,7 @@ All existing endpoints keep their request and response shape; new fields are onl
 | `GET /admin/bookings/:id/invoice` | Current invoice and its revisions |
 | `POST /admin/invoices/:id/link` | Signed print link: `{ size: a4 \| a5 \| 80mm \| 58mm, print? }` |
 | `POST /admin/invoices/:id/cancel` | Cancel: `{ reason, reissue }` (re-issue makes a new revision with a new number) |
+| `GET /admin/invoices` | The invoice list with search, tabs, dates and totals (Owner, Branch Manager; section 27) |
 | `GET /admin/invoices/missing` | Orders that should have an invoice but don't |
 | `POST /admin/invoices/backfill` (*admin*) | Generate every missing invoice that is ready |
 | `GET /admin/bookings/:id/payments` | Payment history and summary |
@@ -193,9 +194,9 @@ All existing endpoints keep their request and response shape; new fields are onl
 | `GET/PUT /admin/invoice-settings[?locationId=]` | Global settings or a store override |
 | `POST /admin/invoice-settings/preview` | Live preview HTML |
 | `POST /admin/invoice-settings/upload` | Logo, signature or seal (data URL, 2 MB maximum) |
-| `GET /admin/integrations` (*admin*) | Razorpay and Twilio settings. Secrets are never returned, only whether each is set. |
-| `PUT /admin/integrations/:provider` (*admin*) | Save configuration and secrets (encrypted) |
-| `POST /admin/integrations/:provider/test` (*admin*) | Test the credentials; required before going live |
+| `GET /superadmin/integrations` (*Super Admin*, was `/admin/integrations`) | Razorpay, Twilio and YourBulkSMS settings. Secrets are never returned, only whether each is set. |
+| `PUT /superadmin/integrations/:provider` (*Super Admin*) | Save configuration and secrets (encrypted) |
+| `POST /superadmin/integrations/:provider/test` (*Super Admin*) | Test the credentials; required before going live |
 | `POST /admin/pos/create-order` (changed) | Adds `pricingMode: 'individual'` with `garments[]`, `idempotencyKey` and `amountReceived`. The response adds `invoiceId`, `garments`, `payment` and `links`. |
 
 **Customer**
@@ -240,12 +241,12 @@ All existing endpoints keep their request and response shape; new fields are onl
 
 | Feature | Status |
 |---|---|
-| Pickup sheet: garment list from the catalogue with search, or a free-text garment; service per garment (Laundry, Dry Cleaning, Steam Ironing); − / + counts; remark per garment; running total compared with the order; note; photo | Verified in a web build: 2 shirts with a remark, trousers switched to Dry Cleaning, a blazer added. The database showed the counts, services, remark and a 4-piece event. |
+| Pickup sheet: garment list from the catalogue with search, or a free-text garment; service per garment (Wash & Iron, Dry Cleaning, Steam Ironing and any other service that is on); − / + counts; remark per garment; running total compared with the order; note; photo | Verified in a web build: 2 shirts with a remark, trousers switched to Dry Cleaning, a blazer added. The database showed the counts, services, remark and a 4-piece event. |
 | No pricing by the partner | Verified: the catalogue endpoint returns no prices and the sheet shows none |
 | Order detail: "Bill & payment" (invoice number, garments, total, paid, balance) and "View / share invoice" | Verified |
 | Delivery sheet: bill summary; collect by **Cash** (change shown) or **UPI** (reference required); retry-safe request id | Verified (UPI path: one captured payment with the reference, order delivered and paid). The cash path is the existing single call, covered by backend test TC12. |
 
-Design note: when the partner changes a garment's service at pickup (for example, trousers ordered for Laundry handed over for Dry Cleaning), the change is recorded as a new line, and the original line shows 0 picked up. The store's receiving sheet therefore shows the change explicitly.
+Design note: when the partner changes a garment's service at pickup (for example, trousers ordered for Wash & Iron handed over for Dry Cleaning), the change is recorded as a new line, and the original line shows 0 picked up. The store's receiving sheet therefore shows the change explicitly.
 
 ## 9. POS functionality
 
@@ -372,7 +373,7 @@ Verified:
 |---|---|---|
 | Razorpay real payments (test and live) | Blocked | The business's Razorpay keys, and the webhook registered in the dashboard |
 | Twilio real SMS OTP | Blocked | Twilio Account SID, Auth Token, and a Verify Service with 4-digit codes |
-| Label and thermal printers | Blocked | Physical printers. Print layouts were checked on screen only; direct printer compatibility is **not** claimed. |
+| Label and thermal printers | Blocked | Physical printers. Print layouts were checked on screen, and the 80 mm and 58 mm receipts as printed PDF pages in the sizes drivers offer (section 28); direct printer compatibility is **not** claimed. |
 | GST on app orders shown as included in the price (decision D3) | Needs business confirmation | Confirm the app's prices include GST |
 | Server-side PDF | Pending | An npm PDF package needs approval; browser "Save as PDF" is used now |
 | QR codes on invoices and tags | Pending | Needs an encoder library (approval) |
@@ -436,7 +437,8 @@ Verified:
 ## 21. Admin configuration guide
 
 1. **Services** (Catalogue → Services):
-   - Check Laundry, Dry Cleaning and Steam Ironing; add or rename as needed.
+   - Check Wash & Iron, Wash & Fold, Dry Cleaning and Steam Ironing; add or rename as needed.
+   - Wash & Fold is added turned off. Set its prices first, then turn it on: an item without a price of its own is charged the store's normal (Wash & Iron) price. The same goes for Dry Cleaning and Steam Ironing.
    - Mark the default service.
    - Under **Prices**, set per-item prices for a service. A blank price falls back to the store or catalogue price; untick items the service doesn't offer.
 2. **Invoice & Printing** (Settings):
@@ -444,7 +446,7 @@ Verified:
    - Set the tag label size and printer offsets.
    - For a store that differs, pick the store and change only those fields.
    - Use **Test print** with the real printer and adjust the offsets.
-3. **Integrations → Razorpay** (Super Admin):
+3. **Integrations → Razorpay** (Super Admin panel, `/superadmin`):
    - Enter the test keys and save.
    - Press **Test connection**.
    - In the Razorpay Dashboard, add the webhook:
@@ -452,7 +454,7 @@ Verified:
      - Events: `payment.captured`, `order.paid`, `payment.failed`, `refund.processed`
      - Secret: the same webhook secret saved here
    - After a successful test payment, enter the live keys, test them, then press **Go live**.
-4. **Integrations → Twilio Verify** (Super Admin):
+4. **OTP & SMS → Twilio Verify** (Super Admin panel, `/superadmin`):
    - Create a Verify Service with a **code length of 4**.
    - Enter the Account SID, Auth Token and Verify Service SID.
    - Send a test code to your own mobile, then verify it.
@@ -473,3 +475,165 @@ Test builds for phones on the same Wi-Fi as the dev PC: `API_BASE_URL=http://192
 | Customer | `apk/NClean-customer-1.0.0-test-20261208.apk` | Built (59.6 MB), SHA-256 `71bc778c40c68425e0ca599fc0aff55a1554617a6ef1c176b0e5c38a980fd7f6`. Not installed on a phone in this session. |
 
 These builds point at a development PC and are for testing only. They are not production builds. The October test APKs in the same folder were left as they were.
+
+## 23. Super Admin
+
+A separate platform account, role `superadmin`, with its own sign-in at `<admin site>/superadmin/login`. Store admins and branch managers keep signing in at `/login`; neither login accepts the other's accounts, and the two sessions are stored apart in the browser.
+
+The Super Admin manages:
+- **Customer Subscriptions:** every customer's plan across all stores (active, trial, ending in 7 days, cancelled but still running, ended). It can extend a subscription, cancel it (benefits stay until the end date) or end it now. These actions make no refund.
+- **Subscription Plans:** create, edit, switch off (customers can't buy it; current ones keep it) or delete a plan nobody has used. A new price or length applies to new purchases; a new discount or free-delivery setting also applies to current subscribers' next orders.
+- **OTP & SMS:** the static test OTP, SMS limits, YourBulkSMS and Twilio Verify.
+- **Integrations:** Razorpay.
+
+The store admin no longer has Integrations or OTP & SMS (menu, pages and API: `/admin/integrations*` and `/admin/otp-settings` return 404). Its activity log shows store changes only. The store admin keeps its own Subscriptions page.
+
+API base: `/api/v1/superadmin`: `POST /login`; `GET /me`; `GET|POST /plans`, `PUT|DELETE /plans/:id`; `GET /subscriptions`, `POST /subscriptions/:id/cancel` `{ endNow? }`, `POST /subscriptions/:id/extend` `{ days }`; `GET|PUT /otp-settings`; and the integration routes in section 6. Ten failed sign-ins for one email, or thirty from one address, block sign-in for 15 minutes.
+
+**Deploying it**
+1. Deploy the backend and run `npm run migrate`: 035 adds the `superadmin` role, 036 removes static OTP codes from old audit entries. Until 035 has run, the Super Admin sign-in answers 503.
+2. Behind nginx, make sure `.env` has `TRUST_PROXY=1`. Without it every visitor shares one address, so one person's failed sign-ins can block the Super Admin sign-in for everyone (the server logs a warning at start).
+3. In `.env`, set `SUPERADMIN_EMAIL` (not the store admin's email) and `SUPERADMIN_PASSWORD` (at least 12 characters), then run `node scripts/create-superadmin.js`. Run it again to reset the password. After changing the email, run it with `--replace` to deactivate the old Super Admin account.
+4. Deploy the admin panel (`npm run build`, publish `dist/`) and sign in at `/superadmin/login`.
+5. If the server has any hand-made static OTP bypass, remove it: the static test OTP is now switched on and off in Super Admin → OTP & SMS.
+
+## 24. Store staff levels and the order board data
+
+The store panel (`/login`) now has four levels. The server enforces them (`src/utils/roles.js`, `src/routes/admin.routes.js`); the admin panel mirrors the same table in `laundry-admin/src/utils/roles.js`.
+
+| Role (`users.role`) | Label | Store | What they do |
+|---|---|---|---|
+| `admin` | Owner | every store (store picker) | everything |
+| `manager` | Branch Manager | one store | runs the store: orders, cancelling, dashboard, delivery partners, receiving approvals, the store's invoice settings |
+| `counter_staff` (new) | Counter Staff | one store | front desk: POS orders, accepting app orders, assigning partners, payments, invoices, handover (deliver / collect), customer lookup, editing dates |
+| `workshop_staff` (new) | Workshop Staff | one store | processing only: start cleaning, mark ready, garment stages, tag printing, receiving count |
+
+- Branch users (manager, counter, workshop) only ever see their own store (`users.location_id`). The `X-Location-Id` header and `?locationId=` are ignored for them, and an account without a store is refused (403) on every request.
+- Order status moves (`PATCH /api/v1/bookings/:id/status`): Workshop Staff only confirmed → in process, picked up → in process and in process → ready; Counter Staff every move except cancelling; Manager and Owner every move. A refused move answers 403 "Your role can't move an order from X to Y".
+- Garment stages (`PATCH /admin/garments/:id/status`, `PATCH /admin/bookings/:id/garments/status`): every level sets the processing stages (received through ready); only Owner, Manager and Counter Staff set `delivered` (the handover, which can't be undone). Workshop Staff get 403 "Only the counter can mark garments delivered" (`canSetGarmentStatus` in `src/utils/roles.js`).
+- Schedule Pickup reads for branch users (Manager, Counter): `GET /admin/pickup/delivery-charges` lists the default rules and their own store's rules, and only their store under `applying`; `/admin/pickup/slots` shows only their store's capacity per slot; `/admin/pickup/slot-overrides` and `/admin/pickup/date-exceptions` show the shared rows and their store's. The Owner still sees every store.
+- `GET /admin/locations` gives Counter and Workshop Staff their own store without the managers' contact details. A store that still has staff of any level can't be deleted. Staff of every level are left out of `GET /admin/users` (the customer list); branch users (Manager, Counter, Workshop) get customers only there, the owner accounts are listed for the Owner alone.
+- Switching a store off ends its staff's sessions at once: every request of a Manager, Counter or Workshop Staff whose store is inactive answers 403 "Your location is not active" (not only the sign-in), and `POST /auth/refresh-token` gives them no new token.
+- `GET /api/v1/admin/me` (every store level) returns the signed-in user in the sign-in's shape (`{ id, name, email, phone, role, avatar, location }`). The store panel checks its saved copy against it on load and when the tab is shown again, so a level or store changed on the Team page applies without signing out; an account switched off or a closed store signs the panel out.
+
+**Staff accounts (Owner only).** `GET /api/v1/admin/staff?locationId=&role=` lists managers, counter and workshop staff (`{ id, name, email, phone, role, isActive, lastLoginAt, location: { id, name } }`, by store, level, name). `POST /admin/staff { name, email, phone, password, role, locationId }` creates one (201): email saved in lowercase, phone as the 10-digit mobile, password at least 8 characters, an active store; an email or phone used by any other account is 409. `PUT /admin/staff/:id` edits any of those fields plus `isActive` (an empty password leaves it unchanged); only staff accounts can be edited (404 for anyone else). The Locations page manager endpoints (`POST /admin/locations/:id/managers`, `PUT /admin/managers/:id`) still work and use the same checks.
+
+**Editing dates.** `PATCH /api/v1/admin/bookings/:id/schedule { pickupDate?, timeSlotId?, dueDate?, dueTime?, note? }` (Owner, Manager, Counter Staff). Pickup date and slot only for an app order not yet picked up (today or later; an active slot offered at the store, capacity not checked). Due date (`estimatedDeliveryDate`) not before the order date or the pickup date; due time `HH:MM` (24-hour) or `null`. Delivered, collected and cancelled orders are refused (409). Each change is recorded in the order history as `rescheduled` with `details: { from, to }` (`GET /admin/bookings/:id/events` now returns `details`): the due pair (`dueDate`, `dueTime`) whenever either part changed, and the pickup pair (`pickupDate`, `timeSlotId`, `timeSlot` label) whenever either part changed, so a time-only change still shows its date.
+
+**Order list fields for staff.** Each row of the staff `GET /api/v1/bookings` now also has `services` (`[{ id, name, code, icon }]`, an item without a service counts as the default service), `area` (the serviceable pincode's area), `processStage` (in-process orders: `cleaning`, `ironing`, `packing`, `done` or `received` from the garment stages; otherwise null), `balanceDue`, `paymentState`, `dueTime` and `timeSlot.startTime` / `endTime`. Customers' responses are unchanged apart from the new `dueTime` field.
+
+**Deploying it**
+1. Deploy the backend and run `npm run migrate`: 037 adds the `counter_staff` and `workshop_staff` roles, 038 adds `bookings.due_time`. Run them before starting the new code: the order queries read `due_time`.
+2. Deploy the admin panel (`npm run build`, publish `dist/`).
+3. Sign in as the Owner and add staff on the Team page (or with `POST /api/v1/admin/staff`). Existing managers keep working unchanged.
+4. Rollback: 038 can be undone (`npm run migrate:undo` drops `due_time`); 037 can't remove enum values, so deactivate or change the role of any counter or workshop staff accounts before going back to older code.
+
+Tests: `tests/integration/store-staff.test.js` (sign-in, store isolation, the route matrix, status moves, garment stages per level, the staff API, date editing and its history, the Schedule Pickup reads and the new list fields).
+
+## 25. Reports module
+
+Read-only reports for the store panel (More → Operations → Reports, `/reports`) and the Super Admin (`/superadmin/reports`), with CSV download and print / Save as PDF in the browser. One set of report queries serves both panels (`src/services/reports/`); only the store each request covers differs.
+
+| Who | Endpoints | Store covered |
+|---|---|---|
+| Owner (`admin`) | `GET /api/v1/admin/reports`, `GET /api/v1/admin/reports/:report` | all stores, or the store picked in the top-bar switcher (`X-Location-Id`) |
+| Branch Manager (`manager`) | the same | always their own store; the header and `?locationId=` are ignored |
+| Counter / Workshop Staff | none | 403 (no menu item) |
+| Super Admin | `GET /api/v1/superadmin/reports`, `GET /api/v1/superadmin/reports/:report`, `GET /api/v1/superadmin/locations` (store list for the filter) | all stores, or `?locationId=<store id>`; plus the 4 platform reports, which always cover the whole platform |
+
+- Filters: `from`, `to` (`YYYY-MM-DD` India days, both inclusive, at most 3 years), `group` (`day` | `month`; default day up to 92 days, else month), `type` (`online` | `offline`, for reports that use it). Only Unpaid dues may leave the dates out (all dates).
+- Errors: bad dates, dates outside 2000–2099, start after end, more than 3 years, an unknown group or type, and a Super Admin `locationId` that is not a store id or matches no store: 422 (never 403: the Super Admin panel signs out on 403). Unknown report, or a platform report on the store panel: 404. Store staff below manager, and the Super Admin on `/admin/reports`: 403. No token: 401. Any other failure: 500 "Could not build this report. Please try again." (no database details).
+- `GET .../reports` returns `{ groups, reports }` (each report with `key, title, group, description, usesType, usesGroup, openRange, platform`). The store panel gets 14 reports in 4 groups; the Super Admin gets 18 in 5.
+
+**The 18 reports**
+
+| Group | Reports (key) |
+|---|---|
+| Sales & GST | Sales (`sales`), Payments received (`payments`), Unpaid dues (`dues`), Refunds (`refunds`), GST summary (`gst`) |
+| Orders | Orders (`orders`), Turnaround & on-time (`turnaround`), Cancellations (`cancellations`) |
+| Services & customers | Services & garments (`services`), Customers (`customers`), Discounts, promos & wallet (`promos`) |
+| Staff & stores | Delivery partners (`partners`), Staff activity (`staff`), Store comparison (`stores`) |
+| Platform (Super Admin only) | Customer subscriptions (`subscriptions`), Wallet top-ups (`wallet`), OTP & SMS (`otp`), Customer sign-ups (`signups`) |
+
+**Output contract.** `GET .../reports/:report` returns `{ key, title, group, description, usesType, usesGroup, openRange, platform, filters: { from, to, group, type, locationId, storeName }, generatedAt, kpis, charts, tables, notes }`. The panel draws every report from this shape alone.
+- `kpis[]`: `{ key, label, value, format, hint?, tone? }`. `value` is a number, a string or `null` (shown as "—"); `format` is `money | count | percent | hours | text`; `tone` is `good | bad | warn`.
+- `charts[]`: `{ key, title, kind (bar | stacked | line | pie), format, series: [{ key, label }] (1 to 8), data: [{ label, <seriesKey>: number }] }`. Period charts carry `bucket` (`YYYY-MM-DD` or `YYYY-MM`) with every day or month filled in; pie charts use the single series `value`.
+- `tables[]`: `{ key, title, columns: [{ key, label, format }], rows, totals (first column 'Total', or null), truncated, totalRows, note?, empty? }`. Column formats add `date` (India day `YYYY-MM-DD`), `datetime` (ISO), `status` (order status key) and `phone`. Long lists stop at 5,000 rows (`truncated: true`).
+- Numbers are JSON numbers, money rounded to 2 decimals. `notes[]` are plain-language caveats shown under the report and in print.
+
+**Data caveats (also shown in each report's notes)**
+- All days and months are India time. Order-based reports count orders by the day they were placed and leave out app card/UPI checkouts that were never paid. Sales, Services and Customers also leave out cancelled orders; Orders, Turnaround and Store comparison show them separately; Cancellations counts by the day of the cancellation.
+- Order step history starts on 8 Dec 2026, so older orders have no ready time: time figures are medians with an "n of N orders" count. Time to ready uses the last in process → ready step (an earlier one was undone by the owner's correction). A move the owner later corrected as a mistake is not counted as marked ready, sent out, a handover or a partner delivery.
+- GST comes from issued invoices, by the invoice date, scoped by the invoice's store. The note on how GST sits in prices is built from the invoices in the period (app/pickup and counter, inclusive / on top / none). Invoices back-filled later count in the month they were issued. Invoices of cancelled orders (cancelling an order doesn't cancel its invoice) and cancelled invoices are listed apart, not in the totals; an invoice issued in the period but cancelled after it is listed there too (`Issued in this period, cancelled on <date>: <reason>`, with a note), so a filed month's change can be traced.
+- Sales: "Item value" is already after per-garment discounts and includes garment extra charges; "Item discounts" (garment discounts of garment-priced orders, for reference) and "Order discounts" (promo, member plan or staff discount on the order) are shown apart, and Net sales = item value − order discounts + delivery fees + GST added (POS). "GST added (POS)" counts only GST added on top of counter bills; GST already inside counter prices (GST set to inclusive) gets its own note. "Still due" leaves out refunded orders, as Unpaid dues does. Discounts, promos & wallet: "All discounts given" and Discounts by channel add garment discounts to order discounts.
+- Cancellations are dated by the cancel itself (the cancel event, else the app cancel's wallet refund, else the order's last change), so saving a cancelled order again later doesn't move it; the Refunds "money kept" list uses the same date. Since this release a customer's cancel in the app (`PATCH /api/v1/bookings/:id/cancel`, optional `{ reason }`, cut to 255 characters) writes an order-history row (actor = the customer, note "Cancelled by the customer in the app"), shown in the admin Order history. With no cancel event, a counter order counts as "Cancelled at the store (not recorded)" by staff; an app order refunded by the app's cancel, or cancelled after the history started, counts as the customer's; an older app order with no refund shows as "Not recorded".
+- Payments count on the day the money came in. Cancelled app orders paid online or from the wallet are refunded to the customer wallet, not to the card; POS cancellations are not refunded automatically ("money kept"). An admin overpayment refund is counted once in Refunds.
+- Delivery partners: "Cash collected" is only what partners recorded as paid in cash at the door; "UPI at the door" is shown apart (no cash to hand in). A partner still holding open orders of the store is listed even when deactivated or based at another store.
+- A Branch Manager's Staff activity shows the owner and other stores' staff by name and what they did on the store's orders, without their sign-in time or home store; their Store comparison says "Shows your store only."
+- A POS order with payment method "wallet" is Pay Later, not the customer wallet; a Pay Later advance is recorded as Cash.
+- The promo and member-plan discounts are stored together on the order, so the promo discount can include a member discount.
+
+**Deploying it.** No new migration and no new package. Deploy the backend, then the admin panel (`npm run build`, publish `dist/`).
+
+Tests: `tests/integration/reports.test.js` (the access matrix, bad input, the output contract of all 18 reports on the real data and on seeded data, hand-computed figures for a seeded month in throw-away stores, the India-time day boundary, ledger and wallet refunds, the store scope for the Owner's header, the Branch Manager and the Super Admin's `?locationId`, and regression tests for the rules above: out-of-range years, the GST cancelled-later listing, inclusive counter GST, refunded orders not due, item vs order discounts, the customer's cancel through the real endpoint, unrecorded counter cancels, time to ready after a correction, partner cash vs UPI, deactivated partners with open orders, corrected deliveries, the Branch Manager's staff view and the OTP outcome labels).
+
+## 26. Counter billing (New bill)
+
+The billing screen for walk-in customers in the store panel (Billing, `/pos`). Left: search or scan, the service, the categories and the items as picture tiles. Right: the bill, one line per garment with its own tag number and price, then care notes, discount, ready-by day and time, total and payment. Everything can be done from the keyboard (`?` lists the keys: 1–9 adds a garment, F4 customer, F6 hold, F8 tags, F9 pay and print).
+
+| Who | Endpoints (all under `/api/v1/admin/pos`) | Store |
+|---|---|---|
+| Owner, Branch Manager, Counter Staff | `GET /config` (store, GST, round-off, tag format, active services with their own item prices), `GET /customers?search=` (from 3 characters, at most 8) | Manager and Counter Staff: always their own. Owner: the store in the top bar (`X-Location-Id`), else `locationId` |
+| the same | `GET /drafts`, `POST /drafts`, `PUT /drafts/:id` (`{ bill, hold?, holder }`), `POST /drafts/:id/resume` (`{ takeOver? }`), `DELETE /drafts/:id?holder=` | the same; another store's bill answers as if it didn't exist (404) |
+| the same | `POST /drafts/:id/tags/print` (`{ bill, sequences?, size?, holder }`): saves the bill and returns the link to the tag page | the same |
+| the same | `POST /create-order`: also takes `garments` (one entry per garment), `dueTime`, `draftId` with `draftHolder`, `idempotencyKey` and `earlierKeys` | the same |
+| Workshop Staff, partners, customers | none | 403 |
+
+- **Bills in progress and the reserved number.** The first garment on a bill creates a row in `pos_drafts`, which takes the next order number. The garments are tagged at the counter, often before the customer pays, and the tag carries the order number: it must be the real one from the start, and no other bill may get it. The order is later saved under that same number. A bill that is never saved leaves a gap in the order numbers; invoice numbers are only given when the order is saved, so they have none from this.
+- **Hold and resume.** The bill is saved on the server about 1.5 seconds after each change, so any counter of the store can continue it, also after a crash or a lost session. Leaving the page, switching store or signing out puts it on hold; without a connection the page keeps trying for a few minutes while the tab is open. The line "on hold" on the bill counts bills on hold, bills this user left open and bills nobody touched for 5 minutes; its list shows every bill in progress.
+- **One screen at a time.** Starting or resuming a bill returns a `holder`, which that screen sends with everything it does to the bill. A bill open on another screen is only handed over with "Take over" (409 `DRAFT_OPEN` otherwise), which gives it a new holder. The first screen then gets 409 `DRAFT_TAKEN`, says so, and can't change, print, delete or save the bill any more. Requests without a holder are accepted, except deleting an open bill.
+- **Tag numbers.** A printed number stays with its garment and is not given away again, also when the garment is taken off the bill, and also not for garments added to the order later. Garments without a printed tag get the lowest numbers never printed, in bill order, so printing one tag doesn't move the others. Numbers can have gaps (001, 002, 004); the tag also says which piece of how many it is (3/3). The text of a printed tag is kept (`tag_numbers`), so it stays valid when the store code or the tag format changes before payment. The tag shows the same before and after payment, and tags printed at the counter count as printed on the order.
+- **Saving.** Garments of the same item, service, price, discount, colour and size become one order line with a quantity; each garment keeps its own record. One order per bill: a repeated submit returns the order already made (200), a second screen gets 409 `DRAFT_DONE` with the order's id, and so does a bill that was changed after a try without an answer when that try was saved after all (`earlierKeys`); a deleted bill 409 `DRAFT_GONE` (the screen then takes a new number and asks for the tags to be printed again). If saving fails, the bill stays as it was. A due date before today is refused (422), so a bill held for days gets a new one. The payload from before this screen (`items` with quantities) still works.
+- **Amounts** are worked out by the server, in whole paise; the screen uses the same rules and shows the same figures (GST on top or included, round-off per store). A bill with a total of zero gets no invoice and uses up no invoice number; the browser receipt still prints. The screen takes no payment until the store's service prices, GST and round-off are loaded.
+- **Order details.** Each order line from `GET /bookings` (staff) and `GET /bookings/:id` has `serviceName` (null for the default service), and the Orders page shows it. The customer app's order details show it too, from the next app build on. The cart can't hold a service, so Reorder leaves those lines out and says so; an order with only such lines has no Reorder button.
+- **Long names on tags.** The garment line of a tag ("WINDOW CURTAIN - 01 WASH & IRON") is printed at 8 pt, or smaller (down to 6 pt) when it would not fit the label. The width is worked out from the letters; not tested on a label printer.
+- **Service names on invoices.** An issued invoice keeps the service names it was issued with. Its lines also keep the service's id, so renaming a service never replaces an invoice when the order's pricing is reopened and finalized again without a change. Invoices issued before this have only the name: one for a service that was renamed gets a corrected revision (new number) if its pricing is finalized again.
+- **Customer lookup** finds registered customers and walk-ins of the store by name or phone, one row per phone. Staff and partners are never listed.
+- **Clean-up.** When a store starts a new bill, its empty bills older than a day and its drafts saved as orders over 30 days ago are deleted (except those that keep a printed number from being used again). Bills with garments are never deleted automatically, and a store with such bills can't be deleted (409). A saved draft keeps no customer details.
+
+**Deploying it**
+1. Run `npm run migrate` before starting the new backend code: 039 creates `pos_drafts`, which every bill on the new screen needs. It changes no existing table. 040 renames the service "Laundry" to "Wash & Iron" (same service, code and prices; a name the admin chose is kept) and adds "Wash & Fold", turned off.
+2. Deploy the backend, then the admin panel (`npm run build`, publish `dist/`). The old admin panel works with the new backend; the new panel needs the new backend.
+3. Rollback: go back to the old code first, then `npm run migrate:undo` twice: 040 goes back to "Laundry" (and removes Wash & Fold if it was never used), 039 drops `pos_drafts`. Bills on hold are lost; orders are not touched.
+
+Tests: `tests/integration/pos-billing.test.js` (135 tests: who may use each route and store isolation, the settings, the customer lookup, the life of a bill including two counters at once and a take-over, every rule for what a bill may hold, tags before and after payment, saving one entry per garment, repeated, changed and simultaneous submits, a save that fails at the last step, the old payload, and the screen's own arithmetic against the server's for GST on top, included and off, with and without round-off, plus 3,000 random bills; that last group is skipped when the admin panel's source is not next to the backend). Not covered: label printers and hand scanners.
+
+## 27. Invoices page
+
+**Invoices** in the store panel's top bar (`/invoices`): every invoice of the store, newest first, 25 to a page. Owner: the store picked in the top bar, or all stores (with each invoice's store). Branch Manager: their own store. Counter and Workshop Staff, partners and customers: none (403). No migration.
+
+`GET /admin/invoices?search=&tab=&dateFrom=&dateTo=&orderType=&page=&limit=` returns `{ invoices, total, page, totalPages, counts, summary }`.
+
+- **Search**: invoice number, order number (with or without `#`), customer name or mobile. An exact number comes first, also a short one ("35" finds INV-00035).
+- **Tabs**: `all`, `paid`, `due` (unpaid and part paid), `refunded` (shown when there are some), `cancelled`. Every invoice is in exactly one of the last four, by its order's payments now.
+- **Dates** are the invoice date in India time, both days included.
+- **Totals** are those of the open tab: invoiced and GST (issued invoices only), and what is still to collect on live orders.
+- Cancelling an order does not cancel its invoice. Such an invoice is in Cancelled as "Order cancelled", and still counts as invoiced, as in the GST report.
+- An order moved to another store after it was invoiced keeps its invoice in the first store; the manager there sees where it went instead of a link to it.
+- View and Print open the signed print page in the store's paper size; the size can be changed there.
+
+Tests: `tests/integration/invoices-list.test.js`.
+
+## 28. Receipts on 80 mm and 58 mm rolls
+
+Receipts used to have no paper size and to start at the very edge of the paper: the left side fell where a thermal printer can't print, on A4 / Letter / PDF the receipt was a strip in the corner, and a long bill could be cut through a line of text.
+
+- The receipt is centred and fills the printable width: 72 mm on an 80 mm roll, 48 mm on a 58 mm roll, also when the driver calls the paper 72 or 48 mm. The 80 mm format fits itself to a 58 mm roll.
+- On a roll the printer's own paper is used, so the receipt starts at the top and a bill of any length is printed in full size; a page ends between two lines, never through one. When the printer is set to a big paper (A4, Letter, Save as PDF) the page becomes exactly the receipt.
+- Long names wrap, amounts never do; all text is black, because thermal printers turn grey into faint dots; 58 mm text is slightly larger than before.
+- The store's header note and care / collection instructions are printed on receipts too, as on A4.
+- The browser receipt of a counter bill without an invoice (`InvoicePrint.jsx`) follows the same rules.
+
+In the print dialog: choose the thermal printer, its 80 mm or 58 mm paper, and Scale 100 / Default.
+
+Checked by printing to PDF (Edge) on 80 × 297, 80 × 3276, 72 × 297, 58 × 297, 58 × 3276, 48 × 210 mm, Letter and Save as PDF, with short bills, 30-line bills, 2 copies, very long names and an 18 px font. Not checked on a real thermal printer. Tests: `tests/unit/print-receipt.test.js`.

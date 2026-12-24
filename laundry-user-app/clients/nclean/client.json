@@ -1,0 +1,17 @@
+{
+  "name": "NClean",
+  "apiUrl": "https://nclean.tallygen.com/api/v1",
+  "androidId": "com.ncleanpos.com",
+  "iosId": "com.tallygen.customer",
+  "version": "1.0.0",
+  "build": 1,
+  "signing": "android/key.properties",
+  "colors": {
+    "primary": "#00857A",
+    "accent": "#EF7757",
+    "primaryDark": "#006E65",
+    "secondary": "#062C5A",
+    "blue": "#007BCA",
+    "sky": "#02BEFC"
+  }
+}

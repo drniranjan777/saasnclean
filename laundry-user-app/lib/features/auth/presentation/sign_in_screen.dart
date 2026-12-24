@@ -6,14 +6,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/env.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/brand_widgets.dart';
 import '../data/auth_repository.dart';
+import '../../../core/theme/brand_text.dart';
 
-/// "Login or Sign Up" from the design: the NClean hero (logo, tagline, what we offer), then the mobile number
+/// "Login or Sign Up" from the design: The Laundry Store hero (logo, tagline, what we offer), then the mobile number
 /// and Send OTP. The OTP screen follows.
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key});
@@ -64,7 +66,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final size = MediaQuery.sizeOf(context);
     final heroHeight = (size.height * 0.46).clamp(330.0, 430.0);
 
@@ -107,18 +109,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                             hintText: 'Enter mobile number',
                             errorText: _error,
                             errorMaxLines: 3,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(color: AppColors.border),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(color: AppColors.border),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(color: AppColors.primary, width: 1.4),
-                            ),
                             prefixIcon: Padding(
                               padding: const EdgeInsets.only(left: 14, right: 10),
                               child: Row(
@@ -227,7 +217,7 @@ class _HeroState extends State<_Hero> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final width = MediaQuery.sizeOf(context).width;
     final canPop = Navigator.of(context).canPop();
     return SizedBox(
@@ -237,7 +227,7 @@ class _HeroState extends State<_Hero> {
           Positioned.fill(
             child: Container(
               decoration: const BoxDecoration(
-                gradient: LinearGradient(colors: [Color(0xFFF7FBFE), Color(0xFFEAF5FC)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                gradient: LinearGradient(colors: [Colors.white, AppColors.primaryTint], begin: Alignment.topLeft, end: Alignment.bottomRight),
               ),
             ),
           ),
@@ -277,7 +267,7 @@ class _HeroState extends State<_Hero> {
                         : null,
                   ),
                   const SizedBox(height: 8),
-                  Image.asset('assets/images/logo_wordmark.png', height: 46, semanticLabel: 'NClean'),
+                  Image.asset('assets/images/logo_wordmark.png', height: 52, semanticLabel: Env.appName),
                   const SizedBox(height: 16),
                   SizedBox(
                     width: width * 0.58,
@@ -306,16 +296,18 @@ class _HeroState extends State<_Hero> {
                                   height: 46,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    color: i == _active ? AppColors.primary.withValues(alpha: 0.16) : AppColors.sky.withValues(alpha: 0.12),
+                                    color: i == _active ? AppColors.primary : Colors.white.withValues(alpha: 0.9),
                                   ),
-                                  child: Icon(_features[i].$1, color: AppColors.secondary, size: 24),
+                                  child: Icon(_features[i].$1, color: i == _active ? Colors.white : AppColors.primary, size: 24),
                                 ),
                                 const SizedBox(height: 6),
-                                Text(
-                                  _features[i].$2,
-                                  textAlign: TextAlign.center,
-                                  maxLines: 2,
-                                  style: text.labelSmall?.copyWith(color: AppColors.text, height: 1.25),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    _features[i].$2,
+                                    textAlign: TextAlign.center,
+                                    style: text.labelSmall?.copyWith(color: AppColors.text, fontWeight: FontWeight.w600, height: 1.25),
+                                  ),
                                 ),
                               ],
                             ),
@@ -333,7 +325,7 @@ class _HeroState extends State<_Hero> {
                           width: i == _active ? 26 : 16,
                           height: 4,
                           decoration: BoxDecoration(
-                            color: i == _active ? AppColors.primary : AppColors.border,
+                            color: i == _active ? AppColors.accent : const Color(0xFFCBD6EC),
                             borderRadius: BorderRadius.circular(2),
                           ),
                         ),
@@ -349,7 +341,7 @@ class _HeroState extends State<_Hero> {
   }
 }
 
-/// Navy-to-teal wave rising on the right, as in the design.
+/// Blue water wave rising on the right, as in the design.
 class _HeroWave extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
@@ -361,13 +353,13 @@ class _HeroWave extends CustomPainter {
       ..lineTo(w, h)
       ..lineTo(0, h)
       ..close();
-    canvas.drawPath(light, Paint()..color = AppColors.sky.withValues(alpha: 0.35));
+    canvas.drawPath(light, Paint()..color = AppColors.sky.withValues(alpha: 0.18));
     final dark = Path()
-      ..moveTo(w * 0.2, h)
-      ..cubicTo(w * 0.5, h * 0.9, w * 0.7, h * 0.25, w, h * 0.0)
+      ..moveTo(w * 0.62, h)
+      ..cubicTo(w * 0.76, h * 0.92, w * 0.84, h * 0.35, w, h * 0.0)
       ..lineTo(w, h)
       ..close();
-    canvas.drawPath(dark, Paint()..shader = const LinearGradient(colors: [AppColors.teal, AppColors.secondary]).createShader(Offset.zero & size));
+    canvas.drawPath(dark, Paint()..shader = const LinearGradient(colors: [AppColors.blue, AppColors.primaryDark]).createShader(Offset.zero & size));
   }
 
   @override

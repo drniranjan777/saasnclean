@@ -1,11 +1,11 @@
-# NClean User App (Flutter): development plan
+# The Laundry Store user app (Flutter): development plan
 
-The customer app for NClean, a premium ironing and laundry service with doorstep pickup and delivery. Customers sign in with their mobile number and an OTP, choose clothes, book a pickup slot, pay, and track the order until it is delivered.
+The customer app for The Laundry Store, a premium ironing and laundry service with doorstep pickup and delivery. Customers sign in with their mobile number and an OTP, choose clothes, book a pickup slot, pay, and track the order until it is delivered.
 
 - **Folder:** `laundry-user-app/`. The Flutter project is created here in Phase 0.
 - **Backend:** `laundry-backend` (Node/Express + Postgres). The app uses the public API under `/api/v1`.
 - **Designs available:** splash, onboarding, sign-in (with the invalid-number error), and choose location (pincode or current location). They are in `Screens/`. Every other screen follows the same style until designs arrive.
-- **Brand (2026-10-18): NClean.** The colours come from the logo: teal `#00857A` for the main buttons (a deeper shade of the logo teal `#05AB9C`, so white text is readable), navy `#062C5A` for text and accents, and the wave colours blue `#007BCA` and sky `#02BEFC`. The admin panel uses the same colours.
+- **Brand (2026-12-24): The Laundry Store** (Dry Cleaning | Wash | Laundry | Iron; was NClean). Blue `#0B44A8`, navy `#0A1C56`, orange `#FF6000`, sky `#00B4FA`, the same palette as the owner app.
 
 ---
 
@@ -153,7 +153,7 @@ Each phase ends with a build that can be installed on a phone and demoed. The ti
 
 ### Phase 4: Orders, tracking & notifications (≈ 1.5 weeks) — orders done, notifications open
 
-> **Done (2026-10-18), account features.** All four "Soon" items on the Account tab now work, styled after the `Screens/` board in the NClean colours.
+> **Done (2026-10-18), account features.** All four "Soon" items on the Account tab now work, styled after the `Screens/` board in the brand colours.
 > - **My orders.** Ongoing / Completed / Cancelled tabs. Each card shows the order number, date, items, total and a status chip, plus the pickup slot (or the expected delivery once it's picked up).
 > - **Order details.**
 >   - A status header and a tracker. The tracker shows each step with when it happened, plus any missed pickup / delivery attempt with its reason.

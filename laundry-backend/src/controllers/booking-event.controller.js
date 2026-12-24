@@ -11,7 +11,7 @@ const FAILURE_TYPES = ['pickup_failed', 'delivery_failed'];
  * GET /api/v1/admin/bookings/:id/events
  * An order's history for store staff, newest first: driver actions from the driver app (status changes with
  * piece count / note / proof photo, failed attempts with a reason, cash collected) plus staff status changes
- * and driver assignment. Branch managers only see their own store's orders.
+ * driver assignment and date changes (rescheduled). Branch users only see their own store's orders.
  */
 const getBookingEvents = async (req, res, next) => {
   try {
@@ -59,6 +59,7 @@ const getBookingEvents = async (req, res, next) => {
         amount: e.amount === null ? null : Number(e.amount),
         itemCount: e.itemCount,
         receiverName: e.receiverName,
+        details: e.details ?? null, // structured extras, e.g. rescheduled: { from, to }; receiving differences
         createdAt: e.created_at,
         actor: e.actor ? { id: e.actor.id, name: e.actor.name, role: e.actor.role } : null,
         partner: e.partner ? { id: e.partner.id, name: e.partner.name, phone: e.partner.phone } : null,

@@ -34,10 +34,10 @@ enum OrderStatus {
   bool get isCompleted => this == delivered || this == collected;
 
   Color get color => switch (this) {
-        delivered || collected => const Color(0xFF16A34A),
+        delivered || collected => AppColors.success,
         cancelled => AppColors.error,
-        pending => const Color(0xFFB45309),
-        outForDelivery || ready || readyForPickup => AppColors.blue,
+        pending => AppColors.warning,
+        outForDelivery || ready || readyForPickup => AppColors.skyDeep,
         _ => AppColors.primary,
       };
 
@@ -52,7 +52,7 @@ enum OrderStatus {
 }
 
 class OrderLine {
-  const OrderLine({required this.name, required this.quantity, required this.price, required this.lineTotal, this.itemId, this.color, this.size, this.note});
+  const OrderLine({required this.name, required this.quantity, required this.price, required this.lineTotal, this.itemId, this.color, this.size, this.note, this.serviceName});
 
   final String? itemId; // null for custom store items
   final String name;
@@ -62,6 +62,9 @@ class OrderLine {
   final String? color;
   final String? size;
   final String? note;
+
+  /// "Dry Cleaning"; null for the default service, in the orders list, and from a server that doesn't send it
+  final String? serviceName;
 
   String get options => [color, size].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
 
@@ -74,6 +77,7 @@ class OrderLine {
         color: json['color'] as String?,
         size: json['size'] as String?,
         note: json['itemNote'] as String?,
+        serviceName: switch (json['serviceName']) { final String s when s.trim().isNotEmpty => s.trim(), _ => null },
       );
 }
 
@@ -171,6 +175,14 @@ class Order {
   final OrderAddress? address; // detail only
   final List<TimelineEvent> timeline; // detail only
 
+  /// Tracker steps that apply to this order
+  List<OrderStatus> get steps => isStoreOrder
+      ? OrderStatus.storeSteps
+      : (status == OrderStatus.readyForPickup || status == OrderStatus.collected ? OrderStatus.collectionSteps : OrderStatus.trackerSteps);
+
+  /// Where the order is in [steps]
+  int get stepIndex => status == OrderStatus.pending ? 0 : steps.indexOf(status).clamp(0, steps.length - 1);
+
   int get itemCount => lines.fold(0, (sum, l) => sum + l.quantity);
 
   /// A bulk pickup that hasn't been counted and billed yet
@@ -185,13 +197,18 @@ class Order {
   bool get canCancel => !isStoreOrder && (status == OrderStatus.pending || status == OrderStatus.confirmed);
 
   /// Items that can go back into the cart (custom store items have no catalogue id; bulk pickups are booked again
-  /// with Schedule Pickup, not through the cart)
-  List<OrderLine> get reorderable => isBulkPickup ? const [] : lines.where((l) => l.itemId != null).toList();
+  /// with Schedule Pickup, not through the cart). The cart has no service: a Dry Cleaning line would come back as
+  /// the default service at its price, so those lines stay out too.
+  List<OrderLine> get reorderable => isBulkPickup ? const [] : lines.where((l) => l.itemId != null && l.serviceName == null).toList();
+
+  /// Services of the catalogue items Reorder leaves out, to tell the customer ("Dry Cleaning")
+  List<String> get servicesNotReordered =>
+      isBulkPickup ? const [] : {for (final l in lines) if (l.itemId != null) ?l.serviceName}.toList();
 
   String get paymentLabel {
     final method = switch (paymentMethod) {
       'cod' => 'Cash on delivery',
-      'wallet' => 'NClean wallet',
+      'wallet' => 'Wallet',
       'upi' => 'UPI',
       'card' => 'Card',
       'cash' => 'Cash',
@@ -305,5 +322,15 @@ class OrdersController extends AsyncNotifier<OrderPage> {
 }
 
 final ordersProvider = AsyncNotifierProvider.autoDispose<OrdersController, OrderPage>(OrdersController.new);
+
+/// The latest orders, for the live-order and order-again cards on Home. A failure just hides those cards.
+/// Separate from [ordersProvider] so that My orders still loads fresh each time it opens.
+final recentOrdersProvider = FutureProvider.autoDispose<List<Order>>((ref) async {
+  try {
+    return (await ref.watch(ordersRepositoryProvider).list(limit: 10)).orders;
+  } catch (_) {
+    return const [];
+  }
+});
 
 final orderDetailProvider = FutureProvider.autoDispose.family<Order, String>((ref, id) => ref.watch(ordersRepositoryProvider).detail(id));

@@ -12,6 +12,7 @@ import '../../location/data/location_repository.dart';
 import '../../orders/data/orders_repository.dart';
 import '../../subscriptions/data/subscriptions_repository.dart';
 import '../../wallet/data/wallet_repository.dart';
+import '../../../core/theme/brand_text.dart';
 
 /// Account tab: profile, quick tiles (wallet, orders, membership) and the menus.
 class AccountScreen extends ConsumerWidget {
@@ -50,7 +51,7 @@ class AccountScreen extends ConsumerWidget {
     final orders = ref.watch(ordersProvider).value?.orders;
     final ongoing = orders?.where((o) => o.status.isActive).length;
     final membership = ref.watch(mySubscriptionProvider).value;
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final initial = (user?.firstName.isNotEmpty ?? false) ? user!.firstName[0].toUpperCase() : '?';
 
     return Scaffold(
@@ -178,7 +179,7 @@ class AccountScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 16),
-            Center(child: Text('NClean ${Env.appVersion}', style: text.bodySmall?.copyWith(color: AppColors.textMuted))),
+            Center(child: Text('${Env.appName} ${Env.appVersion}', style: text.bodySmall?.copyWith(color: AppColors.textMuted))),
           ],
         ),
       ),
@@ -196,7 +197,7 @@ class _QuickTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return AppCard(
       onTap: onTap,
       padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
@@ -219,7 +220,7 @@ class _GroupTitle extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
         child: Text(title.toUpperCase(),
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(color: AppColors.textMuted, letterSpacing: 1, fontWeight: FontWeight.w700)),
+            style: Theme.of(context).textTheme.branded.labelMedium?.copyWith(color: AppColors.textMuted, letterSpacing: 1, fontWeight: FontWeight.w700)),
       );
 }
 
@@ -233,7 +234,7 @@ class _MenuRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       leading: Container(

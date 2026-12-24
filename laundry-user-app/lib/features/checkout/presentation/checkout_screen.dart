@@ -14,6 +14,7 @@ import '../../cart/data/cart_repository.dart';
 import '../../wallet/data/wallet_repository.dart';
 import '../data/checkout_repository.dart';
 import '../data/razorpay_checkout.dart';
+import '../../../core/theme/brand_text.dart';
 
 /// Schedule pickup: address → date & slot (capacity of the store serving that address) → promo →
 /// payment → disclaimer → place order (POST /bookings/confirm, then Razorpay for UPI / card).
@@ -159,7 +160,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final cart = ref.watch(checkoutCartProvider(_address!.id));
     final disclaimer = ref.watch(disclaimerProvider).value;
     final balance = ref.watch(walletBalanceProvider).value ?? 0;
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Schedule pickup')),
@@ -231,7 +232,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     title: 'Offer code',
                     child: _promo != null
                         ? Row(children: [
-                            const Icon(Icons.local_offer_outlined, color: Color(0xFF16A34A)),
+                            const Icon(Icons.local_offer_outlined, color: AppColors.success),
                             const SizedBox(width: 8),
                             Expanded(child: Text('${_promo!.code} applied · you save ${rupees(_promo!.discount)}', style: text.bodyMedium)),
                             TextButton(onPressed: () => setState(() => _promo = null), child: const Text('Remove')),
@@ -318,7 +319,7 @@ class _NoAddress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return Scaffold(
       appBar: AppBar(title: const Text('Schedule pickup')),
       body: Center(
@@ -354,7 +355,7 @@ class _Section extends StatelessWidget {
       decoration: BoxDecoration(border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(16)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Expanded(child: Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700))),
+          Expanded(child: Text(title, style: Theme.of(context).textTheme.branded.titleSmall?.copyWith(fontWeight: FontWeight.w700))),
           ?trailing,
         ]),
         const SizedBox(height: 6),
@@ -376,7 +377,7 @@ class _SlotPicker extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dates = ref.watch(pickupDatesProvider);
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return dates.when(
       loading: () => const LinearProgressIndicator(),
       error: (e, _) => Text('$e'),
@@ -390,10 +391,10 @@ class _SlotPicker extends ConsumerWidget {
                 label: Text(d.display),
                 selected: d.date == current,
                 showCheckmark: false,
-                selectedColor: AppColors.secondary,
+                selectedColor: AppColors.primary,
                 backgroundColor: Colors.white,
                 labelStyle: TextStyle(color: d.date == current ? Colors.white : AppColors.text),
-                shape: StadiumBorder(side: BorderSide(color: d.date == current ? AppColors.secondary : AppColors.border)),
+                shape: StadiumBorder(side: BorderSide(color: d.date == current ? AppColors.primary : AppColors.border)),
                 onSelected: (_) => onDate(d.date),
               ),
           ]),
@@ -424,7 +425,7 @@ class _SlotTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final full = !slot.available;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -445,7 +446,7 @@ class _SlotTile extends StatelessWidget {
               Expanded(child: Text(slot.label, style: text.bodyLarge?.copyWith(color: full ? AppColors.textMuted : null))),
               Text(
                 full ? 'Full' : (slot.remaining <= 3 ? '${slot.remaining} left' : 'Available'),
-                style: text.bodySmall?.copyWith(color: full ? AppColors.error : (slot.remaining <= 3 ? const Color(0xFFB45309) : const Color(0xFF16A34A))),
+                style: text.bodySmall?.copyWith(color: full ? AppColors.error : (slot.remaining <= 3 ? AppColors.warning : AppColors.success)),
               ),
             ]),
           ),
@@ -467,7 +468,7 @@ class _PaymentOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final icon = switch (method) {
       PaymentMethod.cod => Icons.payments_outlined,
       PaymentMethod.wallet => Icons.account_balance_wallet_outlined,
@@ -512,10 +513,10 @@ class _DisclaimerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: AppColors.primaryTint, borderRadius: BorderRadius.circular(16)),
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
@@ -551,7 +552,7 @@ class _BillBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     Widget row(String l, String v, {Color? color, bool bold = false}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Row(children: [
@@ -572,8 +573,8 @@ class _BillBar extends StatelessWidget {
             cart.deliveryFee == 0 ? 'Free' : rupees(cart.deliveryFee),
           ),
           if (memberDiscount > 0)
-            row('${cart.membership?.planName ?? 'Member'} discount', '- ${rupees(memberDiscount)}', color: const Color(0xFF16A34A)),
-          if (promoDiscount > 0) row('Offer', '- ${rupees(promoDiscount)}', color: const Color(0xFF16A34A)),
+            row('${cart.membership?.planName ?? 'Member'} discount', '- ${rupees(memberDiscount)}', color: AppColors.success),
+          if (promoDiscount > 0) row('Offer', '- ${rupees(promoDiscount)}', color: AppColors.success),
           const Divider(height: 14),
           row('Total', rupees(total), bold: true),
           const SizedBox(height: 10),

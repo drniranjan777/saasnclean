@@ -1,333 +1,285 @@
-import { useState, useEffect } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
-import api from '../api/axios';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { TbClipboardCheck, TbWashMachine, TbShoppingBagCheck, TbPlus, TbRefresh, TbArrowRight } from 'react-icons/tb';
+import api from '../api/axios';
+import { useAuth } from '../hooks/useAuth';
 import { useLocations } from '../context/LocationContext';
-import { ConfirmDeliveredDialog, ConfirmCollectedDialog, ReasonDialog, OrderHistoryModal } from '../components/OrderWorkflow';
-import { STATUS_ORDER, TRANSITIONS, statusLabel, statusBadge, needsReason, formatDateTime, formatDate } from '../utils/orderStatus';
+import { useNewOrders } from '../context/NewOrdersContext';
+import { can, isBranchRole } from '../utils/roles';
+import BoardCard from './orders/BoardCard';
+import { TypeSwitch, StageTabs, SearchBox, STAGE_PANEL_ID, stageTabId } from './orders/BoardControls';
+import { useOrderWorkflow, OrderDialogs } from './orders/useOrderWorkflow';
+import { BOARD_COLUMNS, FINISHED, columnForLegacy, validDay } from './orders/helpers';
 
-const PAYMENT_LABELS = { paid: 'Paid', pending: 'Payment pending', failed: 'Payment failed', refunded: 'Refunded' };
-const METHOD_LABELS = { cod: 'Cash', upi: 'UPI', card: 'Card', wallet: 'Wallet' };
+const REFRESH_MS = 30 * 1000;
+const COLUMN_LIMIT = 100; // the most the list API returns in one go
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// How each stage looks (icon and colours from the design)
+const STAGE_LOOK = {
+  start: { icon: TbClipboardCheck, iconClass: 'text-amber-500', pill: 'bg-amber-100 text-amber-700' },
+  progress: { icon: TbWashMachine, iconClass: 'text-blue-500', pill: 'bg-blue-100 text-blue-700' },
+  ready: { icon: TbShoppingBagCheck, iconClass: 'text-green-600', pill: 'bg-green-100 text-green-700' },
+};
+
+// Four cards in a row from 1280 px, three on a small laptop, two on a tablet. grid-cols-1 (minmax(0, 1fr)): without it
+// the phone's one column grows to its widest card
+const CARD_GRID = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 xl:gap-4';
+
+/**
+ * Old Orders links for finished orders (?tab=completed|cancelled, ?status=delivered|collected|cancelled) now open
+ * History, with the same search and dates. Returns the History address, or '' to stay on the board.
+ */
+const historyLinkFor = (params) => {
+  const tab = params.get('tab') || '';
+  const status = params.get('status') || '';
+  if (!['completed', 'cancelled'].includes(tab) && !FINISHED.includes(status)) return '';
+  const next = new URLSearchParams();
+  ['q', 'from', 'to', 'type', 'payment', 'open'].forEach((k) => { if (params.get(k)) next.set(k, params.get(k)); });
+  const day = validDay(params.get('date')); // the dashboard's old one-day link
+  if (day && !next.get('from') && !next.get('to')) { next.set('from', day); next.set('to', day); }
+  if (FINISHED.includes(status)) next.set('status', status);
+  else next.set('tab', tab);
+  return `/history?${next}`;
+};
 
 export default function BookingsPage() {
-  const { locations, isManager } = useLocations();
-  const storeName = (id) => locations.find(l => l.id === id)?.name;
-  const [bookings, setBookings] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
+  const [searchParams] = useSearchParams();
+  const toHistory = historyLinkFor(searchParams);
+  if (toHistory) return <Navigate to={toHistory} replace />;
+  return <OrdersBoard />;
+}
 
-  // Filters live in the address (?status=&type=&payment=&method=&date=&page=), so dashboard cards can link
-  // straight to a filtered list and the list survives a reload
+/**
+ * The Orders board: open orders in three tabs (To start, In progress, Ready), four cards in a row on desktop, each card
+ * with its one main step.
+ * Filters live in the address (?type=, ?stage=start|progress|ready, ?q=), so the bell, the search and other pages can
+ * link to it; ?open=<id> opens an order's details. The board reloads every 30 s while it's on screen and when the tab comes back into view.
+ */
+function OrdersBoard() {
+  const { user } = useAuth();
+  const role = user?.role;
+  const { locations, current } = useLocations();
+  const bound = isBranchRole(role); // works at one store
+  const newOrders = useNewOrders();
+  const storeName = useCallback((id) => locations.find(l => l.id === id)?.name, [locations]);
+  const showStore = !bound && !current; // the owner on "All stores": say which store each order is at
+
+  // ---- Filters in the address ----
   const [searchParams, setSearchParams] = useSearchParams();
-  const filter = searchParams.get('status') || '';
-  const typeFilter = searchParams.get('type') || ''; // '', 'online', 'offline'
-  const payment = searchParams.get('payment') || '';
-  const method = searchParams.get('method') || '';
-  const date = searchParams.get('date') || '';
-  const page = Math.max(1, Number(searchParams.get('page')) || 1);
-  const setParam = (key, value) => {
-    const next = new URLSearchParams(searchParams);
-    if (value) next.set(key, value); else next.delete(key);
-    if (key !== 'page') next.delete('page');
-    setSearchParams(next);
-  };
-  const setPage = (n) => setParam('page', n > 1 ? String(n) : '');
+  const paramsRef = useRef(searchParams);
+  paramsRef.current = searchParams;
+  /** Change some filters, starting from the latest address (safe from timers and several calls in a row) */
+  const update = useCallback((patch, opts) => {
+    const next = new URLSearchParams(paramsRef.current);
+    Object.entries(patch).forEach(([k, v]) => { if (v) next.set(k, String(v)); else next.delete(k); });
+    paramsRef.current = next;
+    setSearchParams(next, opts);
+  }, [setSearchParams]);
+  const get = (k) => searchParams.get(k) || '';
+  const type = ['online', 'offline'].includes(get('type')) ? get('type') : '';
+  const q = get('q').trim().slice(0, 100);
+  const openId = get('open');
 
-  // One list for online and store orders, filtered and paged by the API
-  const fetchBookings = async () => {
-    setLoading(true);
+  // ---- Data: one list per stage (all three, so that a tab opens at once), plus the counts ----
+  const baseParams = useMemo(() => ({ search: q || undefined, orderType: type || undefined }), [q, type]);
+  const [cols, setCols] = useState(() => Object.fromEntries(BOARD_COLUMNS.map(c => [c.key, { rows: [], total: 0, error: '', loaded: false }])));
+  const [loading, setLoading] = useState(true);
+  const [counts, setCounts] = useState(null);
+  const [updatedAt, setUpdatedAt] = useState(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  // Only the newest answer of each kind is used (typing and the live refresh can overlap)
+  const seq = useRef({ cols: 0, counts: 0 });
+  const shownKey = useRef(''); // which filters the cards on screen are for
+  const loadColumns = useCallback(async ({ silent = false } = {}) => {
+    const n = ++seq.current.cols;
+    const key = JSON.stringify(baseParams);
+    if (!silent) setLoading(true);
+    const answers = await Promise.allSettled(BOARD_COLUMNS.map(c => api.get('/bookings', {
+      params: { ...baseParams, status: c.statuses.join(','), limit: COLUMN_LIMIT, page: 1 },
+    })));
+    if (n !== seq.current.cols) return;
+    const sameView = shownKey.current === key;
+    setCols(prev => Object.fromEntries(BOARD_COLUMNS.map((c, i) => {
+      const a = answers[i];
+      if (a.status === 'fulfilled') return [c.key, { rows: a.value.data?.bookings || [], total: a.value.data?.total ?? 0, error: '', loaded: true }];
+      // A failed background refresh keeps what's shown
+      if (silent && sameView && prev[c.key].loaded) return [c.key, prev[c.key]];
+      return [c.key, { rows: [], total: 0, error: a.reason?.message || 'Could not load these orders', loaded: false }];
+    })));
+    if (answers.some(a => a.status === 'fulfilled')) { shownKey.current = key; setUpdatedAt(new Date()); }
+    setLoading(false);
+  }, [baseParams]);
+
+  const loadCounts = useCallback(async () => {
+    const n = ++seq.current.counts;
     try {
-      const res = await api.get('/bookings', {
-        params: {
-          page,
-          limit: 15,
-          status: filter || undefined,
-          orderType: typeFilter || undefined,
-          paymentStatus: payment || undefined,
-          paymentMethod: method || undefined,
-          dateFrom: date || undefined,
-          dateTo: date || undefined,
-        },
-      });
-      setBookings(res.data?.bookings || []);
-      setTotal(res.data?.total ?? 0);
-      setTotalPages(Math.max(1, res.data?.totalPages || 1));
-    } catch (err) {
-      setBookings([]);
-      setTotal(0);
-      toast.error(err.message || 'Could not load orders');
-    } finally {
-      setLoading(false);
+      const res = await api.get('/admin/bookings/status-counts', { params: baseParams });
+      if (n === seq.current.counts) setCounts(res.data || null);
+    } catch {
+      if (n === seq.current.counts) setCounts(null);
     }
-  };
+  }, [baseParams]);
 
-  useEffect(() => { fetchBookings(); }, [page, filter, typeFilter, payment, method, date]);
+  useEffect(() => { loadColumns(); }, [loadColumns]);
+  useEffect(() => { loadCounts(); }, [loadCounts]);
 
-  // Filters that come from a dashboard link and have no control of their own: shown as removable chips
-  const chips = [
-    payment && { key: 'payment', label: PAYMENT_LABELS[payment] || payment },
-    method && { key: 'method', label: `Paid by ${METHOD_LABELS[method] || method}` },
-    date && { key: 'date', label: `Placed ${formatDate(`${date}T00:00:00`)}` },
-  ].filter(Boolean);
+  // ---- Order popup, step dialogs and status moves (shared with History) ----
+  const refreshRef = useRef(null);
+  const wf = useOrderWorkflow({ role, refreshRef });
+  const { retryDrivers, setSelected } = wf;
+  // changed: an order was just changed here, so a tab ringing for new orders looks again too
+  const refreshAll = useCallback((changed) => Promise.all([
+    loadColumns({ silent: true }), loadCounts(), changed ? newOrders.ordersChanged?.() : newOrders.refresh?.(), retryDrivers(),
+  ]), [loadColumns, loadCounts, newOrders, retryDrivers]);
+  refreshRef.current = refreshAll;
 
-  const [drivers, setDrivers] = useState([]);
+  // Live: refresh every 30 s while the page is in view, and on coming back to the tab; dates re-check each minute
   useEffect(() => {
-    api.get('/admin/delivery-boys').then(res => setDrivers((res.data || []).filter(d => d.isActive))).catch(() => {});
+    let last = Date.now();
+    const tick = () => {
+      // Coming back to the tab fires both "visible" and "focus": one reload is enough
+      if (document.visibilityState !== 'visible' || Date.now() - last < 2000) return;
+      last = Date.now();
+      refreshRef.current?.();
+    };
+    const id = setInterval(tick, REFRESH_MS);
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('focus', tick);
+    const clock = setInterval(() => setNow(Date.now()), 60 * 1000);
+    return () => {
+      clearInterval(id);
+      clearInterval(clock);
+      document.removeEventListener('visibilitychange', tick);
+      window.removeEventListener('focus', tick);
+    };
   }, []);
-  const [dialog, setDialog] = useState(null); // { kind, booking, to? }
-  const afterDialog = () => { setDialog(null); setSelectedOrder(null); fetchBookings(); };
 
-  // Delivered / collected are confirmed in a dialog; cancelling and sending back ask for a reason
-  const updateStatus = async (booking, status) => {
-    if (status === booking.status) return;
-    if (status === 'delivered') return setDialog({ kind: 'deliver', booking });
-    if (status === 'collected') return setDialog({ kind: 'collect', booking });
-    if (needsReason(booking.status, status)) return setDialog({ kind: 'reason', booking, to: status });
-    try {
-      await api.patch(`/bookings/${booking.id}/status`, { status });
-      toast.success(`Moved to ${statusLabel(status)}`);
-      fetchBookings();
-    } catch (err) {
-      toast.error(err.message || 'Failed to update status');
-    }
+  // ?open=<id> (a pick in the bell or a link): show that order, then drop it from the address
+  const openSeq = useRef(0);
+  useEffect(() => {
+    if (!openId) return;
+    const n = ++openSeq.current;
+    update({ open: '' }, { replace: true });
+    if (!UUID.test(openId)) { toast.error('Order not found'); return; }
+    api.get(`/bookings/${openId}`)
+      .then((res) => { if (n === openSeq.current && res.data) setSelected(res.data); })
+      .catch((err) => { if (n === openSeq.current) toast.error(err.message || 'Order not found'); });
+  }, [openId, update, setSelected]);
+
+  // Old tab / status links (?tab=new from the bell, ?status=ready…) choose the stage that holds them
+  const legacyStage = columnForLegacy(get('tab'), get('status'));
+  const hasLegacy = Boolean(get('tab') || get('status'));
+  useEffect(() => {
+    if (hasLegacy) update({ tab: '', status: '', ...(legacyStage && { stage: legacyStage }) }, { replace: true });
+  }, [hasLegacy, legacyStage, update]);
+
+  // The open tab: the one in the address; without one, To start, or for a search (a pick in the bell or the header's
+  // search) the first tab with a match, so the order looked for is on screen
+  const stage = (BOARD_COLUMNS.find(c => c.key === get('stage')) || (q && BOARD_COLUMNS.find(c => cols[c.key].total > 0)) || BOARD_COLUMNS[0]).key;
+  const shown = BOARD_COLUMNS.find(c => c.key === stage);
+  const col = cols[stage];
+  /** Open a tab from a button that goes away when pressed: the focus moves to the tab */
+  const openStage = (key) => {
+    update({ stage: key });
+    document.getElementById(stageTabId(key))?.focus({ preventScroll: true });
   };
 
-  const [selectedOrder, setSelectedOrder] = useState(null);
-  const [moveTo, setMoveTo] = useState('');
-  const viewOrder = (order) => { setSelectedOrder(order); setMoveTo(''); };
-
-  // Admins can hand an online order to another store (store bills stay where they were billed)
-  const moveOrder = async () => {
-    try {
-      const res = await api.patch(`/admin/bookings/${selectedOrder.id}/location`, { locationId: moveTo });
-      toast.success(res.message || 'Order moved');
-      setSelectedOrder({ ...selectedOrder, locationId: res.data.locationId, driverId: res.data.driverId });
-      setMoveTo('');
-      fetchBookings();
-    } catch (err) {
-      toast.error(err.message || 'Failed to move order');
-    }
+  const onSearch = useCallback((next, opts) => update({ q: next }, opts), [update]);
+  const colCount = (c) => {
+    if (counts?.counts) return c.statuses.reduce((n, s) => n + (counts.counts[s] || 0), 0);
+    return cols[c.key].loaded ? cols[c.key].total : null;
+  };
+  const seeAll = (c) => {
+    const p = new URLSearchParams({ status: c.statuses.join(',') });
+    if (type) p.set('type', type);
+    if (q) p.set('q', q);
+    return `/history?${p}`;
   };
 
   return (
     <div>
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-        <h2 className="text-2xl font-bold text-gray-800">Orders</h2>
-        <div className="flex gap-2">
-          <div className="flex bg-gray-100 rounded-lg p-0.5">
-            {[{ value: '', label: 'All' }, { value: 'online', label: 'Online' }, { value: 'offline', label: 'Offline' }].map(t => (
-              <button key={t.value} onClick={() => setParam('type', t.value)}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${typeFilter === t.value ? 'bg-white shadow-sm text-secondary' : 'text-gray-500'}`}>
-                {t.label}
+      {/* Title, Online / Offline, search, new order: one row on desktop (as in the design); on phones the title and
+          New order share the first row, then the switch, then a full-width search. On desktop the search takes the
+          room left over (12rem to 20/24rem), so New order stays on the row from 1024px */}
+      <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-5 gap-y-3 mb-4">
+        <div className="order-1 flex items-center gap-1.5 sm:gap-2">
+          <h1 className="text-xl sm:text-[22px] font-extrabold text-secondary tracking-tight leading-none whitespace-nowrap">Open orders</h1>
+          <button type="button" onClick={() => refreshAll()} aria-label="Refresh the orders"
+            title={updatedAt ? `Updated ${updatedAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} · refresh now` : 'Refresh now'}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-secondary hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60">
+            <TbRefresh className={`w-5 h-5 ${loading ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" />
+          </button>
+        </div>
+        <TypeSwitch compact value={type} onChange={(v) => update({ type: v })} className="order-3 sm:order-2" />
+        <SearchBox compact value={q} onSearch={onSearch} className="order-4 basis-full lg:order-3 lg:flex-1 lg:min-w-[12rem] lg:max-w-[20rem] xl:max-w-[24rem] lg:ml-auto" />
+        {can(role, 'orders.create') && (
+          <Link to="/pos" className="order-2 sm:order-3 lg:order-4 ml-auto lg:ml-0 h-10 px-3.5 sm:px-4 inline-flex items-center gap-1.5 rounded-xl bg-primary hover:bg-primary-dark text-white text-sm font-bold shadow-sm whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2">
+            <TbPlus className="w-5 h-5" strokeWidth={2.6} aria-hidden="true" /><span>New order</span>
+          </Link>
+        )}
+      </div>
+
+      {q && (
+        <p className="mb-4 text-sm text-slate-500">
+          Open orders matching “{q}”.{' '}
+          <Link to={`/history?tab=all&q=${encodeURIComponent(q)}${type ? `&type=${type}` : ''}`} className="inline-flex items-center gap-1 text-secondary font-medium hover:underline">
+            Finished orders are in History<TbArrowRight className="w-4 h-4" aria-hidden="true" />
+          </Link>
+        </p>
+      )}
+
+      <div aria-live="polite" className="sr-only">
+        {loading ? '' : BOARD_COLUMNS.map(c => `${c.title}: ${colCount(c) ?? 0}`).join(', ')}
+      </div>
+
+      <StageTabs value={stage} onChange={(v) => update({ stage: v })} className="mb-4"
+        stages={BOARD_COLUMNS.map(c => ({ key: c.key, title: c.title, count: colCount(c), look: STAGE_LOOK[c.key] }))} />
+
+      {/* The chosen tab's orders */}
+      <section role="tabpanel" id={STAGE_PANEL_ID} aria-labelledby={stageTabId(stage)} className="min-w-0">
+        {loading && !col.loaded && !col.error ? (
+          <div className={CARD_GRID} aria-hidden="true">
+            {[0, 1, 2, 3].map(i => <div key={i} className="h-64 bg-white rounded-xl border border-slate-200 motion-safe:animate-pulse" />)}
+          </div>
+        ) : col.error ? (
+          <div className="bg-white rounded-xl border border-slate-200 p-6 text-center">
+            <p className="text-slate-700 font-medium">Couldn't load these orders</p>
+            <p className="text-sm text-slate-500 mt-1">{col.error}</p>
+            <button type="button" onClick={() => loadColumns()} className="mt-3 px-4 py-2 rounded-lg text-sm font-semibold bg-primary text-white hover:bg-primary-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2">Try again</button>
+          </div>
+        ) : col.rows.length === 0 ? (
+          <div className="rounded-xl border-2 border-dashed border-slate-200 px-6 py-6 text-center">
+            <p className="text-sm text-slate-500 font-medium">{q ? `Nothing in ${shown.title} matches “${q}”` : shown.empty}</p>
+            {/* A search with no match in this tab: say which other tab has some */}
+            {q && BOARD_COLUMNS.filter(o => o.key !== stage && colCount(o) > 0).map(o => (
+              <button key={o.key} type="button" onClick={() => openStage(o.key)} className="mt-1 mx-2 text-sm font-semibold text-primary-dark hover:underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60">
+                Show {colCount(o)} in {o.title}
               </button>
             ))}
+            {stage === 'start' && !q && <p className="text-sm text-slate-400 mt-1">New app orders appear here as they come in.</p>}
           </div>
-          <select value={filter} onChange={(e) => setParam('status', e.target.value)} className="px-3 py-2 border rounded-lg text-sm">
-            <option value="">All Status</option>
-            {STATUS_ORDER.map(s => <option key={s} value={s}>{statusLabel(s)}</option>)}
-          </select>
-        </div>
-      </div>
-
-      {chips.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 -mt-3 mb-4">
-          {chips.map(c => (
-            <span key={c.key} className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-secondary/10 text-secondary text-xs font-medium">
-              {c.label}
-              <button onClick={() => setParam(c.key, '')} className="w-4 h-4 rounded-full hover:bg-secondary/20 leading-none" aria-label={`Remove ${c.label} filter`}>×</button>
-            </span>
-          ))}
-          <button onClick={() => setSearchParams(new URLSearchParams())} className="text-xs text-gray-500 hover:text-gray-700 underline">Clear all</button>
-        </div>
-      )}
-
-      <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-gray-600 uppercase text-xs">
-              <tr>
-                <th className="px-4 py-3 text-left">Order #</th>
-                <th className="px-4 py-3 text-left">Customer</th>
-                <th className="px-4 py-3 text-left hidden sm:table-cell">Type</th>
-                {!isManager && <th className="px-4 py-3 text-left hidden md:table-cell">Store</th>}
-                <th className="px-4 py-3 text-left hidden md:table-cell">Order Date</th>
-                <th className="px-4 py-3 text-left hidden md:table-cell">Delivery Date</th>
-                <th className="px-4 py-3 text-left hidden lg:table-cell">Items</th>
-                <th className="px-4 py-3 text-left">Total</th>
-                <th className="px-4 py-3 text-left">Status</th>
-                <th className="px-4 py-3 text-left">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {loading ? (
-                <tr><td colSpan={10} className="px-4 py-8 text-center text-gray-400">Loading...</td></tr>
-              ) : bookings.length === 0 ? (
-                <tr><td colSpan={10} className="px-4 py-8 text-center text-gray-400">No orders found</td></tr>
-              ) : (
-                bookings.map((b) => (
-                  <tr key={b.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3 font-mono font-medium text-xs">{b.orderNumber}</td>
-                    <td className="px-4 py-3">
-                      <button onClick={() => viewOrder(b)} className="text-left hover:underline">
-                        <span className="font-medium text-xs text-blue-600">{b.customerName || '—'}</span>
-                        {b.customerPhone && <p className="text-[10px] text-gray-400">{b.customerPhone}</p>}
-                      </button>
-                    </td>
-                    <td className="px-4 py-3 hidden sm:table-cell">
-                      {b.orderType === 'offline' ? (
-                        <span className="px-2 py-0.5 bg-orange-50 text-orange-600 rounded-full text-xs">Offline</span>
-                      ) : (
-                        <span className="px-2 py-0.5 bg-blue-50 text-blue-600 rounded-full text-xs">Online</span>
-                      )}
-                    </td>
-                    {!isManager && <td className="px-4 py-3 hidden md:table-cell text-xs text-gray-600">{storeName(b.locationId) || <span className="text-gray-300">—</span>}</td>}
-                    <td className="px-4 py-3 hidden md:table-cell text-xs text-gray-500">{new Date(b.createdAt || b.created_at || b.pickupDate || Date.now()).toLocaleDateString('en-IN')}</td>
-                    <td className="px-4 py-3 hidden md:table-cell text-xs text-gray-500">{b.estimatedDeliveryDate || b.estimated_delivery_date || '—'}</td>
-                    <td className="px-4 py-3 hidden lg:table-cell">{b.items?.length || 0}</td>
-                    <td className="px-4 py-3 font-medium">₹{b.total}</td>
-                    <td className="px-4 py-3">
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${statusBadge(b.status)}`}>
-                        {statusLabel(b.status)}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      {(TRANSITIONS[b.status] || []).length > 0 ? (
-                        <select
-                          value={b.status}
-                          onChange={(e) => updateStatus(b, e.target.value)}
-                          className="text-xs border rounded px-2 py-1"
-                          aria-label={`Next step for order ${b.orderNumber}`}
-                        >
-                          <option value={b.status}>{statusLabel(b.status)}</option>
-                          {TRANSITIONS[b.status].map(s => (
-                            <option key={s} value={s}>
-                              {s === 'delivered' ? 'Confirm delivered…' : s === 'collected' ? 'Confirm collected…' : s === 'cancelled' ? 'Cancel…' : `→ ${statusLabel(s)}${needsReason(b.status, s) ? '…' : ''}`}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <button onClick={() => setDialog({ kind: 'history', booking: b })} className="text-xs text-secondary hover:underline">History</button>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="flex items-center justify-between px-4 py-3 border-t">
-          <button onClick={() => setPage(Math.max(1, page - 1))} disabled={page === 1} className="px-3 py-1 text-sm border rounded disabled:opacity-50">Previous</button>
-          <span className="text-sm text-gray-500">Page {page} of {totalPages} · {total} order{total === 1 ? '' : 's'}</span>
-          <button onClick={() => setPage(Math.min(totalPages, page + 1))} disabled={page >= totalPages} className="px-3 py-1 text-sm border rounded disabled:opacity-50">Next</button>
-        </div>
-      </div>
-
-      {/* Order Detail Modal */}
-      {selectedOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setSelectedOrder(null)}>
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-5 border-b sticky top-0 bg-white rounded-t-2xl">
-              <h3 className="font-bold text-lg">Order Details</h3>
-              <button onClick={() => setSelectedOrder(null)} className="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+        ) : (
+          <>
+            <div className={`${CARD_GRID} ${loading ? 'opacity-60' : ''}`}>
+              {col.rows.map(b => (
+                <BoardCard key={b.id} booking={b} now={now} role={role} storeName={storeName(b.locationId) || b.location?.name}
+                  showStore={showStore} busy={wf.busyIds.has(b.id)} onMove={wf.onMove} onDialog={wf.onDialog} onDetails={wf.onDetails} />
+              ))}
             </div>
-            <div className="p-5 space-y-4">
-              {/* Order Info */}
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div><span className="text-gray-400 text-xs block">Order #</span><span className="font-mono font-medium">{selectedOrder.orderNumber}</span></div>
-                <div><span className="text-gray-400 text-xs block">Invoice</span><span className="font-mono">{selectedOrder.invoiceNumber || '—'}</span></div>
-                <div><span className="text-gray-400 text-xs block">Type</span>
-                  {selectedOrder.orderType === 'offline' ? <span className="px-2 py-0.5 bg-orange-50 text-orange-600 rounded-full text-xs">Offline</span> : <span className="px-2 py-0.5 bg-blue-50 text-blue-600 rounded-full text-xs">Online</span>}
-                </div>
-                <div><span className="text-gray-400 text-xs block">Status</span>
-                  <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${statusBadge(selectedOrder.status)}`}>{statusLabel(selectedOrder.status)}</span>
-                </div>
-                <div><span className="text-gray-400 text-xs block">Order Date</span><span>{new Date(selectedOrder.createdAt || selectedOrder.created_at || Date.now()).toLocaleDateString('en-IN')}</span></div>
-                <div><span className="text-gray-400 text-xs block">Delivery Date</span><span>{selectedOrder.estimatedDeliveryDate || selectedOrder.estimated_delivery_date || '—'}</span></div>
-                <div className="col-span-2"><span className="text-gray-400 text-xs block">Store</span><span className="font-medium">{storeName(selectedOrder.locationId) || 'Not assigned'}</span></div>
-                {selectedOrder.deliveredAt && (
-                  <div className="col-span-2"><span className="text-gray-400 text-xs block">Delivered</span>
-                    <span>{formatDateTime(selectedOrder.deliveredAt)}{selectedOrder.receivedBy ? ` · received by ${selectedOrder.receivedBy}` : ''}{selectedOrder.driver ? ` · by ${selectedOrder.driver.name}` : ''}</span>
-                  </div>
-                )}
-                {selectedOrder.collectedAt && (
-                  <div className="col-span-2"><span className="text-gray-400 text-xs block">Collected</span>
-                    <span>{formatDateTime(selectedOrder.collectedAt)}{selectedOrder.collectedBy ? ` · by ${selectedOrder.collectedBy}` : ''}</span>
-                  </div>
-                )}
-              </div>
+            {col.total > col.rows.length && (
+              <p className="mt-4 text-sm text-slate-500 text-center">
+                Showing {col.rows.length} of {col.total} ·{' '}
+                <Link to={seeAll(shown)} className="font-semibold text-secondary hover:underline">see all</Link>
+              </p>
+            )}
+          </>
+        )}
+      </section>
 
-              <button onClick={() => setDialog({ kind: 'history', booking: selectedOrder })} className="w-full py-2 border rounded-lg text-sm text-secondary hover:bg-gray-50">
-                View order history
-              </button>
-              {selectedOrder.status !== 'cancelled' && (
-                <div className="grid grid-cols-2 gap-2">
-                  <Link to={`/billing/${selectedOrder.id}`} className="py-2 bg-secondary text-white rounded-lg text-sm text-center font-medium hover:bg-secondary-dark">Garments, invoice &amp; payments</Link>
-                  <Link to={`/receiving/${selectedOrder.id}`} className="py-2 border rounded-lg text-sm text-center text-secondary hover:bg-gray-50">{selectedOrder.verificationStatus ? 'Receiving record' : 'Receive at store'}</Link>
-                </div>
-              )}
-
-              {!isManager && selectedOrder.orderType !== 'offline' && (
-                <div className="flex items-center gap-2">
-                  <select value={moveTo} onChange={(e) => setMoveTo(e.target.value)} className="flex-1 px-3 py-2 border rounded-lg text-sm bg-white" aria-label="Move to store">
-                    <option value="">Move to another store…</option>
-                    {locations.filter(l => l.isActive && l.id !== selectedOrder.locationId).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-                  </select>
-                  <button onClick={moveOrder} disabled={!moveTo} className="px-3 py-2 bg-secondary text-white rounded-lg text-sm font-medium disabled:opacity-40">Move</button>
-                </div>
-              )}
-
-              {/* Customer */}
-              <div className="bg-gray-50 rounded-lg p-3">
-                <p className="text-xs text-gray-400 mb-1">Customer</p>
-                <p className="font-semibold">{selectedOrder.customerName || '—'}</p>
-                <p className="text-sm text-gray-500">{selectedOrder.customerPhone || '—'}</p>
-                {selectedOrder.customerNote && <p className="text-xs text-gray-400 mt-1 italic">Note: {selectedOrder.customerNote}</p>}
-              </div>
-
-              {/* Items */}
-              {selectedOrder.items?.length > 0 && (
-                <div>
-                  <p className="text-xs text-gray-400 mb-2">Items ({selectedOrder.items.length})</p>
-                  <div className="space-y-2">
-                    {selectedOrder.items.map((item, i) => (
-                      <div key={i} className="flex items-center justify-between px-3 py-2 bg-gray-50 rounded-lg text-sm">
-                        <div>
-                          <span className="font-medium">{item.name}</span>
-                          {item.garmentColor && <span className="ml-1 text-xs text-gray-400">({item.garmentColor})</span>}
-                          {item.itemNote && <p className="text-xs text-orange-500">⚠ {item.itemNote}</p>}
-                        </div>
-                        <div className="text-right">
-                          <span className="text-xs text-gray-500">×{item.quantity}</span>
-                          <span className="ml-2 font-medium">₹{item.lineTotal || item.line_total}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Payment */}
-              <div className="border-t pt-3 space-y-1 text-sm">
-                <div className="flex justify-between"><span className="text-gray-500">Subtotal</span><span>₹{selectedOrder.subtotal}</span></div>
-                {parseFloat(selectedOrder.discount) > 0 && <div className="flex justify-between"><span className="text-gray-500">Discount</span><span>-₹{selectedOrder.discount}</span></div>}
-                {parseFloat(selectedOrder.gstAmount || selectedOrder.gst_amount || 0) > 0 && <div className="flex justify-between"><span className="text-gray-500">GST ({selectedOrder.gstRate || selectedOrder.gst_rate}%)</span><span>₹{selectedOrder.gstAmount || selectedOrder.gst_amount}</span></div>}
-                <div className="flex justify-between font-bold text-lg border-t pt-2"><span>Total</span><span>₹{selectedOrder.total}</span></div>
-                <div className="flex justify-between text-xs text-gray-400 pt-1">
-                  <span>Payment: {selectedOrder.paymentMethodDetail || selectedOrder.payment_method_detail || selectedOrder.paymentMethod || '—'}</span>
-                  <span>{selectedOrder.paymentStatus === 'paid' || selectedOrder.payment_status === 'paid' ? '✓ Paid' : '⏳ Pending'}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {dialog?.kind === 'deliver' && <ConfirmDeliveredDialog booking={dialog.booking} drivers={drivers} onClose={() => setDialog(null)} onDone={afterDialog} />}
-      {dialog?.kind === 'collect' && <ConfirmCollectedDialog booking={dialog.booking} onClose={() => setDialog(null)} onDone={afterDialog} />}
-      {dialog?.kind === 'reason' && <ReasonDialog booking={dialog.booking} to={dialog.to} onClose={() => setDialog(null)} onDone={afterDialog} />}
-      {dialog?.kind === 'history' && <OrderHistoryModal booking={dialog.booking} onClose={() => setDialog(null)} />}
+      <OrderDialogs wf={wf} role={role} locations={locations} storeName={storeName} bound={bound} />
     </div>
   );
 }

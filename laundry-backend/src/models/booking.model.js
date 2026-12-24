@@ -86,13 +86,6 @@ const Booking = sequelize.define('Booking', {
     allowNull: true, // Shop location handling the order (from the pickup pincode, or the POS counter)
     field: 'location_id',
   },
-  // Owning vendor (tenant). Derived from the order's location by a model hook when
-  // not set, so vendor reports and settlements can scope by it. See models/index.js.
-  vendorId: {
-    type: DataTypes.UUID,
-    allowNull: true,
-    field: 'vendor_id',
-  },
   pickupDate: {
     type: DataTypes.DATEONLY,
     allowNull: true, // Nullable for offline orders
@@ -158,6 +151,13 @@ const Booking = sequelize.define('Booking', {
     type: DataTypes.DATEONLY,
     allowNull: true,
     field: 'estimated_delivery_date',
+  },
+  // Time the order is due on estimatedDeliveryDate: "HH:MM" (24-hour, India time), or null for the date only.
+  // Set by staff from the order card (PATCH /admin/bookings/:id/schedule).
+  dueTime: {
+    type: DataTypes.STRING(5),
+    allowNull: true,
+    field: 'due_time',
   },
   // standard: items chosen in the app; bulk_pickup: a scheduled pickup billed at the store after pickup
   bookingType: {

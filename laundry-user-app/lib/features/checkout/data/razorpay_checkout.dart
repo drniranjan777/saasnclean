@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 
+import '../../../core/config/env.dart';
 import '../../../core/network/api_exception.dart';
 import 'checkout_repository.dart';
 
@@ -19,7 +20,7 @@ class RazorpayCheckout {
     String? email,
   }) {
     if (!isSupported) {
-      return Future.error(ApiException('Online payment works in the NClean app on your phone.'));
+      return Future.error(ApiException('Online payment works in ${Env.appName} app on your phone.'));
     }
     final completer = Completer<({String orderId, String paymentId, String signature})>();
     final razorpay = Razorpay();
@@ -44,7 +45,7 @@ class RazorpayCheckout {
       'order_id': order.orderId,
       'amount': order.amountPaise,
       'currency': order.currency,
-      'name': 'NClean',
+      'name': Env.appName,
       'description': description,
       'prefill': {'contact': ?phone, 'email': ?email, 'name': ?name},
       'theme': {'color': '#062C5A'},

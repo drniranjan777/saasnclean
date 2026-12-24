@@ -71,7 +71,7 @@ String? iconKeyForName(String name) {
 IconData iconFor({String? icon, String? name, String? categoryIcon}) =>
     _iconsByKey[icon] ?? _iconsByKey[iconKeyForName(name ?? '')] ?? _iconsByKey[categoryIcon] ?? Icons.checkroom;
 
-/// Item picture: its image if it has one, else its icon on a soft peach tile (as in the admin POS).
+/// Item picture: its image if it has one, else its icon on a soft blue tile (as in the admin POS).
 class ItemVisual extends StatelessWidget {
   const ItemVisual({super.key, this.imageUrl, this.icon, this.name, this.categoryIcon, this.size = 64});
 
@@ -88,9 +88,9 @@ class ItemVisual extends StatelessWidget {
     final fallback = Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.16), borderRadius: radius),
+      decoration: BoxDecoration(color: AppColors.primaryTint, borderRadius: radius),
       alignment: Alignment.center,
-      child: Icon(iconFor(icon: icon, name: name, categoryIcon: categoryIcon), size: size * 0.5, color: AppColors.secondary),
+      child: Icon(iconFor(icon: icon, name: name, categoryIcon: categoryIcon), size: size * 0.5, color: AppColors.primary),
     );
     if (url == null) return fallback;
     return ClipRRect(

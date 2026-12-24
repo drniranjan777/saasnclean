@@ -2,8 +2,20 @@ import { useState, useEffect } from 'react';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
 import { HiOutlineEye, HiOutlineBan, HiOutlineCheckCircle, HiX } from 'react-icons/hi';
+import { useAuth } from '../hooks/useAuth';
+import { can, roleLabel } from '../utils/roles';
 
+// Role badge colours (the list holds customers and owner accounts; staff are on the Team page)
+const ROLE_TONES = { admin: 'bg-purple-50 text-purple-600', driver: 'bg-blue-50 text-blue-600' };
+
+/**
+ * Customers: everyone who signed up in the app (and, for the owner, the owner accounts). Owner, Branch Manager and
+ * Counter Staff can list and search them; only the owner opens a customer's details or blocks one (admin-only on the
+ * server).
+ */
 export default function UsersPage() {
+  const { user } = useAuth();
+  const canManage = can(user?.role, 'customers.manage');
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -30,7 +42,7 @@ export default function UsersPage() {
       setTotalPages(res.data?.totalPages || 1);
       setTotal(res.data?.total || 0);
     } catch (err) {
-      toast.error('Failed to fetch users');
+      toast.error(err?.message || 'Could not load the customers');
     } finally {
       setLoading(false);
     }
@@ -69,17 +81,18 @@ export default function UsersPage() {
     <div>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
-          <h2 className="text-2xl font-bold text-gray-800">Users</h2>
-          <p className="text-sm text-gray-500">{total} registered users</p>
+          <h2 className="text-2xl font-bold text-secondary">Customers</h2>
+          <p className="text-sm text-gray-500">{total} registered {total === 1 ? 'account' : 'accounts'}</p>
         </div>
       </div>
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
-        <select value={roleFilter} onChange={(e) => { setRoleFilter(e.target.value); setPage(1); }} className="px-3 py-2 border rounded-lg text-sm">
-          <option value="">All Roles</option>
-          <option value="customer">Customers</option>
-          <option value="admin">Admins</option>
+        <select value={roleFilter} onChange={(e) => { setRoleFilter(e.target.value); setPage(1); }} className="px-3 py-2 border rounded-lg text-sm" aria-label="Show">
+          <option value="">Everyone</option>
+          <option value="customer">{roleLabel('customer')}s</option>
+          {/* Owner accounts are listed for the owner only (the API gives branch staff customers only) */}
+          {canManage && <option value="admin">{roleLabel('admin')}s</option>}
         </select>
         <div className="flex gap-2 flex-1">
           <input
@@ -103,30 +116,28 @@ export default function UsersPage() {
                 <th className="px-4 py-3 text-left">Name</th>
                 <th className="px-4 py-3 text-left">Phone</th>
                 <th className="px-4 py-3 text-left hidden md:table-cell">Email</th>
-                <th className="px-4 py-3 text-left hidden lg:table-cell">Role</th>
+                {canManage && <th className="px-4 py-3 text-left hidden lg:table-cell">Role</th>}
                 <th className="px-4 py-3 text-left hidden lg:table-cell">Last Login</th>
                 <th className="px-4 py-3 text-left">Status</th>
-                <th className="px-4 py-3 text-left">Actions</th>
+                {canManage && <th className="px-4 py-3 text-left">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y">
               {loading ? (
                 <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">Loading...</td></tr>
               ) : users.length === 0 ? (
-                <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">No users found</td></tr>
+                <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">No customers found</td></tr>
               ) : (
                 users.map((u) => (
                   <tr key={u.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 font-medium">{u.name || '—'}</td>
                     <td className="px-4 py-3">{u.phone}</td>
                     <td className="px-4 py-3 hidden md:table-cell text-gray-500">{u.email || '—'}</td>
-                    <td className="px-4 py-3 hidden lg:table-cell">
-                      <span className={`px-2 py-1 rounded-full text-xs ${
-                        u.role === 'admin' ? 'bg-purple-50 text-purple-600' :
-                        u.role === 'driver' ? 'bg-blue-50 text-blue-600' :
-                        'bg-gray-100 text-gray-600'
-                      }`}>{u.role}</span>
-                    </td>
+                    {canManage && (
+                      <td className="px-4 py-3 hidden lg:table-cell">
+                        <span className={`px-2 py-1 rounded-full text-xs ${ROLE_TONES[u.role] || 'bg-gray-100 text-gray-600'}`}>{roleLabel(u.role)}</span>
+                      </td>
+                    )}
                     <td className="px-4 py-3 hidden lg:table-cell text-xs text-gray-400">
                       {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleDateString() : 'Never'}
                     </td>
@@ -137,18 +148,20 @@ export default function UsersPage() {
                         <span className="px-2 py-1 bg-red-50 text-red-500 rounded-full text-xs">Blocked</span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-1">
-                        <button onClick={() => viewUserDetail(u.id)} className="p-1 text-gray-400 hover:text-blue-500" title="View Details">
-                          <HiOutlineEye className="w-4 h-4" />
-                        </button>
-                        {u.role !== 'admin' && (
-                          <button onClick={() => toggleBlock(u.id)} className={`p-1 ${u.isActive ? 'text-gray-400 hover:text-red-500' : 'text-gray-400 hover:text-green-500'}`} title={u.isActive ? 'Block' : 'Unblock'}>
-                            {u.isActive ? <HiOutlineBan className="w-4 h-4" /> : <HiOutlineCheckCircle className="w-4 h-4" />}
+                    {canManage && (
+                      <td className="px-4 py-3">
+                        <div className="flex gap-1">
+                          <button onClick={() => viewUserDetail(u.id)} className="p-1 text-gray-400 hover:text-blue-500" title="View details" aria-label={`View ${u.name || u.phone || 'customer'}`}>
+                            <HiOutlineEye className="w-4 h-4" aria-hidden="true" />
                           </button>
-                        )}
-                      </div>
-                    </td>
+                          {u.role !== 'admin' && (
+                            <button onClick={() => toggleBlock(u.id)} className={`p-1 ${u.isActive ? 'text-gray-400 hover:text-red-500' : 'text-gray-400 hover:text-green-500'}`} title={u.isActive ? 'Block' : 'Unblock'} aria-label={`${u.isActive ? 'Block' : 'Unblock'} ${u.name || u.phone || 'customer'}`}>
+                              {u.isActive ? <HiOutlineBan className="w-4 h-4" aria-hidden="true" /> : <HiOutlineCheckCircle className="w-4 h-4" aria-hidden="true" />}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}
@@ -165,11 +178,11 @@ export default function UsersPage() {
       </div>
 
       {/* User Detail Modal */}
-      {selectedUser && (
+      {selectedUser && canManage && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setSelectedUser(null)}>
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between p-5 border-b sticky top-0 bg-white rounded-t-2xl">
-              <h3 className="font-bold text-lg">User Details</h3>
+              <h3 className="font-bold text-lg">Customer details</h3>
               <button onClick={() => setSelectedUser(null)} className="p-1 hover:bg-gray-100 rounded"><HiX className="w-5 h-5" /></button>
             </div>
 
@@ -189,7 +202,7 @@ export default function UsersPage() {
                       <span className={`px-2 py-0.5 rounded-full text-xs ${userDetail.user.isActive ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-500'}`}>
                         {userDetail.user.isActive ? 'Active' : 'Blocked'}
                       </span>
-                      <span className="px-2 py-0.5 bg-gray-100 text-gray-600 rounded-full text-xs">{userDetail.user.role}</span>
+                      <span className="px-2 py-0.5 bg-gray-100 text-gray-600 rounded-full text-xs">{roleLabel(userDetail.user.role)}</span>
                       {userDetail.user.isVerified && <span className="px-2 py-0.5 bg-blue-50 text-blue-600 rounded-full text-xs">Verified</span>}
                     </div>
                   </div>

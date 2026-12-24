@@ -3,8 +3,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { HiOutlineSearch, HiOutlinePlus, HiOutlineTrash, HiOutlineCheckCircle, HiOutlineExclamation, HiOutlineArrowLeft } from 'react-icons/hi';
 import api from '../api/axios';
+import { mediaUrl } from '../api/company';
 import { useAuth } from '../hooks/useAuth';
 import { errMsg, label, badgeClass, loadCatalogue } from '../utils/billing';
+import { can } from '../utils/roles';
 
 const CONDITIONS = ['', 'good', 'stained', 'torn', 'faded', 'button missing', 'damaged'];
 
@@ -157,7 +159,7 @@ function ReceivingSheet({ id }) {
         <div className="flex flex-wrap gap-2 items-center">
           <span className="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-600">{label(booking.status)}</span>
           {booking.verificationStatus && <span className={`text-xs px-2 py-1 rounded-full ${badgeClass(booking.verificationStatus)}`}>{label(booking.verificationStatus)}</span>}
-          {done && <Link to={`/billing/${booking.id}`} className="px-3 py-1.5 bg-secondary text-white rounded-lg text-sm font-medium">Garments &amp; billing →</Link>}
+          {done && <Link to={`/billing/${booking.id}`} className="px-3 py-1.5 bg-secondary text-white rounded-lg text-sm font-medium">{can(user?.role, 'billing') ? <>Garments &amp; billing →</> : <>Garments &amp; tags →</>}</Link>}
         </div>
       </div>
 
@@ -167,15 +169,15 @@ function ReceivingSheet({ id }) {
           {data.pickupReport.by && <span>by {data.pickupReport.by}</span>}
           {data.pickupReport.edited && <span className="font-medium">· edited by the partner before handover</span>}
           {data.pickupReport.note && <span>“{data.pickupReport.note}”</span>}
-          {data.pickupReport.photoUrl && <a href={data.pickupReport.photoUrl} target="_blank" rel="noreferrer" className="underline">Photo</a>}
+          {data.pickupReport.photoUrl && <a href={mediaUrl(data.pickupReport.photoUrl)} target="_blank" rel="noreferrer" className="underline">Photo</a>}
         </div>
       )}
 
       {booking.verificationStatus === 'discrepancy' && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4 flex flex-wrap items-center gap-3">
           <HiOutlineExclamation className="w-5 h-5 text-amber-600" />
-          <p className="text-sm text-amber-900 flex-1">The pieces received differ from the pickup. {data.requireApproval ? 'A manager or admin must approve before the bill is finalized.' : ''}</p>
-          {['admin', 'manager'].includes(user?.role) && <button onClick={approve} className="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-sm font-medium">Approve difference</button>}
+          <p className="text-sm text-amber-900 flex-1">The pieces received differ from the pickup. {data.requireApproval ? 'The branch manager or the owner must approve before the bill is finalized.' : ''}</p>
+          {can(user?.role, 'receiving.approve') && <button onClick={approve} className="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-sm font-medium">Approve difference</button>}
         </div>
       )}
 

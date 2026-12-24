@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 
+import '../config/env.dart';
+
 /// An API failure with a message that can be shown to the user as is.
 class ApiException implements Exception {
   ApiException(this.message, {this.statusCode});
@@ -23,7 +25,7 @@ class ApiException implements Exception {
         case DioExceptionType.connectionTimeout:
         case DioExceptionType.receiveTimeout:
         case DioExceptionType.sendTimeout:
-          return ApiException("Can't reach NClean. Check your internet connection and try again.");
+          return ApiException("Can't reach ${Env.appName}. Check your internet connection and try again.");
         default:
           return ApiException('Something went wrong. Please try again.', statusCode: status);
       }

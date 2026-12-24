@@ -3,9 +3,10 @@ const { IntegrationSetting } = require('../models/billing.model');
 const paymentConfig = require('../config/payment');
 const env = require('../config/env');
 const logger = require('../utils/logger');
+const bulkSms = require('./yourbulksms.service');
 
 /**
- * Payment gateway (Razorpay) and SMS / OTP (Twilio Verify) settings saved by the admin.
+ * Payment gateway (Razorpay) and SMS / OTP (Twilio Verify, or YourBulkSMS with a DLT template) settings saved by the admin.
  * Secrets are encrypted with AES-256-GCM using SETTINGS_ENCRYPTION_KEY (32 bytes, hex or base64). They are
  * never sent back to the browser: the API returns masked values and whether each secret is set.
  */
@@ -20,12 +21,15 @@ const PROVIDERS = {
     config: ['accountSid', 'verifyServiceSid', 'defaultCountryCode', 'resendCooldownSeconds', 'maxAttempts', 'testPhone'],
     environments: ['test', 'live'],
   },
-  yourbulksms: {
+  bulksms: {
     secrets: ['authKey'],
-    config: ['apiUrl', 'sender', 'dltTemplateId', 'dltEntityId', 'route', 'country', 'messageTemplate', 'resendCooldownSeconds', 'maxAttempts', 'testPhone'],
+    config: ['senderId', 'dltTemplateId', 'messageTemplate', 'route', 'countryCode', 'testPhone'],
     environments: ['test', 'live'],
   },
 };
+
+// Longer limits for config values that need them (default 200 characters)
+const CONFIG_MAX = { messageTemplate: 500 };
 
 const integrationError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 
@@ -104,7 +108,9 @@ const cleanValue = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, 
 /**
  * Save a provider's settings. body: { enabled?, environment?, environments: { test: { config, secrets }, live: {…} } }
  * A secret left empty keeps its saved value; secrets: { name: null } clears it. Live mode can't be enabled
- * until its test passes (status 'verified' for the live environment).
+ * until its test passes (status 'verified' for the live environment). Only a change to the environment in use
+ * (or switching environment) resets its status, so editing the Test settings leaves a working Live alone.
+ * Returns { row, liveHeldBack, changedEnvs } (the environments whose settings really changed).
  */
 const saveIntegration = async (provider, body, actorId) => {
   const spec = PROVIDERS[provider];
@@ -112,25 +118,45 @@ const saveIntegration = async (provider, body, actorId) => {
   const [row] = await IntegrationSetting.findOrCreate({ where: { provider }, defaults: { provider } });
   const allSecrets = row.secretsEnc ? decrypt(row.secretsEnc) : {};
   const config = { ...(row.config || {}) };
-  let secretsChanged = false;
+  const changedEnvs = new Set();
   for (const e of spec.environments) {
     const input = body?.environments?.[e];
     if (!input) continue;
+    const configBefore = JSON.stringify(config[e] || {});
     config[e] = { ...(config[e] || {}) };
     for (const k of spec.config) {
-      if (input.config && input.config[k] !== undefined) config[e][k] = cleanValue(input.config[k]);
+      if (input.config && input.config[k] !== undefined) config[e][k] = cleanValue(input.config[k], CONFIG_MAX[k]);
     }
+    if (JSON.stringify(config[e]) !== configBefore) changedEnvs.add(e);
     allSecrets[e] = { ...(allSecrets[e] || {}) };
     for (const k of spec.secrets) {
       const v = input.secrets?.[k];
-      if (v === null) { delete allSecrets[e][k]; secretsChanged = true; } else if (typeof v === 'string' && v.trim()) { allSecrets[e][k] = v.trim().slice(0, 300); secretsChanged = true; }
+      if (v === null) {
+        if (allSecrets[e][k] !== undefined) changedEnvs.add(e);
+        delete allSecrets[e][k];
+      } else if (typeof v === 'string' && v.trim()) {
+        const value = v.trim().slice(0, 300);
+        if (allSecrets[e][k] !== value) changedEnvs.add(e);
+        allSecrets[e][k] = value;
+      }
     }
   }
   const environment = spec.environments.includes(body?.environment) ? body.environment : row.environment;
   const enabled = typeof body?.enabled === 'boolean' ? body.enabled : row.enabled;
-  const changed = secretsChanged || environment !== row.environment || JSON.stringify(config) !== JSON.stringify(row.config || {});
+  if (provider === 'bulksms') {
+    // A template we can't fill would fail every OTP: refuse it, and only enable complete settings
+    for (const e of spec.environments) {
+      const t = config[e]?.messageTemplate;
+      const problem = t ? bulkSms.templateProblem(t) : null;
+      if (problem) throw integrationError(422, `${e === 'live' ? 'Live' : 'Test'} settings: ${problem}`);
+    }
+    const missing = bulkSms.missingSettings({ ...(config[environment] || {}), ...(allSecrets[environment] || {}) });
+    if (enabled && missing.length) throw integrationError(422, `Can't enable YourBulkSMS: the ${environment} settings are missing ${missing.join(', ')}`);
+  }
+  const changed = environment !== row.environment || changedEnvs.has(environment);
   // Live mode stays off until its connection test passes (run the test with enable: true to switch it on)
-  const liveNeedsTest = enabled && environment === 'live' && (changed || row.status !== 'verified');
+  // (a Live setup already running stays on when this save doesn't change it, even if a later re-test failed)
+  const liveNeedsTest = enabled && environment === 'live' && (changed || (!row.enabled && row.status !== 'verified'));
   row.enabled = liveNeedsTest ? false : enabled;
   row.environment = environment;
   row.config = config;
@@ -143,7 +169,7 @@ const saveIntegration = async (provider, body, actorId) => {
   row.updatedBy = actorId;
   await row.save();
   await applyRuntimeConfig();
-  return { row, liveHeldBack: liveNeedsTest };
+  return { row, liveHeldBack: liveNeedsTest, changedEnvs: [...changedEnvs] };
 };
 
 /** Mark the result of a connection test; enabling live mode needs a passing test */
@@ -178,32 +204,58 @@ const twilioCredentials = (row, environment = row?.environment) => {
   };
 };
 
-/** YourBulkSMS (DLT) settings for an environment */
-const yourbulksmsCredentials = (row, environment = row?.environment) => {
+/** YourBulkSMS settings for an environment */
+const bulkSmsCredentials = (row, environment = row?.environment) => {
   const secrets = secretsOf(row, environment);
   const config = row?.config?.[environment] || {};
   return {
     authKey: secrets.authKey || '',
-    apiUrl: config.apiUrl || '',
-    sender: config.sender || '',
+    senderId: config.senderId || '',
     dltTemplateId: config.dltTemplateId || '',
-    dltEntityId: config.dltEntityId || '',
-    route: config.route || '4',
-    country: String(config.country || '91').replace(/\D/g, '') || '91',
     messageTemplate: config.messageTemplate || '',
-    resendCooldownSeconds: Number(config.resendCooldownSeconds) || 30,
-    maxAttempts: Number(config.maxAttempts) || 5,
+    route: config.route || '2',
+    countryCode: config.countryCode || '91',
     testPhone: config.testPhone || '',
   };
 };
 
+/** YourBulkSMS settings from .env (fallback while the admin hasn't enabled them); null unless complete */
+// Captured at load because tests change env.NODE_ENV mid-run. Under Jest no SMS provider is used: the tests
+// request OTPs for made-up numbers, which must never become real (paid) messages.
+const IS_TEST = env.NODE_ENV === 'test';
+
+const envBulkSms = () => {
+  if (IS_TEST) return null;
+  const creds = {
+    authKey: env.SMS_API_KEY,
+    senderId: env.SMS_SENDER_ID,
+    dltTemplateId: env.SMS_DLT_TEMPLATE_ID,
+    messageTemplate: env.SMS_OTP_TEMPLATE,
+    route: env.SMS_ROUTE || '2',
+    countryCode: '91',
+    baseUrl: env.SMS_BASE_URL || undefined,
+    testPhone: '',
+  };
+  if (!creds.authKey && !creds.senderId && !creds.dltTemplateId && !creds.messageTemplate) return null;
+  const missing = bulkSms.missingSettings(creds);
+  if (missing.length) {
+    // e.g. an unquoted template cut at '#' by dotenv: say so once instead of failing every OTP
+    if (!warnedEnvBulkSms) logger.warn(`YourBulkSMS settings in .env are not used: missing ${missing.join(', ')}${creds.messageTemplate && bulkSms.templateProblem(creds.messageTemplate) ? ` (SMS_OTP_TEMPLATE reads as "${creds.messageTemplate.slice(0, 40)}"; wrap it in double quotes)` : ''}`);
+    warnedEnvBulkSms = true;
+    return null;
+  }
+  return creds;
+};
+let warnedEnvBulkSms = false;
+
 // Values the running server uses. Razorpay overrides config/payment.js (from .env) while enabled.
 const ENV_PAYMENT = { key: paymentConfig.key, secret: paymentConfig.secret, webhookSecret: paymentConfig.webhookSecret, currency: paymentConfig.currency };
-const runtime = { twilio: null, yourbulk: null, razorpaySource: 'env' };
+// YourBulkSMS starts from .env so OTPs work before the settings load (or if the table is missing)
+const runtime = { twilio: null, bulksms: envBulkSms(), razorpaySource: 'env', bulksmsSource: envBulkSms() ? 'env' : 'none' };
 
 const applyRuntimeConfig = async () => {
   try {
-    const [rzp, tw, yb] = await Promise.all([getRow('razorpay'), getRow('twilio'), getRow('yourbulksms')]);
+    const [rzp, tw, bulk] = await Promise.all([getRow('razorpay'), getRow('twilio'), getRow('bulksms')]);
     if (rzp?.enabled) {
       const c = razorpayCredentials(rzp);
       Object.assign(paymentConfig, { key: c.keyId, secret: c.keySecret, webhookSecret: c.webhookSecret, currency: c.currency || 'INR' });
@@ -213,7 +265,16 @@ const applyRuntimeConfig = async () => {
       runtime.razorpaySource = 'env';
     }
     runtime.twilio = tw?.enabled ? twilioCredentials(tw) : null;
-    runtime.yourbulk = yb?.enabled ? yourbulksmsCredentials(yb) : null;
+    const adminBulk = bulk?.enabled ? bulkSmsCredentials(bulk) : null;
+    if (adminBulk && !bulkSms.missingSettings(adminBulk).length) {
+      runtime.bulksms = adminBulk;
+      runtime.bulksmsSource = `admin:${bulk.environment}`;
+    } else {
+      // Enabled but incomplete (e.g. secrets unreadable after SETTINGS_ENCRYPTION_KEY changed): keep the .env fallback
+      if (adminBulk) logger.warn(`YourBulkSMS is enabled in Integrations but its ${bulk.environment} settings are missing ${bulkSms.missingSettings(adminBulk).join(', ')}; using the .env fallback if complete`);
+      runtime.bulksms = envBulkSms();
+      runtime.bulksmsSource = runtime.bulksms ? 'env' : 'none';
+    }
   } catch (error) {
     // Table missing (migration not run) or DB down: keep the .env values
     logger.warn(`Integration settings not loaded: ${error.message}`);
@@ -222,8 +283,9 @@ const applyRuntimeConfig = async () => {
 
 /** Twilio Verify settings while enabled, else null (OTP falls back to the built-in provider) */
 const activeTwilio = () => runtime.twilio;
-/** YourBulkSMS (DLT) settings while enabled, else null */
-const activeYourbulk = () => runtime.yourbulk;
+/** YourBulkSMS settings while enabled in the admin panel, else complete .env settings, else null */
+const activeBulkSms = () => (IS_TEST ? null : runtime.bulksms);
+const bulkSmsSource = () => runtime.bulksmsSource;
 const razorpaySource = () => runtime.razorpaySource;
 
 /** Load at start-up and refresh every 5 minutes (other server instances pick up admin changes) */
@@ -235,5 +297,6 @@ const startIntegrationRefresh = () => {
 
 module.exports = {
   PROVIDERS, encrypt, decrypt, mask, getRow, publicView, saveIntegration, markTested,
-  razorpayCredentials, twilioCredentials, yourbulksmsCredentials, applyRuntimeConfig, activeTwilio, activeYourbulk, razorpaySource, startIntegrationRefresh, integrationError,
+  razorpayCredentials, twilioCredentials, bulkSmsCredentials, envBulkSms, applyRuntimeConfig, activeTwilio, activeBulkSms, bulkSmsSource,
+  razorpaySource, startIntegrationRefresh, integrationError,
 };

@@ -21,6 +21,7 @@ const { Service, Invoice, Payment, BookingGarment, GarmentEvent, AuthAuditLog } 
 const { hashOtp } = require('../../src/services/sms.service');
 const { generateOrderNumber } = require('../../src/utils/helpers');
 const paymentService = require('../../src/services/payment.service');
+const otpSettings = require('../../src/services/otp-settings.service');
 
 jest.setTimeout(120000);
 
@@ -98,10 +99,16 @@ const capture = (bookingId, paymentId, amountPaise) => ({
 
 const savedWebhookSecret = paymentConfig.webhookSecret;
 
+// The static test OTP (Super Admin → OTP & SMS) is a setting in the shared database: keep these OTP tests
+// independent of it (otp-settings.test.js covers it)
+let staticOtpSpy;
+beforeAll(() => { staticOtpSpy = jest.spyOn(otpSettings, 'staticCodeFor').mockResolvedValue(null); });
+afterAll(() => { staticOtpSpy.mockRestore(); });
+
 beforeAll(async () => {
-  admin = await User.findOne({ where: { role: { [require('sequelize').Op.in]: ['admin', 'super_admin'] }, isActive: true } });
+  admin = await User.findOne({ where: { role: 'admin', isActive: true } });
   if (!admin) throw new Error('The dev database needs an active admin user');
-  adminToken = generateToken({ id: admin.id, role: admin.role });
+  adminToken = generateToken({ id: admin.id, role: 'admin' });
 
   const pin1 = `9${crypto.randomInt(10000, 99999)}`;
   const pin2 = `9${crypto.randomInt(10000, 99999)}`;
@@ -731,22 +738,29 @@ describe('TC11 Branch isolation and roles', () => {
     expect(missing.body.data.orders.every(o => o.locationId !== loc1.id)).toBe(true);
   });
 
-  test('integrations, services and backfill are Super Admin only', async () => {
+  test('integrations are Super Admin only; services and backfill are store admin only', async () => {
     const m = as(manager2Token);
-    expect((await m.get('/admin/integrations')).status).toBe(403);
-    expect((await m.put('/admin/integrations/razorpay', { mode: 'test' })).status).toBe(403);
+    expect((await m.get('/superadmin/integrations')).status).toBe(403);
+    expect((await m.put('/superadmin/integrations/razorpay', { mode: 'test' })).status).toBe(403);
+    expect((await as(adminToken).get('/superadmin/integrations')).status).toBe(403); // the store admin neither
+    expect((await as(adminToken).get('/admin/integrations')).status).toBe(404); // moved out of the store admin API
     expect((await m.post('/admin/services', { name: 'X', code: 'X' })).status).toBe(403);
     expect((await m.post('/admin/invoices/backfill', {})).status).toBe(403);
     expect((await as(driverToken).get('/admin/invoices/missing')).status).toBe(403);
-    expect((await as(customerToken).get('/admin/integrations')).status).toBe(403);
+    expect((await as(customerToken).get('/superadmin/integrations')).status).toBe(403);
   });
 
   test('the integrations screen never returns secret values', async () => {
-    const res = await as(adminToken).get('/admin/integrations');
-    expect(res.status).toBe(200);
-    const text = JSON.stringify(res.body);
-    if (paymentConfig.secret) expect(text).not.toContain(paymentConfig.secret);
-    expect(text).not.toContain(paymentConfig.webhookSecret);
+    const superAdmin = await User.create({ phone: `9${String(Date.now()).slice(-9)}`, role: 'superadmin', name: 'Test Super Admin', isVerified: true });
+    try {
+      const res = await as(generateToken({ id: superAdmin.id, role: 'superadmin' })).get('/superadmin/integrations');
+      expect(res.status).toBe(200);
+      const text = JSON.stringify(res.body);
+      if (paymentConfig.secret) expect(text).not.toContain(paymentConfig.secret);
+      expect(text).not.toContain(paymentConfig.webhookSecret);
+    } finally {
+      await superAdmin.destroy();
+    }
   });
 
   test("a manager's invoice settings apply to their own store only", async () => {

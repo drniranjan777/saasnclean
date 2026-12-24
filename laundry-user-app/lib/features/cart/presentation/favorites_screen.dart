@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../catalogue/presentation/category_screen.dart';
 import '../application/cart_controller.dart';
+import '../../../core/theme/brand_text.dart';
 
 /// Hearted items, priced for the customer's store.
 class FavoritesScreen extends ConsumerWidget {
@@ -12,7 +13,7 @@ class FavoritesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final favorites = ref.watch(favoritesProvider);
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     return Scaffold(
       appBar: AppBar(title: const Text('Favourites')),
       body: favorites.when(

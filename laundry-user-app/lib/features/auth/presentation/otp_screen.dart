@@ -11,6 +11,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../application/session_controller.dart';
 import '../data/auth_repository.dart';
+import '../../../core/theme/brand_text.dart';
 
 /// 4-digit OTP with a 30-second resend timer (the backend's cooldown). Signing in moves on automatically
 /// (the router redirects once the session is signed in).
@@ -89,12 +90,12 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final text = Theme.of(context).textTheme.branded;
     final pinTheme = PinTheme(
       width: 64,
       height: 64,
       textStyle: text.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
-      decoration: BoxDecoration(border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: const Color(0xFFD3DBEA)), borderRadius: BorderRadius.circular(12)),
     );
 
     return Scaffold(
@@ -105,6 +106,14 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const Center(
+                child: CircleAvatar(
+                  radius: 38,
+                  backgroundColor: AppColors.primaryTint,
+                  child: Icon(Icons.sms_rounded, size: 34, color: AppColors.primary),
+                ),
+              ),
+              const SizedBox(height: 20),
               Text('Enter the 4-digit code sent to', textAlign: TextAlign.center, style: text.bodyLarge?.copyWith(color: AppColors.textMuted)),
               const SizedBox(height: 6),
               Row(
@@ -121,7 +130,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   controller: _code,
                   autofocus: true,
                   defaultPinTheme: pinTheme,
-                  focusedPinTheme: pinTheme.copyBorderWith(border: Border.all(color: AppColors.secondary, width: 1.4)),
+                  focusedPinTheme: pinTheme.copyBorderWith(border: Border.all(color: AppColors.primary, width: 1.8)),
                   errorPinTheme: pinTheme.copyBorderWith(border: Border.all(color: AppColors.error)),
                   forceErrorState: _error != null,
                   separatorBuilder: (_) => const SizedBox(width: 14),

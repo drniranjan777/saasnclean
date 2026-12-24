@@ -5,7 +5,7 @@ const id = { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: t
 const uuid = (field, allowNull = true) => ({ type: DataTypes.UUID, allowNull, field });
 const money = (field, extra = {}) => ({ type: DataTypes.DECIMAL(10, 2), allowNull: false, defaultValue: 0, ...(field ? { field } : {}), ...extra });
 
-// Service master: Laundry (catalogue price), Dry Cleaning, Steam Ironing… (admin managed)
+// Service master: Wash & Iron (code LAUNDRY, catalogue price), Wash & Fold, Dry Cleaning, Steam Ironing… (admin managed)
 const Service = sequelize.define('Service', {
   id,
   name: { type: DataTypes.STRING(80), allowNull: false },

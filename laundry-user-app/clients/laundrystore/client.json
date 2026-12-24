@@ -1,0 +1,25 @@
+{
+  "name": "The Laundry Store",
+  "apiUrl": "",
+  "androidId": "com.thelaundrystore.customer",
+  "iosId": "com.thelaundrystore.customer",
+  "version": "1.0.0",
+  "build": 1,
+  "colors": {
+    "primary": "#0B44A8",
+    "accent": "#FF6000",
+    "primaryDark": "#08338A",
+    "secondary": "#0A1C56",
+    "headerTop": "#08286F",
+    "blue": "#0A6BD6",
+    "sky": "#00B4FA",
+    "skyDeep": "#0076A8",
+    "primaryTint": "#E9F0FE",
+    "skyTint": "#E3F6FF",
+    "accentFrom": "#F05A00",
+    "accentTo": "#C94700",
+    "accentDeep": "#D94F00",
+    "accentText": "#C24500",
+    "accentTint": "#FFF0E6"
+  }
+}
