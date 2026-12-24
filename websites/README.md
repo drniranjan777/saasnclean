@@ -16,7 +16,7 @@ npm run build      # live के लिए, फिर npm start
 ```
 
 `.env.example` को `.env` बनाकर `API_URL` में backend का पता दें (पहले से `http://127.0.0.1:5002`).
-SMTP न हो तो sign-up का code backend की terminal में लिखा आता है.
+Email की setting न हो तो sign-up का code backend की terminal में लिखा आता है.
 
 ## कहाँ क्या है
 

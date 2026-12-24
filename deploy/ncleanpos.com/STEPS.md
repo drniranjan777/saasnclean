@@ -13,20 +13,19 @@ Client के server पर इसमें से कुछ नहीं डा
 WEBSITE_ENABLED=1
 WEBSITE_URL=https://ncleanpos.com
 TRUST_PROXY=1
-SMTP_HOST=__________
-SMTP_PORT=587
-SMTP_USER=__________
-SMTP_PASS=__________
+SMTP2GO_API_KEY=__________
 SMTP_FROM="NClean <no-reply@ncleanpos.com>"
 ```
 
-**SMTP के बिना कोई sign up पूरा नहीं कर पाएगा**, क्योंकि 6 अंकों का code email से जाता है.
+**इसके बिना कोई sign up पूरा नहीं कर पाएगा**, क्योंकि 6 अंकों का code email से जाता है. `SMTP_FROM` वाला पता या उसका domain
+SMTP2GO में **Verified Senders** में होना चाहिए, वरना SMTP2GO email नहीं भेजेगा.
 
 ```
 npm ci --include=dev
 npm run migrate
 node scripts/setup-website.js
 pm2 restart <NClean backend का नाम>
+node scripts/test-email.js आपका@email.com     # एक जाँच वाला email
 ```
 
 `setup-website.js` पहले पन्ने और articles डालता है. दोबारा चलाने पर आपके बदले हुए पन्ने नहीं छूता.
