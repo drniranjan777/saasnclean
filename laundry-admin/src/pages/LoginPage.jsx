@@ -5,6 +5,7 @@ import api, { forgetStorePick, SIGNOUT_REASON_KEY } from '../api/axios';
 import toast from 'react-hot-toast';
 import logoFull from '../assets/brand/logo_full.png';
 import { isStoreRole } from '../utils/roles';
+import { isArabic, setLanguage } from '../i18n';
 import CompanyCodeField from '../components/CompanyCodeField';
 import { findCompany, readCompany, saveCompany, STORE_COMPANY, usesCompanyCode } from '../api/company';
 
@@ -107,6 +108,7 @@ export default function LoginPage() {
             {loading ? 'Logging in...' : 'Login'}
           </button>
         </form>
+        {isArabic && <button type="button" lang="en" onClick={() => setLanguage('en')} className="mt-5 mx-auto block text-sm text-primary hover:underline">{/* i18n-ignore */ 'English'}</button>}
       </div>
     </div>
   );

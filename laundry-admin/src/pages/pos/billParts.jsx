@@ -1,23 +1,26 @@
 // Small pieces shared by the bill side of the counter billing page.
+import { PAYMENT_METHODS } from './billMath';
+import { hasUpi } from '../../i18n';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CancelButton, Dialog } from '../../components/OrderWorkflow';
 
 export const FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50';
 export const INPUT = 'border border-[#C9D4E2] rounded-lg bg-white text-secondary placeholder:text-slate-500 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/30';
 
+// Kept with the garment and printed on its tag, so always saved in English; shown with tServer(name)
 export const GARMENT_COLORS = [
-  { name: 'White', swatch: '#ffffff' },
-  { name: 'Black', swatch: '#111827' },
-  { name: 'Blue', swatch: '#2563eb' },
-  { name: 'Red', swatch: '#dc2626' },
-  { name: 'Green', swatch: '#16a34a' },
-  { name: 'Yellow', swatch: '#facc15' },
-  { name: 'Pink', swatch: '#f472b6' },
-  { name: 'Gray', swatch: '#9ca3af' },
-  { name: 'Brown', swatch: '#92400e' },
-  { name: 'Navy', swatch: '#1e3a8a' },
-  { name: 'Beige', swatch: '#e7d7b8' },
-  { name: 'Multi', swatch: 'conic-gradient(#ef4444, #facc15, #22c55e, #3b82f6, #a855f7, #ef4444)' },
+  { name: /* i18n-ignore */ 'White', swatch: '#ffffff' },
+  { name: /* i18n-ignore */ 'Black', swatch: '#111827' },
+  { name: /* i18n-ignore */ 'Blue', swatch: '#2563eb' },
+  { name: /* i18n-ignore */ 'Red', swatch: '#dc2626' },
+  { name: /* i18n-ignore */ 'Green', swatch: '#16a34a' },
+  { name: /* i18n-ignore */ 'Yellow', swatch: '#facc15' },
+  { name: /* i18n-ignore */ 'Pink', swatch: '#f472b6' },
+  { name: /* i18n-ignore */ 'Gray', swatch: '#9ca3af' },
+  { name: /* i18n-ignore */ 'Brown', swatch: '#92400e' },
+  { name: /* i18n-ignore */ 'Navy', swatch: '#1e3a8a' },
+  { name: /* i18n-ignore */ 'Beige', swatch: '#e7d7b8' },
+  { name: /* i18n-ignore */ 'Multi', swatch: 'conic-gradient(#ef4444, #facc15, #22c55e, #3b82f6, #a855f7, #ef4444)' },
 ];
 export const SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
 
@@ -27,8 +30,10 @@ export function Kbd({ children, dark = false, className = '' }) {
   return <kbd className={`inline-flex items-center justify-center min-w-[1.5rem] px-1.5 py-1 rounded-md border font-sans text-xs font-semibold leading-none ${tone} ${className}`}>{children}</kbd>;
 }
 
-/** "1 garment", "3 garments" */
-export const countOf = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+export { countOf } from '../../i18n';
+
+/** The ways to pay this store's counter offers */
+export const METHODS = PAYMENT_METHODS.filter(m => hasUpi || m.value !== 'upi');
 
 /** A question before something that can't be undone */
 export function ConfirmDialog({ title, children, confirmLabel, danger = true, onConfirm, onClose }) {

@@ -1,3 +1,4 @@
+import { ltr, own } from '../../i18n';
 import { Link } from 'react-router-dom';
 import {
   TbDeviceMobile, TbBuildingStore, TbMapPin, TbCalendar, TbPencil, TbCheck, TbCircleCheckFilled, TbAlertCircle,
@@ -81,7 +82,7 @@ export default function BoardCard({ booking, now, role, storeName, showStore, bu
   const title = serviceTitle(booking);
   const items = itemsSentence(booking);
   const unbilled = isUnbilled(booking);
-  const itemsText = items || (booking.bookingType === 'bulk_pickup' ? 'Items counted at pickup' : 'No items yet');
+  const itemsText = own(items) || (booking.bookingType === 'bulk_pickup' ? 'Items counted at pickup' : 'No items yet');
   const date = dateLine(booking, now);
   const canSchedule = can(role, 'orders.schedule');
   const action = boardAction(booking, { role, onMove, onDialog });
@@ -99,7 +100,7 @@ export default function BoardCard({ booking, now, role, storeName, showStore, bu
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 min-w-0">
         <button type="button" onClick={() => onDetails(booking)} title="Order details"
           className={`text-[15px] font-bold text-secondary text-left hover:underline rounded [overflow-wrap:anywhere] ${FOCUS}`}>
-          #{booking.orderNumber}
+          {ltr(`#${booking.orderNumber}`)}
         </button>
         <span className="h-4 w-px bg-slate-200 flex-shrink-0" aria-hidden="true" />
         {/* Narrow cards: the icon only (the word stays for screen readers and in the tooltip) */}

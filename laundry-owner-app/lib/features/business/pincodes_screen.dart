@@ -58,7 +58,7 @@ class _PincodesScreenState extends ConsumerState<PincodesScreen> {
         ]),
         FieldRow([
           AppField(label: 'Delivery days', hint: '2', initial: days, kind: FieldKind.integer, maxLength: 3, onChanged: (v) => days = v),
-          AppField(label: 'Minimum order', prefix: '₹ ', hint: '99', initial: minOrder, kind: FieldKind.number, onChanged: (v) => minOrder = v),
+          AppField(label: 'Minimum order', prefix: currencyPrefix, hint: '99', initial: minOrder, kind: FieldKind.number, onChanged: (v) => minOrder = v),
         ]),
         AppDropdown<String>(
           label: 'Served by store',

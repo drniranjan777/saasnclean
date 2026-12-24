@@ -21,6 +21,7 @@ const {
   InvoiceSettings, IntegrationSetting, AuthAuditLog,
 } = require('./billing.model');
 const PosDraft = require('./pos-draft.model');
+const { StoreAccount, StorePlan, StorePlanPayment, GatewayCheckout } = require('./store-account.model');
 
 // User associations
 User.hasMany(Address, { foreignKey: 'user_id', as: 'addresses' });
@@ -139,4 +140,8 @@ module.exports = {
   IntegrationSetting,
   AuthAuditLog,
   PosDraft,
+  StoreAccount,
+  StorePlan,
+  StorePlanPayment,
+  GatewayCheckout,
 };

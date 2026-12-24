@@ -1,3 +1,4 @@
+import { ltr } from '../../i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TbTrash } from 'react-icons/tb';
 import toast from 'react-hot-toast';
@@ -123,7 +124,7 @@ export default function HeldBills({ list, currentCount, onResume, onClose }) {
             <li key={b.id} className="py-3">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <div className="min-w-0 flex-1 basis-56">
-                  <p className="font-bold text-secondary truncate">#{b.orderNumber} <span className="font-semibold">{b.customerName || 'No customer yet'}</span></p>
+                  <p className="font-bold text-secondary truncate">{ltr(`#${b.orderNumber}`)} <span className="font-semibold">{b.customerName || 'No customer yet'}</span></p>
                   <p className="text-sm text-slate-700 tabular-nums">{countOf(b.garmentCount, 'garment')} · {money(paise(b.total))}{printed > 0 ? ` · ${printed >= b.garmentCount ? 'Tags printed' : `${printed} of ${b.garmentCount} tags printed`}` : ''}</p>
                   <p className={`text-xs ${open ? 'text-amber-800 font-semibold' : 'text-slate-600'}`}>
                     {open ? `Open at the counter${who ? ` · ${who}` : ''}` : `On hold${who ? ` by ${who}` : ''}`} · {timeAgo(open ? b.updatedAt : b.heldAt || b.updatedAt)}

@@ -14,6 +14,13 @@ const startServer = async () => {
     // Razorpay / Twilio settings saved in the admin panel (refreshed every few minutes)
     require('./src/services/integration.service').startIntegrationRefresh();
 
+    // Subscription payments whose answer never reached us
+    const storeAccount = require('./src/services/store-account.service');
+    setInterval(() => storeAccount.checkOpenPayments().catch(() => {}), 10 * 60 * 1000).unref();
+    // Customers' payments on a gateway's own page
+    const gatewayCheckout = require('./src/services/gateway-checkout.service');
+    setInterval(() => gatewayCheckout.settleOpen().catch(() => {}), 3 * 60 * 1000).unref();
+
     // Sync models (creates tables if they don't exist)
     if (env.NODE_ENV === 'development') {
       await sequelize.sync({ alter: false });

@@ -1,3 +1,4 @@
+import { tServer } from '../i18n';
 import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import {
@@ -318,7 +319,7 @@ const DRIVER_ACTIONS = { picked_up: 'Picked up from the customer', in_process: '
 const describeEvent = (e) => {
   switch (e.type) {
     case 'driver_assigned':
-      return { icon: HiOutlineUserAdd, tone: 'bg-blue-50 text-blue-600', title: e.note || 'Delivery partner assigned', hideNote: true };
+      return { icon: HiOutlineUserAdd, tone: 'bg-blue-50 text-blue-600', title: tServer(e.note) || 'Delivery partner assigned', hideNote: true };
     case 'pickup_failed':
       return { icon: HiOutlineExclamationCircle, tone: 'bg-red-50 text-red-600', title: 'Pickup attempt failed' };
     case 'delivery_failed':
@@ -338,13 +339,13 @@ const describeEvent = (e) => {
       // note: "Invoice INV-00032 issued" / "… issued (revision 2)" / "Invoice INV-00032 cancelled" (reason separate)
       const cancelled = /cancelled/i.test(e.note || '');
       const amount = !cancelled && e.amount !== null && e.amount !== undefined ? ` · ₹${Number(e.amount).toFixed(2)}` : '';
-      return { icon: HiOutlineDocumentText, tone: cancelled ? 'bg-red-50 text-red-600' : 'bg-indigo-50 text-indigo-600', title: `${e.note || 'Invoice updated'}${amount}`, hideNote: true };
+      return { icon: HiOutlineDocumentText, tone: cancelled ? 'bg-red-50 text-red-600' : 'bg-indigo-50 text-indigo-600', title: `${tServer(e.note) || 'Invoice updated'}${amount}`, hideNote: true };
     }
     case 'payment':
       // note: the method and reference ("CASH", "UPI 1234", "Razorpay upi pay_…")
-      return { icon: HiOutlineCreditCard, tone: 'bg-green-50 text-green-600', title: `Payment received ₹${Number(e.amount).toFixed(2)}`, detail: e.note, hideNote: true };
+      return { icon: HiOutlineCreditCard, tone: 'bg-green-50 text-green-600', title: `Payment received ₹${Number(e.amount).toFixed(2)}`, detail: tServer(e.note), hideNote: true };
     case 'payment_failed':
-      return { icon: HiOutlineExclamationCircle, tone: 'bg-red-50 text-red-600', title: 'Online payment failed', detail: e.note, hideNote: true };
+      return { icon: HiOutlineExclamationCircle, tone: 'bg-red-50 text-red-600', title: 'Online payment failed', detail: tServer(e.note), hideNote: true };
     case 'pricing_reopened':
       return { icon: HiOutlinePencilAlt, tone: 'bg-amber-50 text-amber-700', title: 'Pricing reopened' };
     case 'received':
@@ -357,7 +358,7 @@ const describeEvent = (e) => {
     }
     default: {
       // A kind of row this panel doesn't know yet: its own note, else its type in words, never an empty "Marked"
-      if (!e.toStatus) return { icon: HiOutlineSwitchHorizontal, tone: 'bg-gray-100 text-gray-600', title: e.note || String(e.type || 'Update').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), hideNote: !!e.note };
+      if (!e.toStatus) return { icon: HiOutlineSwitchHorizontal, tone: 'bg-gray-100 text-gray-600', title: tServer(e.note) || String(e.type || 'Update').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), hideNote: !!e.note };
       if (e.toStatus === 'delivered') return { icon: HiOutlineTruck, tone: 'bg-green-50 text-green-600', title: 'Delivered' };
       if (e.toStatus === 'collected') return { icon: HiOutlineOfficeBuilding, tone: 'bg-green-50 text-green-600', title: 'Collected at the shop' };
       if (e.toStatus === 'cancelled') return { icon: HiOutlineBan, tone: 'bg-red-50 text-red-600', title: 'Cancelled' };
@@ -487,7 +488,7 @@ export function OrderHistoryModal({ booking, onClose }) {
                   {e.partner && <p className="text-xs text-gray-600">Delivery partner: {e.partner.name}</p>}
                   {e.reason && <p className="text-xs text-gray-700 mt-0.5">Reason: {e.reason}</p>}
                   {e.itemCount !== null && e.itemCount !== undefined && <p className="text-xs text-gray-600 mt-0.5">{e.itemCount} piece{e.itemCount === 1 ? '' : 's'} counted</p>}
-                  {!d.hideNote && e.note && <p className="text-xs text-gray-600 italic mt-0.5">"{e.note}"</p>}
+                  {!d.hideNote && e.note && <p className="text-xs text-gray-600 italic mt-0.5">"{tServer(e.note)}"</p>}
                   {e.photoUrl && (
                     <a href={mediaUrl(e.photoUrl)} target="_blank" rel="noreferrer" className="inline-block mt-1.5" title="Open photo">
                       <img src={mediaUrl(e.photoUrl)} alt="Proof" className="w-16 h-16 object-cover rounded-lg border" />

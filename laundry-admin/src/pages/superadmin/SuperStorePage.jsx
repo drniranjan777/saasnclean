@@ -1,0 +1,140 @@
+import { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
+import superApi from '../../api/superadmin';
+import { errMsg } from '../../utils/billing';
+import IntegrationCard from '../../components/IntegrationCard';
+
+const NAMES = { monthly: 'Monthly', yearly: 'Yearly' };
+const money = (p) => `${p.symbol}${Number(p.price ?? p.amount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const day = (d) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
+const input = 'mt-1 w-full border rounded-lg px-3 py-2 text-sm text-gray-800';
+const button = 'px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50';
+
+/** What this store pays us for one of the two plans */
+function PlanCard({ period, plan, currency, currencies, onSave, busy }) {
+  const [form, setForm] = useState({});
+  useEffect(() => { setForm({ price: plan ? String(plan.price) : '', currency: plan?.currency || currency, description: plan?.description || '', isActive: plan ? plan.isActive : true }); }, [plan, currency]);
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  return (
+    <section className="bg-white rounded-xl shadow-sm p-5">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="font-semibold text-gray-800">{NAMES[period]} plan</h3>
+        <span className={`text-xs px-2 py-1 rounded-full ${plan?.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>{!plan ? 'Not created' : plan.isActive ? 'On sale' : 'Off'}</span>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="text-xs text-gray-500">Price for one {period === 'yearly' ? 'year' : 'month'}<input type="number" min="1" step="0.01" value={form.price ?? ''} onChange={(e) => set('price', e.target.value)} className={input} /></label>
+        <label className="text-xs text-gray-500">Currency<select value={form.currency || currency} onChange={(e) => set('currency', e.target.value)} className={input}>{currencies.map((c) => <option key={c}>{c}</option>)}</select></label>
+      </div>
+      <label className="block mt-3 text-xs text-gray-500">What it includes (optional)<textarea rows={2} maxLength={300} value={form.description || ''} onChange={(e) => set('description', e.target.value)} className={input} /></label>
+      <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={!!form.isActive} onChange={(e) => set('isActive', e.target.checked)} />The owner can buy it</label>
+      <button type="button" disabled={busy || !form.price} onClick={() => onSave(period, { ...form, price: Number(form.price) })} className={`${button} mt-4 bg-slate-800 text-white`}>{plan ? 'Save plan' : 'Create plan'}</button>
+    </section>
+  );
+}
+
+const STATUS = { off: ['No subscription (never locks)', 'bg-gray-100 text-gray-700'], trial: ['Free trial', 'bg-amber-100 text-amber-800'], active: ['Active', 'bg-green-100 text-green-700'], ended: ['Ended: the store is locked', 'bg-red-100 text-red-700'] };
+
+/** Super Admin → Store subscription: what this store pays us. (Customers' plans are under Customer plans.) */
+export default function SuperStorePage() {
+  const [data, setData] = useState(null);
+  const [keys, setKeys] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [end, setEnd] = useState('');
+  const [manual, setManual] = useState({ period: 'monthly', amount: '', note: '' });
+  const load = () => superApi.get('/store-account').then((r) => setData(r.data)).catch((err) => toast.error(errMsg(err)));
+  const loadKeys = () => superApi.get('/integrations').then((r) => { setKeys(r.data.platform_razorpay); load(); }).catch((err) => toast.error(errMsg(err)));
+  useEffect(() => { loadKeys(); }, []);
+  if (!data) return <p className="text-gray-400 text-center py-12">Loading…</p>;
+
+  const send = async (method, path, body) => {
+    setBusy(true);
+    try {
+      const res = await superApi[method](`/store-account${path}`, body);
+      setData(res.data);
+      toast.success(res.message);
+      return true;
+    } catch (err) { toast.error(errMsg(err), { duration: 6000 }); return false; } finally { setBusy(false); }
+  };
+  const [status, tone] = STATUS[data.status];
+  const planOf = (p) => data.plans.find((x) => x.period === p);
+  const record = async () => {
+    if (!window.confirm(`Add one ${manual.period === 'yearly' ? 'year' : 'month'} for a payment received outside Razorpay?`)) return;
+    if (await send('post', '/payments', manual)) setManual({ period: 'monthly', amount: '', note: '' });
+  };
+
+  return (
+    <div className="max-w-5xl space-y-5">
+      <div>
+        <h2 className="text-2xl font-bold text-gray-800">Store subscription</h2>
+        <p className="text-sm text-gray-500">What this store's owner pays us to use NClean POS. When it ends, the panel and the owner app lock and the customer app takes no new orders until the owner renews. Nothing is deleted.</p>
+      </div>
+
+      <section className="bg-white rounded-xl shadow-sm p-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className={`px-3 py-1.5 rounded-full text-sm font-semibold ${tone}`}>{status}</span>
+          {data.endsOn && <span className="text-sm text-gray-600">{data.locked ? 'Ended on' : 'Works until the end of'} {day(data.endsOn)}{!data.locked && ` (${data.daysLeft} day${data.daysLeft === 1 ? '' : 's'} after today)`}</span>}
+          {data.period && data.status === 'active' && <span className="text-sm text-gray-600">{NAMES[data.period]} plan</span>}
+        </div>
+        <div className="flex flex-wrap items-end gap-3 mt-4 pt-4 border-t">
+          {data.status !== 'active' && <button type="button" disabled={busy} onClick={() => window.confirm(`Start a ${data.trialDays}-day free trial from today?`) && send('post', '/trial', {})} className={`${button} bg-slate-800 text-white`}>Start {data.trialDays}-day trial</button>}
+          <label className="text-xs text-gray-500">Change the last day<input type="date" value={end} onChange={(e) => setEnd(e.target.value)} className={input} /></label>
+          <button type="button" disabled={busy || !end} onClick={() => window.confirm(`Set the last day to ${day(end)}? A day in the past locks the store now.`) && send('post', '/end-date', { date: end }).then((ok) => ok && setEnd(''))} className={`${button} border`}>Save last day</button>
+          {data.status !== 'off' && <button type="button" disabled={busy} onClick={() => window.confirm('Switch the subscription off? The store then works without an end date and is never locked.') && send('post', '/off')} className={`${button} border ml-auto text-red-700`}>Switch subscription off</button>}
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {['monthly', 'yearly'].map((p) => <PlanCard key={p} period={p} plan={planOf(p)} currency={data.country.currency} currencies={data.currencies} busy={busy} onSave={(period, body) => send('put', `/plans/${period}`, body)} />)}
+      </div>
+
+      <section className="bg-white rounded-xl shadow-sm p-5">
+        <h3 className="font-semibold text-gray-800">Country and language</h3>
+        <p className="text-sm text-gray-500 mt-1">Decides the currency in the panel and the apps, and which payment gateways the owner can connect.</p>
+        <div className="flex flex-wrap items-end gap-4 mt-3">
+          <label className="text-xs text-gray-500">Country
+            <select value={data.country.code} disabled={busy} className={input}
+              onChange={(e) => { const c = data.countries.find((x) => x.code === e.target.value); if (window.confirm(`Change the country to ${c.name}? Every price is then shown in ${c.currency}; the numbers themselves don't change.`)) send('put', '/country', { country: c.code }); }}>
+              {data.countries.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.currency})</option>)}
+            </select>
+          </label>
+          <label className="flex items-center gap-2 text-sm pb-2"><input type="checkbox" checked={data.country.arabic} disabled={busy} onChange={(e) => send('put', '/country', { arabicEnabled: e.target.checked })} />Arabic can be chosen in the panel</label>
+        </div>
+        {data.clockDiffers && <p className="mt-3 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">This server's clock follows another country. Set STORE_COUNTRY={data.country.code} in its .env and restart it, so reports and due dates use local time. For a new store only: it moves where old days begin and end.</p>}
+      </section>
+
+      {keys && <IntegrationCard provider="platform_razorpay" view={keys} onSaved={loadKeys} extra={
+        <div className="text-sm text-gray-500 space-y-1">
+          <p>Your own Razorpay account: the owner's renewals are paid into it. The owner never sees these keys, and they are not used for the store's customers.</p>
+          <p>Webhook URL (events: payment.captured, order.paid):</p>
+          <code className="block bg-gray-50 border rounded px-2 py-1 text-xs break-all">{keys.webhookUrl}</code>
+        </div>
+      } />}
+
+      <section className="bg-white rounded-xl shadow-sm p-5">
+        <h3 className="font-semibold text-gray-800">Payment received outside Razorpay</h3>
+        <p className="text-sm text-gray-500 mt-1">Cash or bank transfer: adds the time, as an online payment would.</p>
+        <div className="flex flex-wrap items-end gap-3 mt-3">
+          <label className="text-xs text-gray-500">Plan<select value={manual.period} onChange={(e) => setManual((m) => ({ ...m, period: e.target.value }))} className={input}><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label>
+          <label className="text-xs text-gray-500">Amount received<input type="number" min="0" step="0.01" value={manual.amount} placeholder={planOf(manual.period) ? String(planOf(manual.period).price) : ''} onChange={(e) => setManual((m) => ({ ...m, amount: e.target.value }))} className={input} /></label>
+          <label className="text-xs text-gray-500 flex-1 min-w-[12rem]">Note<input value={manual.note} maxLength={300} placeholder="e.g. Bank transfer, reference number" onChange={(e) => setManual((m) => ({ ...m, note: e.target.value }))} className={input} /></label>
+          <button type="button" disabled={busy || (manual.amount === '' && !planOf(manual.period))} onClick={record} className={`${button} bg-slate-800 text-white`}>Record payment</button>
+        </div>
+      </section>
+
+      <section className="bg-white rounded-xl shadow-sm p-5 overflow-x-auto">
+        <h3 className="font-semibold text-gray-800 mb-2">Payments</h3>
+        {data.payments.length === 0 ? <p className="text-sm text-gray-400">No payments yet.</p> : (
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-xs text-gray-500 border-b"><th className="py-2 pr-4">Paid on</th><th className="py-2 pr-4">Plan</th><th className="py-2 pr-4">Amount</th><th className="py-2 pr-4">How</th><th className="py-2 pr-4">Period</th><th className="py-2">Reference / note</th></tr></thead>
+            <tbody>{data.payments.map((p) => (
+              <tr key={p.id} className="border-b last:border-0">
+                <td className="py-2 pr-4 whitespace-nowrap">{new Date(p.paidAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
+                <td className="py-2 pr-4">{p.label}</td><td className="py-2 pr-4">{money(p)}</td><td className="py-2 pr-4">{p.source === 'manual' ? 'Recorded by you' : 'Razorpay'}</td>
+                <td className="py-2 pr-4 whitespace-nowrap">{day(p.from)} – {day(p.to)}</td><td className="py-2 break-all">{[p.reference, p.note].filter(Boolean).join(' · ') || '—'}</td>
+              </tr>))}</tbody>
+          </table>
+        )}
+      </section>
+    </div>
+  );
+}

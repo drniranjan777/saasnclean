@@ -37,4 +37,5 @@ class Routes {
   static const gst = '/gst';
   static const payments = '/online-payments';
   static const content = '/content';
+  static const subscription = '/subscription';
 }

@@ -4,6 +4,7 @@ const superadmin = require('../controllers/superadmin.controller');
 const settings = require('../controllers/settings.controller');
 const otpSettings = require('../controllers/otp-settings.controller');
 const reports = require('../controllers/report.controller');
+const storeAccount = require('../controllers/store-account.controller');
 const { authenticate } = require('../middlewares/auth.middleware');
 const { authorize } = require('../middlewares/role.middleware');
 
@@ -24,6 +25,15 @@ router.get('/me', superadmin.me);
 router.get('/locations', reports.superLocations);
 router.get('/reports', reports.superCatalogue);
 router.get('/reports/:report', reports.superReport);
+
+// The business's own account: country, its Monthly / Yearly plans, trial, end date and payments
+router.get('/store-account', storeAccount.getAccount);
+router.put('/store-account/country', storeAccount.saveCountry);
+router.put('/store-account/plans/:period', storeAccount.savePlan);
+router.post('/store-account/trial', storeAccount.startTrial);
+router.post('/store-account/end-date', storeAccount.setEndDate);
+router.post('/store-account/payments', storeAccount.recordManual);
+router.post('/store-account/off', storeAccount.switchOff);
 
 // Customer subscription plans, and every customer's subscription (all stores)
 router.get('/plans', superadmin.listPlans);

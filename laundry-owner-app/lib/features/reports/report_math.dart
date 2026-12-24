@@ -92,8 +92,8 @@ String formatValue(Object? v, Object? format) {
 /// Chart axis ticks: ₹950, ₹1.2K, ₹3.4L
 String shortValue(num v, Object? format) {
   final a = v.abs();
-  final s = a >= 1e7 ? '${decimal(v / 1e7)}Cr' : a >= 1e5 ? '${decimal(v / 1e5)}L' : a >= 1e4 ? '${decimal(v / 1e3)}K' : decimal(v);
-  return switch (format) { 'money' => v < 0 ? '-₹${s.substring(1)}' : '₹$s', 'percent' => '$s%', 'hours' => '$s h', _ => s };
+  final s = inIndiaCountry && a >= 1e7 ? '${decimal(v / 1e7)}Cr' : inIndiaCountry && a >= 1e5 ? '${decimal(v / 1e5)}L' : a >= 1e6 ? '${decimal(v / 1e6)}M' : a >= 1e4 ? '${decimal(v / 1e3)}K' : decimal(v);
+  return switch (format) { 'money' => v < 0 ? '-$currencySymbol${s.substring(1)}' : '$currencySymbol$s', 'percent' => '$s%', 'hours' => '$s h', _ => s };
 }
 
 // ---- Tables on a phone: one headline figure per row, the rest on tap ----

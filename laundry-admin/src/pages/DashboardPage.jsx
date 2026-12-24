@@ -1,3 +1,4 @@
+import { isArabic, tServer, hasUpi } from '../i18n';
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../api/axios';
@@ -34,7 +35,7 @@ function StatLink({ to, title, children, className = '' }) {
 
 const ViewHint = () => (
   <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-gray-400 group-hover:text-primary transition-colors">
-    View <HiChevronRight className="w-3.5 h-3.5" />
+    View <HiChevronRight className="rtl:-scale-x-100 w-3.5 h-3.5" />
   </span>
 );
 
@@ -52,7 +53,7 @@ export default function DashboardPage() {
   const fetchStats = async () => {
     try {
       const res = await api.get('/admin/dashboard');
-      if (res.success && res.data) setStats({ week: [], ...res.data });
+      if (res.success && res.data) setStats({ week: [], ...res.data, ...(isArabic && res.data.week && { week: res.data.week.map(w => ({ ...w, label: w.date ? new Date(`${w.date}T12:00:00Z`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }) : w.label })) }) });
     } catch (err) { /* figures stay at 0 */ }
   };
 
@@ -84,7 +85,7 @@ export default function DashboardPage() {
     { key: 'cod', label: 'Cash', value: offlineStats.paymentBreakdown?.cash || 0 },
     { key: 'upi', label: 'UPI', value: offlineStats.paymentBreakdown?.upi || 0 },
     { key: 'card', label: 'Card', value: offlineStats.paymentBreakdown?.card || 0 },
-  ];
+  ].filter(m => hasUpi || m.key !== 'upi' || m.value > 0);
 
   return (
     <div>
@@ -152,7 +153,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Payment Breakdown (store orders) */}
-      <div className="grid grid-cols-3 gap-4 mb-6">
+      <div className={`grid ${methods.length === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-4 mb-6`}>
         {methods.map(m => (
           <StatLink key={m.key} to={allOrders(`type=offline&method=${m.key}`)} title={`Open store orders paid by ${m.label}`} className="p-4 text-center">
             <p className="text-xs text-gray-500">{m.label}</p>
@@ -180,7 +181,7 @@ export default function DashboardPage() {
                 dataKey="online"
                 fill="#007BCA"
                 radius={[4, 4, 0, 0]}
-                name="Online"
+                name={tServer('Online')}
                 cursor="pointer"
                 onClick={(d) => openDay('online', d)}
               />
@@ -188,7 +189,7 @@ export default function DashboardPage() {
                 dataKey="offline"
                 fill="#FB923C"
                 radius={[4, 4, 0, 0]}
-                name="Offline"
+                name={tServer('Offline')}
                 cursor="pointer"
                 onClick={(d) => openDay('offline', d)}
               />

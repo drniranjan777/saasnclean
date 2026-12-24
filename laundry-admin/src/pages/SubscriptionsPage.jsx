@@ -1,3 +1,4 @@
+import { tServer } from '../i18n';
 import { useState, useEffect } from 'react';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
@@ -113,7 +114,7 @@ export default function SubscriptionsPage() {
                 <button onClick={() => handleDelete(plan.id)} className="p-1 text-gray-400 hover:text-red-500"><HiTrash className="w-4 h-4" /></button>
               </div>
               <h3 className="text-lg font-bold text-gray-800">{plan.name}</h3>
-              <p className="text-2xl font-bold text-primary mt-2">₹{plan.price}<span className="text-sm text-gray-400 font-normal">/{plan.durationType || 'month'}</span></p>
+              <p className="text-2xl font-bold text-primary mt-2">₹{plan.price}<span className="text-sm text-gray-400 font-normal">/{tServer(plan.durationType || 'month')}</span></p>
               <p className="text-sm text-gray-500 mt-2">{plan.description}</p>
               <div className="mt-3 flex gap-2 text-xs flex-wrap">
                 {plan.freeDelivery && <span className="px-2 py-1 bg-green-50 text-green-600 rounded-full">Free Delivery</span>}

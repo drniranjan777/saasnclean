@@ -1,3 +1,4 @@
+const { TIME_ZONE } = require('../config/store-time');
 const { Booking, BookingItem } = require('../models/booking.model');
 const { Item } = require('../models/category.model');
 const User = require('../models/user.model');
@@ -20,7 +21,7 @@ const { getEffectiveSettings } = require('../services/invoice-settings.service')
 const { toPaise, fromPaise, isAmount } = require('../utils/money');
 
 /** Today in India, YYYY-MM-DD */
-const indiaToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+const indiaToday = () => new Date().toLocaleDateString('en-CA', { timeZone: TIME_ZONE });
 
 /**
  * Generate unique barcode for an item

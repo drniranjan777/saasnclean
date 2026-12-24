@@ -209,7 +209,7 @@ class Order {
     final method = switch (paymentMethod) {
       'cod' => 'Cash on delivery',
       'wallet' => 'Wallet',
-      'upi' => 'UPI',
+      'upi' => inIndia ? 'UPI' : 'Online',
       'card' => 'Card',
       'cash' => 'Cash',
       _ => paymentMethod.isEmpty ? 'Payment' : paymentMethod[0].toUpperCase() + paymentMethod.substring(1),

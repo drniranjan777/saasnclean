@@ -10,7 +10,8 @@ const { findLocationByPincode } = require('../services/location.service');
 const { getSettings, listDates, listSlots, assertBookable, addDays, isDay } = require('../services/pickup-availability.service');
 const { ruleFor, summarise, describe } = require('../services/delivery-charge.service');
 const { memberBenefits } = require('../services/subscription.service');
-const paymentService = require('../services/payment.service');
+const checkout = require('../services/gateway-checkout.service');
+const { baseUrl } = require('../utils/base-url');
 
 /**
  * Schedule Pickup (bulk): the customer picks a date and a time slot and the store collects the clothes; they are
@@ -274,9 +275,11 @@ const payBooking = async (req, res, next) => {
     // Charge the balance due (the whole bill unless part of it was paid already)
     const { balanceDue } = paymentSummary(booking);
     if (!(balanceDue > 0)) return sendError(res, 409, 'Nothing is due on this order');
-    const payment = await paymentService.createOrder({
+    const payment = await checkout.startPayment({
       amount: balanceDue,
       receipt: booking.orderNumber,
+      description: `Order ${booking.orderNumber}`,
+      baseUrl: baseUrl(req),
       notes: { purpose: 'booking', bookingId: booking.id, userId: req.user.id },
     });
     return sendSuccess(res, 201, 'Payment started', { id: booking.id, orderNumber: booking.orderNumber, total: Number(booking.total), amountDue: balanceDue, payment });

@@ -15,8 +15,7 @@ const { refundToWallet } = require('./wallet.controller');
 const { toPaise, fromPaise, isAmount } = require('../utils/money');
 const { canSetGarmentStatus } = require('../utils/roles');
 
-/** Public base URL for print links (PUBLIC_BASE_URL in production, else this request's host) */
-const baseUrl = (req) => (process.env.PUBLIC_BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+const { baseUrl } = require('../utils/base-url');
 const invoiceLink = (req, invoiceId, { size, print: autoPrint } = {}, ttl = '30m') => {
   const token = print.signPrintLink({ t: 'inv', id: invoiceId }, ttl);
   const q = new URLSearchParams({ ...(size ? { size } : {}), ...(autoPrint ? { print: '1' } : {}) }).toString();

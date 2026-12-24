@@ -1,3 +1,4 @@
+const { TIME_ZONE } = require('../config/store-time');
 const { DataTypes } = require('sequelize');
 const { sequelize } = require('../config/db');
 
@@ -8,7 +9,7 @@ const PickupSettings = sequelize.define('PickupSettings', {
   bulkEnabled: { type: DataTypes.BOOLEAN, defaultValue: true, field: 'bulk_enabled' }, // direct bulk pickup bookings
   minAdvanceDays: { type: DataTypes.INTEGER, defaultValue: 1, field: 'min_advance_days' }, // 1 = tomorrow onward
   maxAdvanceDays: { type: DataTypes.INTEGER, defaultValue: 7, field: 'max_advance_days' },
-  timezone: { type: DataTypes.STRING(64), defaultValue: 'Asia/Kolkata' },
+  timezone: { type: DataTypes.STRING(64), defaultValue: TIME_ZONE },
   workingDays: { type: DataTypes.ARRAY(DataTypes.SMALLINT), defaultValue: [1, 2, 3, 4, 5, 6], field: 'working_days' }, // 0 = Sunday
   instructions: { type: DataTypes.TEXT },
   policies: { type: DataTypes.TEXT },

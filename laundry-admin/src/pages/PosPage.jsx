@@ -8,8 +8,8 @@ import CataloguePanel from './pos/CataloguePanel';
 import HeldBills, { useHeldBills } from './pos/HeldBills';
 import ShortcutsDialog from './pos/ShortcutsDialog';
 import TagLookupDialog from './pos/TagLookupDialog';
-import { PAYMENT_METHODS, money, tagText } from './pos/billMath';
-import { FOCUS, countOf } from './pos/billParts';
+import { money, tagText } from './pos/billMath';
+import { FOCUS, countOf, METHODS } from './pos/billParts';
 import { isElsewhere, useBill } from './pos/useBill';
 import { tagFromScan, useCatalogue } from './pos/useCatalogue';
 
@@ -166,7 +166,7 @@ function Counter({ storeId }) {
     if (e.key === 'F8') { use(() => { if (saved) actions.printSavedTags(labelSize); else printTags(); }); return; }
 
     // By the key's place, not its character: Alt changes that on some keyboards (Option on a Mac)
-    const method = e.altKey && !ctrl && PAYMENT_METHODS[Number(/^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1]) - 1];
+    const method = e.altKey && !ctrl && METHODS[Number(/^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1]) - 1];
     if (method) {
       use(() => { if (!saved) actions.set({ payment: { ...bill.latest().payment, method: method.value } }); });
       return;

@@ -1,10 +1,11 @@
+import { tServer } from '../../i18n';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { TbCheck, TbX } from 'react-icons/tb';
 import api from '../../api/axios';
 import { statusBadge, statusLabel, formatDateTime, boardStatus, timeLabel } from '../../utils/orderStatus';
-import { formatPhone, placeOf, linePieces, dayWord, validDay, FINISHED } from './helpers';
+import { formatPhone, placeOf, linePieces, dayWord, validDay, FINISHED, METHOD_LABELS } from './helpers';
 import { orderActions } from './OrderCard';
 import { boardAction } from './BoardCard';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
@@ -253,7 +254,7 @@ export default function OrderDetailsModal({
                     <div>
                       <span className="font-medium">{item.name}</span>
                       {item.serviceName && <span className="ml-1 text-xs font-medium text-primary-dark">{item.serviceName}</span>}
-                      {item.garmentColor && <span className="ml-1 text-xs text-slate-400">({item.garmentColor})</span>}
+                      {item.garmentColor && <span className="ml-1 text-xs text-slate-400">({tServer(item.garmentColor)})</span>}
                       {item.itemNote && <p className="text-xs text-orange-500">⚠ {item.itemNote}</p>}
                     </div>
                     <div className="text-right">
@@ -273,7 +274,7 @@ export default function OrderDetailsModal({
             <div className="flex justify-between font-bold text-lg border-t border-slate-100 pt-2 text-secondary"><span>Total</span><span>{prices.total}</span></div>
             {prices.note && <p className="text-right text-xs text-slate-400">{prices.note}</p>}
             <div className="flex justify-between text-xs text-slate-400 pt-1">
-              <span>Payment: {order.paymentMethodDetail || order.payment_method_detail || order.paymentMethod || '—'}</span>
+              <span>Payment: {tServer(order.paymentMethodDetail || order.payment_method_detail || METHOD_LABELS[order.paymentMethod] || order.paymentMethod) || '—'}</span>
               <span>{order.paymentStatus === 'paid' || order.payment_status === 'paid' ? '✓ Paid' : '⏳ Pending'}</span>
             </div>
           </div>

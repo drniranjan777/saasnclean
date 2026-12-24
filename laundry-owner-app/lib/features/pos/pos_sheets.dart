@@ -159,7 +159,7 @@ Future<void> addCustomGarment(BuildContext context, void Function(String name, d
     fields: (c, set) => [
       AppField(label: 'Name', hint: 'e.g. Embroidered shawl', autofocus: true, maxLength: 120, onChanged: (v) => name = v),
       Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Expanded(child: AppField(label: 'Price each', kind: FieldKind.number, prefix: '₹ ', onChanged: (v) => price = v)),
+        Expanded(child: AppField(label: 'Price each', kind: FieldKind.number, prefix: currencyPrefix, onChanged: (v) => price = v)),
         const SizedBox(width: 12),
         Stepper2(value: n, min: 1, max: maxCopies, onChanged: (v) => set(() => n = v)),
       ]),
@@ -203,8 +203,8 @@ Future<void> editGarments(BuildContext context, WidgetRef ref, Garment g, int al
           }),
         ),
       FieldRow([
-        AppField(label: 'Price', controller: price, kind: FieldKind.number, prefix: '₹ ', onChanged: (_) => edited = true),
-        AppField(label: 'Discount', initial: discount, kind: FieldKind.number, prefix: '₹ ', hint: '0', onChanged: (v) => discount = v),
+        AppField(label: 'Price', controller: price, kind: FieldKind.number, prefix: currencyPrefix, onChanged: (_) => edited = true),
+        AppField(label: 'Discount', initial: discount, kind: FieldKind.number, prefix: currencyPrefix, hint: '0', onChanged: (v) => discount = v),
       ]),
       Labeled('Colour', chips(colours, color, (v) => set(() => color = v))),
       Labeled('Size', chips(sizes, size, (v) => set(() => size = v))),

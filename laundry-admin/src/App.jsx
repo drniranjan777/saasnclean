@@ -18,6 +18,7 @@ import PromoCodesPage from './pages/PromoCodesPage';
 import PincodesPage from './pages/PincodesPage';
 import ContentPage from './pages/ContentPage';
 import PaymentGatewayPage from './pages/PaymentGatewayPage';
+import SubscriptionPage from './pages/SubscriptionPage';
 import GstSettingsPage from './pages/GstSettingsPage';
 import PosPage from './pages/PosPage';
 import LocationsPage from './pages/LocationsPage';
@@ -34,6 +35,7 @@ import SuperAdminLayout from './layouts/SuperAdminLayout';
 import SuperLoginPage from './pages/superadmin/SuperLoginPage';
 import SuperPlansPage from './pages/superadmin/SuperPlansPage';
 import SuperSubscriptionsPage from './pages/superadmin/SuperSubscriptionsPage';
+import SuperStorePage from './pages/superadmin/SuperStorePage';
 import SuperReportsPage from './pages/superadmin/SuperReportsPage';
 import { useAuth } from './hooks/useAuth';
 import { can, isStoreRole } from './utils/roles';
@@ -105,6 +107,7 @@ export default function App() {
         <Route path="pincodes" element={guard('business', <PincodesPage />)} />
         <Route path="gst-settings" element={guard('settings', <GstSettingsPage />)} />
         <Route path="online-payments" element={guard('settings', <PaymentGatewayPage />)} />
+        <Route path="subscription" element={guard('settings', <SubscriptionPage />)} />
         <Route path="content" element={guard('settings', <ContentPage />)} />
         {/* Unknown or removed pages (Integrations and OTP & SMS moved to the Super Admin panel) */}
         <Route path="*" element={<Navigate to="/orders" replace />} />
@@ -114,6 +117,7 @@ export default function App() {
       <Route path="/superadmin/login" element={<SuperLoginPage />} />
       <Route path="/superadmin" element={<SuperAdminLayout />}>
         <Route index element={<Navigate to="subscriptions" replace />} />
+        <Route path="store" element={<SuperStorePage />} />
         <Route path="subscriptions" element={<SuperSubscriptionsPage />} />
         <Route path="plans" element={<SuperPlansPage />} />
         <Route path="otp-sms" element={<OtpSmsPage />} />

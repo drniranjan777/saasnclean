@@ -33,7 +33,7 @@ class SubscriptionsScreen extends ConsumerWidget {
       problem: () => planProblem(name: name, price: price, durationType: type, days: days, discount: discount),
       fields: (c, set) => [
         AppField(label: 'Plan name', hint: 'Basic', initial: name, maxLength: 255, onChanged: (v) => name = v),
-        AppField(label: 'Price', prefix: '₹ ', hint: '250', initial: price, kind: FieldKind.number, onChanged: (v) => price = v),
+        AppField(label: 'Price', prefix: currencyPrefix, hint: '250', initial: price, kind: FieldKind.number, onChanged: (v) => price = v),
         Labeled('Renews', Segmented(value: type, options: const {'month': 'Monthly', 'year': 'Yearly', 'days': 'Custom days'}, onChanged: (v) => set(() => type = v))),
         if (type == 'days') AppField(key: const ValueKey('days'), label: 'Number of days', initial: days, kind: FieldKind.integer, maxLength: 4, onChanged: (v) => days = v),
         FieldRow(key: const ValueKey('extras'), [

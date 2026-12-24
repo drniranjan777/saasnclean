@@ -1,3 +1,4 @@
+const { TIME_ZONE } = require('../config/store-time');
 const bcrypt = require('bcryptjs');
 const User = require('../models/user.model');
 const { Booking } = require('../models/booking.model');
@@ -118,7 +119,7 @@ const getDashboardStats = async (req, res, next) => {
     // Orders placed on each of the last 7 days (India time), online vs store
     const firstDay = startOfIndiaDay();
     firstDay.setDate(firstDay.getDate() - 6);
-    const dayExpr = literal("to_char((\"Booking\".\"created_at\" AT TIME ZONE 'Asia/Kolkata')::date, 'YYYY-MM-DD')");
+    const dayExpr = literal(`to_char(("Booking"."created_at" AT TIME ZONE '${TIME_ZONE}')::date, 'YYYY-MM-DD')`);
     const perDay = await Booking.findAll({
       where: { ...scope, created_at: { [Op.gte]: firstDay } },
       attributes: [[dayExpr, 'day'], 'orderType', [fn('COUNT', col('id')), 'count']],
@@ -128,8 +129,8 @@ const getDashboardStats = async (req, res, next) => {
     const week = [];
     for (let i = 0; i < 7; i++) {
       const d = new Date(firstDay.getTime() + i * 86400000);
-      const day = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-      const label = d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', timeZone: 'Asia/Kolkata' });
+      const day = d.toLocaleDateString('en-CA', { timeZone: TIME_ZONE });
+      const label = d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', timeZone: TIME_ZONE });
       const count = (type) => Number(perDay.find(r => String(r.day).slice(0, 10) === day && r.orderType === type)?.count || 0);
       week.push({ date: day, label, online: count('online'), offline: count('offline') });
     }

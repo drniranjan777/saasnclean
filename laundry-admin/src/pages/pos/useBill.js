@@ -577,7 +577,7 @@ export function useBill({ storeId, config, services, priceFor, serviceId, onServ
     if (!id || !saved.garments?.length) return false;
     try {
       await openPrintWindow(async () => {
-        const res = await api.post(`/admin/bookings/${id}/tags/print`, { size: size || undefined, reason: saved.tagsPrinted ? 'Reprint from the counter' : undefined }, pinned);
+        const res = await api.post(`/admin/bookings/${id}/tags/print`, { size: size || undefined, reason: saved.tagsPrinted ? /* i18n-ignore */ 'Reprint from the counter' : undefined }, pinned);
         if (get().billNo === billNo) dispatch({ type: 'savedInfo', changes: { tagsPrinted: true, tagNote: null } });
         return res.data.url;
       });

@@ -7,13 +7,12 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../address/data/address_repository.dart';
-import '../../auth/application/session_controller.dart';
 import '../../cart/application/cart_controller.dart';
 import '../../cart/data/cart_models.dart';
 import '../../cart/data/cart_repository.dart';
 import '../../wallet/data/wallet_repository.dart';
 import '../data/checkout_repository.dart';
-import '../data/razorpay_checkout.dart';
+import '../data/online_payment.dart';
 import '../../../core/theme/brand_text.dart';
 
 /// Schedule pickup: address → date & slot (capacity of the store serving that address) → promo →
@@ -125,11 +124,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       var paid = order.paymentStatus == 'paid';
       String? paymentNote;
       if (order.payment != null) {
-        final user = ref.read(sessionProvider).user;
         try {
-          final result = await RazorpayCheckout().pay(order.payment!,
-              description: 'Order ${order.orderNumber}', name: user?.name, phone: user?.phone, email: user?.email);
-          await repo.verifyPayment(order.id, orderId: result.orderId, paymentId: result.paymentId, signature: result.signature);
+          if (!mounted) return;
+          await payOnline(context, ref, order.payment!,
+              description: 'Order ${order.orderNumber}',
+              verify: (r) => repo.verifyPayment(order.id, orderId: r.orderId, paymentId: r.paymentId, signature: r.signature));
           paid = true;
         } on ApiException catch (e) {
           paymentNote = '${e.message} Your order is saved; the store will contact you about payment.';
@@ -160,6 +159,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final cart = ref.watch(checkoutCartProvider(_address!.id));
     final disclaimer = ref.watch(disclaimerProvider).value;
     final balance = ref.watch(walletBalanceProvider).value ?? 0;
+    final onlineProblem = ref.watch(onlinePaymentProblemProvider);
     final text = Theme.of(context).textTheme.branded;
 
     return Scaffold(
@@ -275,12 +275,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           selected: _method == m,
                           enabled: switch (m) {
                             PaymentMethod.wallet => balance >= total,
-                            PaymentMethod.online => RazorpayCheckout.isSupported,
+                            PaymentMethod.online => onlineProblem == null,
                             PaymentMethod.cod => true,
                           },
                           note: switch (m) {
                             PaymentMethod.wallet => 'Balance ${rupees(balance)}${balance < total ? ' · add ${rupees((total - balance).ceilToDouble())} to use it' : ''}',
-                            PaymentMethod.online => RazorpayCheckout.isSupported ? null : 'Available in the app on your phone',
+                            PaymentMethod.online => onlineProblem,
                             PaymentMethod.cod => null,
                           },
                           onTap: () => setState(() => _method = m),

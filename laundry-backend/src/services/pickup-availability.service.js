@@ -1,3 +1,4 @@
+const { TIME_ZONE } = require('../config/store-time');
 const { Op } = require('sequelize');
 const { sequelize } = require('../config/db');
 const { PickupSettings, PickupDateException, SlotDateOverride } = require('../models/pickup.model');
@@ -10,7 +11,7 @@ const { LocationTimeSlot } = require('../models/location.model');
  * Used by the app's date and slot lists and checked again when an order or a bulk pickup is booked.
  */
 
-const DEFAULTS = { enabled: true, bulkEnabled: true, minAdvanceDays: 1, maxAdvanceDays: 7, timezone: 'Asia/Kolkata', workingDays: [1, 2, 3, 4, 5, 6] };
+const DEFAULTS = { enabled: true, bulkEnabled: true, minAdvanceDays: 1, maxAdvanceDays: 7, timezone: TIME_ZONE, workingDays: [1, 2, 3, 4, 5, 6] };
 const NO_STORE = '00000000-0000-0000-0000-000000000000';
 
 const availabilityError = (statusCode, message) => Object.assign(new Error(message), { statusCode });

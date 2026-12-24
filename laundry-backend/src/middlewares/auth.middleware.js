@@ -2,7 +2,11 @@ const { verifyToken } = require('../config/jwt');
 const User = require('../models/user.model');
 const { Location } = require('../models/location.model');
 const { sendError } = require('../utils/response');
-const { isBranchRole } = require('../utils/roles');
+const { isBranchRole, isStoreRole } = require('../utils/roles');
+const storeAccount = require('../services/store-account.service');
+
+// What the store's users may still open once the business's subscription has ended: who they are, and renewing it
+const OPEN_WHEN_ENDED = /^\/api\/v1\/admin\/(me|store-subscription)(\/|\?|$)/;
 
 const authenticate = async (req, res, next) => {
   const authHeader = req.headers.authorization;
@@ -41,6 +45,13 @@ const authenticate = async (req, res, next) => {
       if (!store?.isActive) {
         return sendError(res, 403, 'Your location is not active. Please contact the admin.');
       }
+    }
+
+    if (isStoreRole(user.role) && !OPEN_WHEN_ENDED.test(req.originalUrl) && await storeAccount.isLocked()) {
+      return res.status(402).json({
+        success: false, code: storeAccount.LOCKED_CODE,
+        message: user.role === 'admin' ? 'Your subscription has ended. Renew it to continue.' : 'The store\'s subscription has ended. Please ask the owner to renew it.',
+      });
     }
 
     req.user = { id: user.id, role: user.role, phone: user.phone, email: user.email, locationId: user.locationId };

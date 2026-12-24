@@ -1,3 +1,4 @@
+import { hasUpi } from '../../i18n';
 import { useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { TbCash, TbQrcode, TbCreditCard, TbCircleCheckFilled, TbAlertCircle, TbCircle } from 'react-icons/tb';
@@ -10,7 +11,7 @@ const METHODS = [
   { value: 'cash', label: 'Cash', icon: TbCash },
   { value: 'upi', label: 'UPI', icon: TbQrcode },
   { value: 'card', label: 'Card', icon: TbCreditCard },
-];
+].filter(m => hasUpi || m.value !== 'upi');
 
 /**
  * Hand an order over at the counter in one go (the board's "Collect ₹550" / "Hand over"):

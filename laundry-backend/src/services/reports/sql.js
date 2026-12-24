@@ -1,6 +1,7 @@
 /**
  * Reports: small SQL and number helpers shared by every report.
  */
+const { TIME_ZONE } = require('../../config/store-time');
 const { sequelize } = require('../../config/db');
 const { rupees } = require('../../utils/money');
 
@@ -60,7 +61,7 @@ const NOT_ABANDONED = (alias = 'b') => `NOT (${alias}.order_type = 'online' AND 
 
 /** India-time due moment of an order (NULL when it has no due date) */
 const DUE_AT = (alias = 'b') => `(CASE WHEN ${alias}.estimated_delivery_date IS NULL THEN NULL ELSE `
-  + `(${alias}.estimated_delivery_date + COALESCE(${alias}.due_time, '23:59')::time) AT TIME ZONE 'Asia/Kolkata' END)`;
+  + `(${alias}.estimated_delivery_date + COALESCE(${alias}.due_time, '23:59')::time) AT TIME ZONE '${TIME_ZONE}' END)`;
 
 /**
  * Per-garment discounts of an order priced garment by garment (the invoice rule: garments exist and the order is

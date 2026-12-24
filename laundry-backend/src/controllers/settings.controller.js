@@ -16,7 +16,9 @@ const twilio = require('../services/twilio.service');
 const bulkSms = require('../services/yourbulksms.service');
 const smsService = require('../services/sms.service');
 const print = require('../services/print.service');
-const { baseUrl } = require('./billing.controller');
+const { baseUrl } = require('../utils/base-url');
+const checkout = require('../services/gateway-checkout.service');
+const storeAccount = require('../services/store-account.service');
 const { isAmount, toPaise, fromPaise } = require('../utils/money');
 
 const clean = (v, max) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, max) : '');
@@ -309,17 +311,42 @@ const auditView = (view) => ({
   environments: Object.fromEntries(Object.entries(view.environments).map(([e, v]) => [e, { config: v.config, secretsSet: Object.fromEntries(Object.entries(v.secrets).map(([k, s]) => [k, s.set])) }])),
 });
 
+const isRazorpay = (provider) => ['razorpay', 'platform_razorpay'].includes(provider);
+const isGateway = (provider) => isRazorpay(provider) || !!checkout.GATEWAYS[provider];
+const labelOf = (provider) => checkout.GATEWAYS[provider]?.label || 'Razorpay';
+
 const razorpayView = (req, row) => ({
   ...integrations.publicView('razorpay', row),
   webhookUrl: `${baseUrl(req)}/api/v1/payments/razorpay/webhook`,
   activeSource: integrations.razorpaySource(),
 });
 
-/** GET /admin/payment-gateway — the owner's own Razorpay account, and nothing about the SMS providers */
+/** The gateways a business in this country can connect, each with its settings */
+const gatewayViews = async (req) => {
+  const [offered, active] = await Promise.all([checkout.gatewaysFor(), checkout.activeGateway()]);
+  return Promise.all(offered.map(async (provider) => {
+    const row = await integrations.getRow(provider);
+    return { label: labelOf(provider), ...(provider === 'razorpay' ? razorpayView(req, row) : integrations.publicView(provider, row)), inUse: active?.provider === provider };
+  }));
+};
+
+/** Which gateway the owner's request is about: only those of their country, never our own account or SMS */
+const ownGateway = async (req, res, next) => {
+  try {
+    req.params.provider = req.params.provider || 'razorpay';
+    if (!(await checkout.gatewaysFor()).includes(req.params.provider)) return fail(res, 404, 'This payment gateway is not available in your country');
+    return next();
+  } catch (error) { return next(error); }
+};
+
+/** GET /admin/payment-gateway — the owner's own gateway accounts, and nothing about the SMS providers */
 const getPaymentGateway = async (req, res, next) => {
   try {
     return sendSuccess(res, 200, 'Payment gateway', {
+      // razorpay: for owner apps made before the other gateways
       razorpay: razorpayView(req, await integrations.getRow('razorpay')),
+      gateways: await gatewayViews(req),
+      country: storeAccount.countryView(await storeAccount.readAccount()),
       encryptionKeySet: !!process.env.SETTINGS_ENCRYPTION_KEY,
     });
   } catch (error) {
@@ -330,7 +357,7 @@ const getPaymentGateway = async (req, res, next) => {
 /** GET /superadmin/integrations */
 const getIntegrations = async (req, res, next) => {
   try {
-    const [rzp, tw, bulk] = await Promise.all([integrations.getRow('razorpay'), integrations.getRow('twilio'), integrations.getRow('bulksms')]);
+    const [rzp, platform, tw, bulk] = await Promise.all(['razorpay', 'platform_razorpay', 'twilio', 'bulksms'].map(integrations.getRow));
     // The server .env YourBulkSMS settings (the fallback), so the admin can see and copy them; the key only masked
     const envBulk = integrations.envBulkSms();
     const envSettings = envBulk ? {
@@ -339,6 +366,8 @@ const getIntegrations = async (req, res, next) => {
     } : null;
     return sendSuccess(res, 200, 'Integrations', {
       razorpay: razorpayView(req, rzp),
+      gateways: await gatewayViews(req),
+      platform_razorpay: { ...integrations.publicView('platform_razorpay', platform), webhookUrl: `${baseUrl(req)}/api/v1/payments/platform/webhook` },
       twilio: integrations.publicView('twilio', tw),
       bulksms: { ...integrations.publicView('bulksms', bulk), activeSource: integrations.bulkSmsSource(), twilioEnabled: !!tw?.enabled, envSettings },
       encryptionKeySet: !!process.env.SETTINGS_ENCRYPTION_KEY,
@@ -348,12 +377,24 @@ const getIntegrations = async (req, res, next) => {
   }
 };
 
+/** Can't switch on a gateway whose keys aren't all there: customers would meet the error */
+const refuseIncomplete = async (provider, body) => {
+  const row = await integrations.getRow(provider);
+  const environment = ['test', 'live'].includes(body.environment) ? body.environment : row?.environment || 'test';
+  if (!(typeof body.enabled === 'boolean' ? body.enabled : row?.enabled)) return;
+  const input = body.environments?.[environment] || {};
+  const secrets = Object.fromEntries(Object.entries(input.secrets || {}).filter(([, v]) => v === null || (typeof v === 'string' && v.trim())));
+  const missing = checkout.missingFrom(provider, { ...checkout.settingsOf(row, environment), ...(input.config || {}), ...secrets });
+  if (missing.length) throw Object.assign(new Error(`Fill in all the ${environment} keys of ${labelOf(provider)} first`), { statusCode: 422 });
+};
+
 /** PUT /superadmin/integrations/:provider */
 const saveIntegration = async (req, res, next) => {
   const { provider } = req.params;
   if (!integrations.PROVIDERS[provider]) return fail(res, 404, 'Unknown integration');
   try {
     const before = integrations.publicView(provider, await integrations.getRow(provider));
+    if (checkout.GATEWAYS[provider]) await refuseIncomplete(provider, req.body || {});
     const { row, liveHeldBack, changedEnvs } = await integrations.saveIntegration(provider, req.body || {}, req.user.id);
     // Changing an environment's settings means it must be tested again (and a test OTP sent with the old
     // settings no longer counts); environments saved unchanged keep their check
@@ -364,9 +405,10 @@ const saveIntegration = async (req, res, next) => {
       row.changed('config', true);
       await row.save();
     }
+    if (row.enabled && checkout.CUSTOMER_GATEWAYS.includes(provider)) await checkout.keepOnly(provider);
     const after = integrations.publicView(provider, row);
     await audit(req, { action: `integration.${provider}.update`, entity: 'integration', entityId: provider, before: auditView(before), after: auditView(after) });
-    const liveTest = provider === 'razorpay' ? '"Test connection" passes' : 'a live test OTP is verified';
+    const liveTest = isGateway(provider) ? '"Test connection" passes' : 'a live test OTP is verified';
     return sendSuccess(res, 200, liveHeldBack ? `Saved. Live mode stays off until ${liveTest} for live.` : 'Saved', after);
   } catch (error) {
     if (error.statusCode) return fail(res, error.statusCode, error.message);
@@ -449,7 +491,7 @@ const testIntegration = async (req, res, next) => {
     let message = '';
 
     // OTP providers go live after a live test OTP was verified (recently, with test mode verified too)
-    if (provider !== 'razorpay' && req.body?.enable === true && environment === 'live') {
+    if (!isGateway(provider) && req.body?.enable === true && environment === 'live') {
       const verifiedLive = Date.parse(row.config?._verified?.live || '') || 0;
       if (verifiedLive && Date.now() - verifiedLive < 30 * 60 * 1000 && row.config?._verified?.test) {
         row.environment = 'live';
@@ -464,11 +506,18 @@ const testIntegration = async (req, res, next) => {
       }
     }
 
-    if (provider === 'razorpay') {
+    if (isRazorpay(provider)) {
       const creds = integrations.razorpayCredentials(row, environment);
       ({ ok, error } = await razorpayTest(creds));
       if (ok && !creds.webhookSecret) { ok = false; error = 'Keys work, but add the webhook secret (Razorpay Dashboard → Webhooks) before going live'; }
       message = ok ? `Razorpay ${environment} keys verified` : error;
+    } else if (checkout.GATEWAYS[provider]) {
+      const settings = checkout.settingsOf(row, environment);
+      const account = await storeAccount.readAccount();
+      error = checkout.missingFrom(provider, settings).length ? `Fill in all the ${environment} keys first`
+        : await checkout.GATEWAYS[provider].test(settings, { environment, country: account.country, currency: storeAccount.countryView(account).currency, baseUrl: baseUrl(req) });
+      ok = !error;
+      message = ok ? `${labelOf(provider)} ${environment} keys verified` : error;
     } else if (provider === 'twilio') {
       const creds = integrations.twilioCredentials(row, environment);
       const action = req.body?.action || 'connection';
@@ -556,12 +605,14 @@ const testIntegration = async (req, res, next) => {
     row.changed('config', true);
     let enableLive = false;
     if (ok && req.body?.enable === true && environment === 'live') {
-      if (!verified.test) return fail(res, 422, 'Verify test mode first, then switch on live mode');
+      // The other gateways' live keys are proved by the live test itself; not every account has a test one
+      if (!verified.test && !checkout.GATEWAYS[provider]) return fail(res, 422, 'Verify test mode first, then switch on live mode');
       enableLive = true;
     }
     if (environment === row.environment || enableLive) {
       if (enableLive) row.environment = 'live';
       await integrations.markTested(row, ok, error, { enableLive });
+      if (enableLive && checkout.CUSTOMER_GATEWAYS.includes(provider)) await checkout.keepOnly(provider);
     } else {
       await row.save();
     }
@@ -576,5 +627,5 @@ const testIntegration = async (req, res, next) => {
 module.exports = {
   listServices, createService, updateService, deleteService, getServicePrices, updateServicePrices,
   getInvoiceSettings, saveInvoiceSettings, previewSettings, uploadBrandImage,
-  getIntegrations, getPaymentGateway, saveIntegration, testIntegration, importBulkSmsEnv, sampleInvoice,
+  getIntegrations, getPaymentGateway, ownGateway, saveIntegration, testIntegration, importBulkSmsEnv, sampleInvoice,
 };

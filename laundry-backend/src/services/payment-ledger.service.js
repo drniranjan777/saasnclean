@@ -2,7 +2,8 @@ const { Op } = require('sequelize');
 const { Payment } = require('../models/billing.model');
 const { toPaise, fromPaise } = require('../utils/money');
 
-const METHODS = ['cash', 'upi', 'card', 'wallet', 'razorpay', 'bank'];
+// razorpay: paid online through Razorpay. online: through another gateway (Stripe, PayPal, PayTabs, Telr), named in source.
+const METHODS = ['cash', 'upi', 'card', 'wallet', 'razorpay', 'online', 'bank'];
 
 const ledgerError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 

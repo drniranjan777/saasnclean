@@ -392,9 +392,9 @@ function OrderCard({ booking, tab, isAdmin, role, store, drivers, assigning, onA
           ))}
 
           {(s === 'confirmed' || s === 'picked_up') && (s === 'picked_up' || isStore) && may('in_process') && (
-            <Action onClick={() => onMove('in_process', 'Processing started')}>Start processing <HiArrowRight className="w-3.5 h-3.5" /></Action>
+            <Action onClick={() => onMove('in_process', 'Processing started')}>Start processing <HiArrowRight className="rtl:-scale-x-100 w-3.5 h-3.5" /></Action>
           )}
-          {s === 'in_process' && may('ready') && <Action onClick={() => onMove('ready', 'Marked ready')}>Mark ready <HiArrowRight className="w-3.5 h-3.5" /></Action>}
+          {s === 'in_process' && may('ready') && <Action onClick={() => onMove('ready', 'Marked ready')}>Mark ready <HiArrowRight className="rtl:-scale-x-100 w-3.5 h-3.5" /></Action>}
           {s === 'ready' && handover && (
             <>
               <Action onClick={() => onMove('out_for_delivery', 'Out for delivery')}><HiOutlineTruck className="w-4 h-4" />Out for delivery</Action>

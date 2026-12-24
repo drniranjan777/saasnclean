@@ -1,3 +1,4 @@
+import { ltr, own } from '../../i18n';
 import { Link } from 'react-router-dom';
 import {
   HiOutlineCheck, HiOutlineCheckCircle, HiOutlineClipboardList, HiOutlineDocumentText, HiOutlineEye, HiOutlineInboxIn,
@@ -211,7 +212,7 @@ export default function OrderCard({ booking, now, isAdmin, role, storeName, show
       <div className="flex items-center gap-2 min-w-0">
         <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${statusBadge(s)}`}>{statusLabel(s)}</span>
         <button type="button" onClick={() => onDetails(booking)} title="View details" className="font-mono text-sm font-bold text-secondary hover:underline truncate min-w-[4.5rem] flex-shrink-0 max-w-[50%]">
-          #{booking.orderNumber}
+          {ltr(`#${booking.orderNumber}`)}
         </button>
         <span className="text-xs text-gray-400 whitespace-nowrap truncate min-w-0" title={createdAt ? new Date(createdAt).toLocaleString('en-IN') : ''}>{timeAgo(createdAt, now)}</span>
         <span className={`ml-auto flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${isStore ? 'bg-orange-50 text-orange-600' : 'bg-blue-50 text-blue-600'}`}>
@@ -241,7 +242,7 @@ export default function OrderCard({ booking, now, isAdmin, role, storeName, show
 
       <div className="flex items-center gap-2 mt-3 px-3 py-2 bg-gray-50 rounded-lg text-sm text-gray-600 min-w-0" title={summary || undefined}>
         <HangerIcon className="w-4 h-4 flex-shrink-0 text-gray-400" />
-        <span className="truncate">{summary || (isBulk ? 'Items are counted at pickup' : 'No items yet')}</span>
+        <span className="truncate">{own(summary) || (isBulk ? 'Items are counted at pickup' : 'No items yet')}</span>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5 mt-2 text-xs">

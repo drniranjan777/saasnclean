@@ -1,3 +1,4 @@
+import { ltr } from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -65,7 +66,7 @@ function ReceivingQueue() {
           <div className="divide-y">
             {rows.map(b => (
               <Link key={b.id} to={`/receiving/${b.id}`} className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-gray-50">
-                <span className="font-semibold text-gray-800">#{b.orderNumber}</span>
+                <span className="font-semibold text-gray-800">{ltr(`#${b.orderNumber}`)}</span>
                 <span className="text-sm text-gray-600">{b.customerName || '—'} · {b.customerPhone || ''}</span>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">{label(b.status)}</span>
                 {b.verificationStatus && <span className={`text-xs px-2 py-0.5 rounded-full ${badgeClass(b.verificationStatus)}`}>{label(b.verificationStatus)}</span>}

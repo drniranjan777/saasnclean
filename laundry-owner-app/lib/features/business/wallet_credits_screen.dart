@@ -221,9 +221,9 @@ class _WalletCreditsScreenState extends ConsumerState<WalletCreditsScreen> {
             children: [
               if (_many) ..._audience() else _customerBox(),
               const SizedBox(height: 14),
-              AppField(label: _many ? 'Amount for each customer' : 'Amount', prefix: '₹ ', hint: '100', controller: _amount, kind: FieldKind.number, onChanged: (_) => setState(() {})),
+              AppField(label: _many ? 'Amount for each customer' : 'Amount', prefix: currencyPrefix, hint: '100', controller: _amount, kind: FieldKind.number, onChanged: (_) => setState(() {})),
               const SizedBox(height: 4),
-              Suggestions(const ['₹50', '₹100', '₹200', '₹500'], onPick: (w) => setState(() => _amount.text = w.substring(1))),
+              Suggestions([for (final a in const [50, 100, 200, 500]) rupees(a)], onPick: (w) => setState(() => _amount.text = w.replaceAll(RegExp(r'\D'), ''))),
               const SizedBox(height: 10),
               AppField(label: _many ? 'Offer name' : 'Reason', hint: _debit ? 'Credited twice by mistake' : 'Diwali bonus', controller: _reason, maxLength: 200),
               const SizedBox(height: 4),

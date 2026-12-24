@@ -1,9 +1,11 @@
 import api from '../api/axios';
+import { tServer } from '../i18n';
 
 /** ₹ with two decimals (amounts come from the API in rupees, worked out in paise on the server) */
 export const rupee = (n) => `₹${(Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export const errMsg = (err, fallback = 'Something went wrong') => err?.message || err?.errors?.[0]?.msg || fallback;
+/** What went wrong, in the panel's language (compare err.message itself, never this) */
+export const errMsg = (err, fallback = 'Something went wrong') => tServer(err?.message || err?.errors?.[0]?.msg || fallback);
 
 /**
  * Open a server-rendered print page (invoice or tags). The window is opened synchronously, inside the click,
@@ -42,7 +44,8 @@ export const LABEL_SIZES = [
   { value: '50x25', label: '50 × 25 mm' }, { value: '50x30', label: '50 × 30 mm' }, { value: '40x25', label: '40 × 25 mm' }, { value: 'a4', label: 'A4 sheet (3 × 8)' },
 ];
 
-export const label = (s) => String(s || '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+/** partially_paid → 'Partially Paid' */
+export const label = (s) => tServer(String(s || '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()));
 
 const BADGE = {
   verified: 'bg-green-100 text-green-700', approved: 'bg-green-100 text-green-700', discrepancy: 'bg-amber-100 text-amber-800',

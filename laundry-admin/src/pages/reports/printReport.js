@@ -1,6 +1,7 @@
 // Reports: print / Save as PDF. The report is written into a new window as a self-contained A4 page, so the panel's
 // global print rules (index.css: the 80 mm receipt layout the POS uses) never touch it, and the whole report prints,
 // not just the part of the page on screen.
+import { isArabic, tServer } from '../../i18n';
 import toast from 'react-hot-toast';
 import { businessName } from '../../api/company';
 import { formatValue, isBlank, isNumericFormat, reportMeta } from './format';
@@ -30,23 +31,23 @@ h2 { margin: 0 0 4px; font-size: 13px; color: #062C5A; }
 .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
 figure.chart { margin: 0; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px; break-inside: avoid; }
 figure.chart.wide { grid-column: 1 / -1; }
-figure.chart svg { display: block; max-width: 100%; height: auto; }
+figure.chart svg { display: block; width: 100% !important; height: auto !important; }
 figcaption { font-weight: 700; color: #062C5A; margin-bottom: 4px; font-size: 12px; }
 .legend { display: flex; flex-wrap: wrap; gap: 3px 12px; margin: 6px 0 0; padding: 0; list-style: none; color: #334155; font-size: 10px; }
-.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-inline-end: 4px; vertical-align: -1px; }
 .empty { color: #64748b; font-style: italic; margin: 4px 0; }
 section.tbl { margin: 0 0 14px; }
 table { width: 100%; border-collapse: collapse; font-size: 9.5px; }
 table.wide { font-size: 8px; } table.wider { font-size: 7px; }
 thead { display: table-header-group; } tfoot { display: table-row-group; }
 tr { break-inside: avoid; }
-th, td { border-bottom: 1px solid #e2e8f0; padding: 3px 5px; text-align: left; vertical-align: top; }
+th, td { border-bottom: 1px solid #e2e8f0; padding: 3px 5px; text-align: start; vertical-align: top; }
 thead th { background: #f1f5f9; color: #334155; font-weight: 700; }
-.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 tfoot th, tfoot td { font-weight: 800; border-top: 1.5px solid #94a3b8; background: #f8fafc; }
 .note { color: #64748b; margin: 0 0 4px; }
 .trunc { color: #92400e; margin: 4px 0 0; }
-.notes ul { margin: 0; padding-left: 16px; color: #334155; }
+.notes ul { margin: 0; padding-inline-start: 16px; color: #334155; }
 `;
 
 /** The chart's drawing (the SVG recharts drew on the page), found by its data-chart-key */
@@ -93,7 +94,7 @@ const tableHtml = (t) => {
   const table = rows.length
     ? `<table${size}>${head}${body}${tot}</table>`
     : `<p class="empty">${esc(t.empty || 'Nothing to show for this period.')}</p>`;
-  const trunc = t.truncated ? `<p class="trunc">Only the first ${esc(rows.length)} of ${esc(t.totalRows)} rows are included.</p>` : '';
+  const trunc = t.truncated ? `<p class="trunc">${esc(`Only the first ${rows.length} of ${t.totalRows} rows are included.`)}</p>` : '';
   return `<section class="tbl"><h2>${esc(t.title)}</h2>${t.note ? `<p class="note">${esc(t.note)}</p>` : ''}${table}${trunc}</section>`;
 };
 
@@ -104,7 +105,7 @@ export function reportHtml(report, { container, storeText, periodText }) {
   const tables = Array.isArray(report.tables) ? report.tables : [];
   const notes = Array.isArray(report.notes) ? report.notes.filter(Boolean) : [];
   const title = `${businessName()} – ${report.title} – ${storeText} – ${periodText}`;
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>`
+  return `<!DOCTYPE html><html lang="${isArabic ? 'ar' : 'en'}" dir="${isArabic ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${esc(title)}</title>`
     + `<meta name="viewport" content="width=device-width, initial-scale=1"><style>${CSS}</style></head><body>`
     + `<header class="top"><div class="brand">${esc(businessName())}</div><h1>${esc(report.title)}</h1>`
     + `<p class="meta">${esc(reportMeta(report, { storeText, periodText }))}</p>`
@@ -112,7 +113,7 @@ export function reportHtml(report, { container, storeText, periodText }) {
     + `${kpis.length ? `<section class="kpis">${kpis.map(kpiHtml).join('')}</section>` : ''}`
     + `${charts.length ? `<section class="charts">${charts.map(c => chartHtml(c, container)).join('')}</section>` : ''}`
     + tables.map(tableHtml).join('')
-    + `${notes.length ? `<section class="notes"><h2>Notes</h2><ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></section>` : ''}`
+    + `${notes.length ? `<section class="notes"><h2>${isArabic ? tServer('Notes') : 'Notes'}</h2><ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></section>` : ''}`
     + '</body></html>';
 }
 

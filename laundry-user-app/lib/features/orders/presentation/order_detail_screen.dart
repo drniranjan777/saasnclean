@@ -10,10 +10,9 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/contact.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/ui_kit.dart';
-import '../../auth/application/session_controller.dart';
 import '../../cart/application/cart_controller.dart';
 import '../../checkout/data/checkout_repository.dart';
-import '../../checkout/data/razorpay_checkout.dart';
+import '../../checkout/data/online_payment.dart';
 import '../../onboarding/data/onboarding_repository.dart';
 import '../../pickup/data/pickup_repository.dart';
 import '../../wallet/data/wallet_repository.dart';
@@ -97,15 +96,16 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
     context.go(Routes.cart);
   }
 
-  /// Online payment for an unpaid order (a billed bulk pickup, or a failed / cancelled Razorpay payment): the server
-  /// creates the gateway order for the total, Razorpay takes the payment, and the server verifies it.
+  /// Online payment for an unpaid order (a billed bulk pickup, or a failed / cancelled payment): the server
+  /// starts it for the total, the gateway takes it, and the server verifies it.
   Future<void> _pay(Order order) async {
     setState(() => _busy = true);
     try {
       final payment = await ref.read(pickupRepositoryProvider).startPayment(order.id);
-      final user = ref.read(sessionProvider).user;
-      final result = await RazorpayCheckout().pay(payment, description: 'Order ${order.orderNumber}', name: user?.name, phone: user?.phone, email: user?.email);
-      await ref.read(checkoutRepositoryProvider).verifyPayment(order.id, orderId: result.orderId, paymentId: result.paymentId, signature: result.signature);
+      if (!mounted) return;
+      await payOnline(context, ref, payment,
+          description: 'Order ${order.orderNumber}',
+          verify: (r) => ref.read(checkoutRepositoryProvider).verifyPayment(order.id, orderId: r.orderId, paymentId: r.paymentId, signature: r.signature));
       ref.invalidate(orderDetailProvider(order.id));
       ref.invalidate(ordersProvider);
       _toast('Payment received. Thank you!');

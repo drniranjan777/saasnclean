@@ -1,3 +1,4 @@
+import { isArabic } from '../../i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -183,8 +184,8 @@ export default function ReportsWorkspace({ client, panel = 'store', storeLabel =
     const keys = groups.map(g => g.key);
     const at = keys.indexOf(def?.group);
     let next = null;
-    if (e.key === 'ArrowRight') next = keys[(at + 1) % keys.length];
-    else if (e.key === 'ArrowLeft') next = keys[(at - 1 + keys.length) % keys.length];
+    if (e.key === (isArabic ? 'ArrowLeft' : 'ArrowRight')) next = keys[(at + 1) % keys.length];
+    else if (e.key === (isArabic ? 'ArrowRight' : 'ArrowLeft')) next = keys[(at - 1 + keys.length) % keys.length];
     else if (e.key === 'Home') next = keys[0];
     else if (e.key === 'End') next = keys[keys.length - 1];
     if (!next) return;
@@ -200,8 +201,9 @@ export default function ReportsWorkspace({ client, panel = 'store', storeLabel =
   const measureTabs = useCallback(() => {
     const row = tabRowRef.current;
     if (!row) return;
-    const left = row.scrollLeft > 1;
-    const right = row.scrollLeft + row.clientWidth < row.scrollWidth - 1;
+    const at = row.scrollLeft + (isArabic ? row.scrollWidth - row.clientWidth : 0); // right to left counts from 0 down
+    const left = at > 1;
+    const right = at + row.clientWidth < row.scrollWidth - 1;
     setTabEdges(e => (e.left === left && e.right === right ? e : { left, right }));
   }, []);
   const showSelectedTab = useCallback(() => {
@@ -212,7 +214,7 @@ export default function ReportsWorkspace({ client, panel = 'store', storeLabel =
     // with room for the edge fade
     const start = tab.offsetLeft - TAB_FADE_PX;
     const end = tab.offsetLeft + tab.offsetWidth + TAB_FADE_PX;
-    if (start < row.scrollLeft) row.scrollLeft = Math.max(0, start);
+    if (start < row.scrollLeft) row.scrollLeft = start;
     else if (end > row.scrollLeft + row.clientWidth) row.scrollLeft = end - row.clientWidth;
     measureTabs();
   }, [def?.group, measureTabs]);

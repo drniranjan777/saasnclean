@@ -55,8 +55,8 @@ Future<bool> showItemSheet(BuildContext context, WidgetRef ref, {required List<M
             onChanged: (v) => set(() => sub = v ?? ''),
           ),
         FieldRow([
-          AppField(label: 'Price', prefix: '₹ ', kind: FieldKind.number, initial: price, onChanged: (v) => set(() => price = v)),
-          AppField(label: 'Old price', hint: 'Optional', prefix: '₹ ', kind: FieldKind.number, initial: oldPrice, helper: 'Shown crossed out', onChanged: (v) => oldPrice = v),
+          AppField(label: 'Price', prefix: currencyPrefix, kind: FieldKind.number, initial: price, onChanged: (v) => set(() => price = v)),
+          AppField(label: 'Old price', hint: 'Optional', prefix: currencyPrefix, kind: FieldKind.number, initial: oldPrice, helper: 'Shown crossed out', onChanged: (v) => oldPrice = v),
         ]),
         _ServicePrices(itemId: id, usual: price, edits: edits, onChanged: () => set(() {})),
         IconField(value: icon, auto: auto, autoLabel: 'Automatic: ${auto.label}', onChanged: (v) => set(() => icon = v)),

@@ -79,7 +79,7 @@ Future<bool> editGarment(BuildContext context, Map<String, dynamic> g,
   final money = {for (final k in ['price', 'discount', 'extraCharges']) k: _amount(g[k])};
   var service = str(g['serviceId']);
   final names = {for (final s in services) str(s['id']): str(s['name'])};
-  Widget amount(String key, String label) => AppField(label: label, initial: money[key]!, kind: FieldKind.number, prefix: '₹ ', onChanged: (x) => money[key] = x);
+  Widget amount(String key, String label) => AppField(label: label, initial: money[key]!, kind: FieldKind.number, prefix: currencyPrefix, onChanged: (x) => money[key] = x);
   Widget text(String key, String label, {int lines = 1, int max = 60}) => AppField(label: label, initial: v[key]!, maxLines: lines, maxLength: max, onChanged: (x) => v[key] = x);
   return showFormSheet(
     context,

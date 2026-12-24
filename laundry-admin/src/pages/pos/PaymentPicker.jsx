@@ -1,7 +1,7 @@
 import { forwardRef } from 'react';
 import { TbCash, TbCheck, TbClock, TbCreditCard, TbQrcode } from 'react-icons/tb';
-import { PAYMENT_METHODS, cleanAmount, money, paise } from './billMath';
-import { FOCUS, INPUT } from './billParts';
+import { cleanAmount, money, paise } from './billMath';
+import { FOCUS, INPUT, METHODS } from './billParts';
 
 const ICONS = { cod: TbCash, upi: TbQrcode, card: TbCreditCard, wallet: TbClock };
 
@@ -16,8 +16,8 @@ const PaymentPicker = forwardRef(function PaymentPicker({ payment, totalP, onCha
   return (
     <div>
       <h3 id="pos-payment" className="font-bold text-secondary text-[13px] mb-1.5 [@media(max-height:700px)]:sr-only">Payment method</h3>
-      <div role="group" aria-labelledby="pos-payment" className="grid grid-cols-4 gap-2">
-        {PAYMENT_METHODS.map((m, i) => {
+      <div role="group" aria-labelledby="pos-payment" className={`grid ${METHODS.length === 4 ? 'grid-cols-4' : 'grid-cols-3'} gap-2`}>
+        {METHODS.map((m, i) => {
           const Icon = ICONS[m.value];
           const on = payment.method === m.value;
           return (

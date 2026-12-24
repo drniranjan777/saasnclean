@@ -643,7 +643,7 @@ describe('Seeded figures for store A in March 2021', () => {
     expect(tableOf(data, 'byMode').rows).toEqual([
       { mode: 'Cash', payments: 4, received: 688, refunded: 0, net: 688, share: 52.9 },
       { mode: 'UPI', payments: 1, received: 212.4, refunded: 0, net: 212.4, share: 16.3 },
-      { mode: 'Online (Razorpay)', payments: 1, received: 150, refunded: 0, net: 150, share: 11.5 },
+      { mode: 'Online payment', payments: 1, received: 150, refunded: 0, net: 150, share: 11.5 },
       { mode: 'Customer wallet', payments: 1, received: 250, refunded: 0, net: 250, share: 19.2 },
     ]);
     expect(tableOf(data, 'byCollector').rows).toEqual([
@@ -652,7 +652,7 @@ describe('Seeded figures for store A in March 2021', () => {
       { who: `${driverA.name} (Delivery partner)`, payments: 1, amount: 150 },
     ]);
     expect(chartOf(data, 'byMode').data).toEqual([
-      { label: 'Cash', value: 688 }, { label: 'UPI', value: 212.4 }, { label: 'Online (Razorpay)', value: 150 }, { label: 'Customer wallet', value: 250 },
+      { label: 'Cash', value: 688 }, { label: 'UPI', value: 212.4 }, { label: 'Online payment', value: 150 }, { label: 'Customer wallet', value: 250 },
     ]);
     // O1's wallet payment at 28 Feb 23:59 India time is not in March
     expect(kpis((await A('payments', { type: 'offline' })).body.data)).toMatchObject({ received: 430.4, cash: 218, payments: 3 });
@@ -873,7 +873,7 @@ describe('Ledger refunds (store C, March 2021)', () => {
     });
     expect(tableOf(data, 'byMode').rows).toEqual([
       { mode: 'Cash', payments: 1, received: 250, refunded: 0, net: 250, share: 45.5 },
-      { mode: 'Online (Razorpay)', payments: 1, received: 300, refunded: 100, net: 200, share: 54.5 },
+      { mode: 'Online payment', payments: 1, received: 300, refunded: 100, net: 200, share: 54.5 },
       { mode: 'Customer wallet', payments: 0, received: 0, refunded: 50, net: -50, share: 0 },
     ]);
     expect(tableOf(data, 'byCollector').rows).toEqual([
@@ -892,7 +892,7 @@ describe('Ledger refunds (store C, March 2021)', () => {
     });
     expect(tableOf(data, 'refunds').rows.map((r) => [r.orderNumber, r.refundedTo, r.amount])).toEqual([
       [O.o13.orderNumber, 'Customer wallet', 50],
-      [O.o12.orderNumber, 'Card/UPI (Razorpay)', 100],
+      [O.o12.orderNumber, 'Online payment', 100],
     ]);
   });
 

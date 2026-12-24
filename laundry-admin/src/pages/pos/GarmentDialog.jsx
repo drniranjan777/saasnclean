@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CancelButton, Dialog, Field } from '../../components/OrderWorkflow';
 import { MAX_COPIES, cleanAmount, paise, shortMoney } from './billMath';
+import { tServer } from '../../i18n';
 import { FOCUS, GARMENT_COLORS, INPUT, SIZES } from './billParts';
 
 const SaveButton = ({ children, disabled, form }) => (
@@ -31,14 +32,14 @@ export default function GarmentDialog({ garment, focus = 'color', onSave, onClos
     >
       <form id="pos-garment" onSubmit={submit} className="space-y-4">
         <fieldset>
-          <legend className="text-xs font-medium text-gray-600 mb-1.5">Colour{color ? `: ${color}` : ''}</legend>
+          <legend className="text-xs font-medium text-gray-600 mb-1.5">Colour{color ? `: ${tServer(color)}` : ''}</legend>
           <div className="flex flex-wrap gap-2">
             {GARMENT_COLORS.map((c, i) => (
               <button
                 key={c.name}
                 type="button"
-                title={c.name}
-                aria-label={c.name}
+                title={tServer(c.name)}
+                aria-label={tServer(c.name)}
                 aria-pressed={color === c.name}
                 autoFocus={focus === 'color' && i === 0}
                 onClick={() => setColor(color === c.name ? '' : c.name)}

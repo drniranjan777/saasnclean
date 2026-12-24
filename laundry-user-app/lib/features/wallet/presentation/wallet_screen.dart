@@ -294,7 +294,7 @@ class WalletChip extends ConsumerWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.account_balance_wallet_outlined, size: 20, color: AppColors.secondary),
             const SizedBox(width: 6),
-            Text(balance == null ? '₹ —' : '₹ ${balance.toStringAsFixed(2)}',
+            Text(balance == null ? '${currencySymbol.trim()} —' : '${currencySymbol.trim()} ${balance.toStringAsFixed(2)}',
                 style: Theme.of(context).textTheme.branded.labelLarge?.copyWith(color: AppColors.secondary, fontWeight: FontWeight.w700)),
             const SizedBox(width: 6),
             Semantics(

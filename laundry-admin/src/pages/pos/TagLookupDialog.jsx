@@ -1,3 +1,4 @@
+import { ltr, tServer } from '../../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { TbTag } from 'react-icons/tb';
@@ -57,7 +58,7 @@ export default function TagLookupDialog({ tag, bills = [], onScan, onOpenHeld, o
   const booking = found?.booking;
   const due = validDay(booking?.estimatedDeliveryDate);
   const rows = found ? [
-    ['Order', `#${booking.orderNumber}`],
+    ['Order', ltr(`#${booking.orderNumber}`)],
     ['Customer', booking.customerName || 'Not given'],
     ['Store', booking.location?.name],
     ['Service', garment.serviceName],
@@ -86,7 +87,7 @@ export default function TagLookupDialog({ tag, bills = [], onScan, onOpenHeld, o
             <span className="w-11 h-11 rounded-xl bg-[#E2F7F2] text-primary-dark flex items-center justify-center flex-shrink-0"><TbTag className="w-6 h-6" aria-hidden="true" /></span>
             <div className="min-w-0 flex-1">
               <p className="font-bold text-secondary truncate">{garment.name}</p>
-              <p className="text-sm text-slate-600 truncate">{[garment.color, garment.size, garment.remarks].filter(Boolean).join(' · ') || 'No details noted'}</p>
+              <p className="text-sm text-slate-600 truncate">{[tServer(garment.color), garment.size, garment.remarks].filter(Boolean).join(' · ') || 'No details noted'}</p>
             </div>
             <span className={`px-2.5 py-1 rounded-full text-xs font-semibold flex-shrink-0 ${statusBadge(booking.status)}`}>{statusLabel(booking.status)}</span>
           </div>

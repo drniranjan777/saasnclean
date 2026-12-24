@@ -1,3 +1,4 @@
+const { UTC_OFFSET, OFFSET_MINUTES } = require('../config/store-time');
 const jwt = require('jsonwebtoken');
 const env = require('../config/env');
 const { barcodeSvg } = require('../utils/code128');
@@ -19,9 +20,9 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 /** Date in India time in the configured format */
 const fmtDate = (value, format = 'DD MMM YYYY') => {
   if (!value) return '';
-  const d = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00+05:30`) : new Date(value);
+  const d = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00${UTC_OFFSET}`) : new Date(value);
   if (Number.isNaN(d.getTime())) return '';
-  const ist = new Date(d.getTime() + 5.5 * 3600 * 1000);
+  const ist = new Date(d.getTime() + OFFSET_MINUTES * 60000);
   const dd = String(ist.getUTCDate()).padStart(2, '0');
   const mm = String(ist.getUTCMonth() + 1).padStart(2, '0');
   const yyyy = ist.getUTCFullYear();

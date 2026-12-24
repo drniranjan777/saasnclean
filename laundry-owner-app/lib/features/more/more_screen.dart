@@ -48,6 +48,7 @@ const _groups = <(String, Tone, List<_Entry>)>[
     ('Invoice & tags', Icons.print_rounded, Routes.invoiceSettings, Cap.invoiceSettings),
     ('GST', Icons.percent_rounded, Routes.gst, Cap.settings),
     ('Online payments', Icons.credit_card_rounded, Routes.payments, Cap.settings),
+    ('Your subscription', Icons.workspace_premium_rounded, Routes.subscription, Cap.settings),
     ('App pages & FAQ', Icons.article_rounded, Routes.content, Cap.settings),
   ]),
 ];

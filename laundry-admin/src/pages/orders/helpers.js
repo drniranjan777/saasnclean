@@ -1,4 +1,5 @@
 // Shared pieces of the Orders page: status tabs, date ranges (India time), and how a card shows a customer.
+import { ltr } from '../../i18n';
 import { rupees, timeLabel } from '../../utils/orderStatus';
 import { businessName } from '../../api/company';
 import { can, canMove } from '../../utils/roles';
@@ -97,7 +98,7 @@ export const mobileDigits = (phone) => {
 /** +91 98765 43210 (or the phone as stored when it isn't a 10-digit mobile) */
 export const formatPhone = (phone) => {
   const m = mobileDigits(phone);
-  return m ? `+91 ${m.slice(0, 5)} ${m.slice(5)}` : (phone || '');
+  return m ? ltr(`+91 ${m.slice(0, 5)} ${m.slice(5)}`) : (phone || '');
 };
 
 export const initials = (name) => {

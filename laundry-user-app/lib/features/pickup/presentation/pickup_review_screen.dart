@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/config/env.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../address/data/address_repository.dart';
-import '../../checkout/data/razorpay_checkout.dart';
+import '../../checkout/data/online_payment.dart';
 import '../../orders/data/orders_repository.dart';
 import '../application/pickup_draft.dart';
 import '../data/pickup_repository.dart';
@@ -281,7 +280,7 @@ class _PickupReviewScreenState extends ConsumerState<PickupReviewScreen> {
                 _PaymentOption(
                   method: m,
                   selected: draft.payment == m,
-                  note: m == PickupPayment.online && !RazorpayCheckout.isSupported ? 'Pay from ${Env.appName} app on your phone' : null,
+                  note: m == PickupPayment.online ? ref.watch(onlinePaymentProblemProvider) : null,
                   onTap: () => ref.read(pickupDraftProvider.notifier).setPayment(m),
                 ),
                 const SizedBox(height: 8),

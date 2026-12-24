@@ -1,0 +1,3413 @@
+# English<TAB>Arabic (texts of the panel and of the server). Missing ones: node i18n/list.js
+# main.jsx
+The page could not be loaded. Check your internet connection and refresh.	تعذّر تحميل الصفحة. يُرجى التحقق من اتصال الإنترنت وتحديث الصفحة.
+# api/axios.js
+You were signed out because your account was switched off. Please contact the owner.	تم تسجيل خروجك لأنه تم إيقاف حسابك. يُرجى التواصل مع المالك.
+You were signed out because your account is no longer linked to a store. Please contact the owner.	تم تسجيل خروجك لأن حسابك لم يعد مرتبطًا بمتجر. يُرجى التواصل مع المالك.
+You were signed out because your store was switched off. Please contact the owner.	تم تسجيل خروجك لأنه تم إيقاف متجرك. يُرجى التواصل مع المالك.
+Your session ended. Please sign in again.	انتهت جلستك. يُرجى تسجيل الدخول مرة أخرى.
+# api/company.js
+bad answer	استجابة غير صالحة
+Can't check the Company Code right now. Check your internet connection and try again.	يتعذّر التحقق من رمز الشركة الآن. يُرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى.
+# components/BillPickupDialog.jsx
+A custom line needs a name, a price and a quantity	يحتاج السطر المخصص إلى اسم وسعر وكمية
+Add the counted items first	يُرجى إضافة الأصناف المعدودة أولًا
+Billed {0}{1}	تمت الفوترة: {0}{1}
+(incl. {0} pickup & delivery)	(شامل {0} رسوم الاستلام والتوصيل)
+Could not save the bill	تعذّر حفظ الفاتورة
+Bill bulk pickup · {0}	فوترة الاستلام بالجملة · {0}
+Add what was counted at the store. Saving again replaces the bill until the order is paid.	أضف ما تم عدّه في المتجر. الحفظ مرة أخرى يستبدل الفاتورة إلى أن يتم دفع الطلب.
+Save bill	حفظ الفاتورة
+Customer	العميل
+Pays cash on delivery	يدفع نقدًا عند التوصيل
+Pays online in the app	يدفع إلكترونيًا في التطبيق
+Add catalogue item	إضافة صنف من القائمة
+Loading the store's items…	جارٍ تحميل أصناف المتجر…
+Priced at this store's price list.	الأسعار حسب قائمة أسعار هذا المتجر.
+Search shirt, saree, blanket…	ابحث عن قميص، ساري، بطانية…
+Custom line	سطر مخصص
+e.g. Curtain (large)	مثال: ستارة (كبيرة)
+Custom item name	اسم الصنف المخصص
+₹ each	₹ للقطعة
+Price each	سعر القطعة
+Qty	الكمية
+Quantity	الكمية
+Add custom line	إضافة سطر مخصص
+No items yet	لا توجد أصناف بعد
+custom	مخصص
+Quantity of {0}	كمية {0}
+Remove {0}	إزالة {0}
+piece{0} · items	قطعة · أصناف
+Pickup & delivery charge (if below the store's free-delivery threshold) and any member discount are added by the server when you save.	يضيف الخادم عند الحفظ رسوم الاستلام والتوصيل (إذا كان المبلغ أقل من حد التوصيل المجاني للمتجر) وأي خصم للأعضاء.
+# components/ClothIconPicker.jsx
+Automatic	تلقائي
+Auto	تلقائي
+Use automatic	استخدام التلقائي
+Chosen from the icon library	مختارة من مكتبة الأيقونات
+No icon chosen; shown automatically	لم يتم اختيار أيقونة؛ تظهر تلقائيًا
+Close	إغلاق
+Choose icon	اختيار أيقونة
+Search icons, e.g. saree, curtain, shoes	ابحث عن أيقونات، مثال: ساري، ستارة، أحذية
+Search icons	البحث في الأيقونات
+Close icon library	إغلاق مكتبة الأيقونات
+No icons match “	لا توجد أيقونات تطابق “
+# components/clothIcons.js
+Shirt	قميص
+Tops	ملابس علوية
+Polo	قميص بولو
+Kurta / kurti	كورتا / كورتي
+Top / blouse	بلوزة / توب
+Vest / tank top	صديري داخلي / فانلة بلا أكمام
+Hoodie / sweatshirt	هودي / سويت شيرت
+Sweater / knitwear	كنزة / ملابس صوفية
+Trousers / pants	بنطلون
+Bottoms	ملابس سفلية
+Jeans	جينز
+Shorts	شورت
+Skirt	تنورة
+Dress	فستان
+Dresses & ethnic	الفساتين والأزياء التقليدية
+Gown	فستان سهرة
+Frock	فستان أطفال
+Lehenga	ليهينغا
+Saree	ساري
+Dupatta / stole / fabric	دوباتا / شال / قماش
+Robe / nightwear	روب / ملابس نوم
+Jacket / blazer	جاكيت / سترة
+Outerwear & formal	الملابس الخارجية والرسمية
+Suit	بدلة
+Long coat	معطف طويل
+Sherwani / overcoat	شيرواني / معطف
+Waistcoat	صديري
+Leather jacket / vest	جاكيت / صديري جلدي
+Baby clothes	ملابس رضّع
+Kids & innerwear	ملابس الأطفال والداخلية
+Kids wear	ملابس أطفال
+Innerwear	ملابس داخلية
+Boxers	سراويل بوكسر
+Socks	جوارب
+Tie	ربطة عنق
+Accessories	إكسسوارات
+Bow tie	ربطة فراشة
+Belt	حزام
+Cap	كاب
+Hat	قبعة
+Woollen cap	قبعة صوفية
+Gloves	قفازات
+Winter gloves	قفازات شتوية
+Soft toy	دمية قماشية
+Sports shoes	أحذية رياضية
+Footwear & bags	الأحذية والحقائب
+Sneakers / canvas	حذاء سنيكرز / قماشي
+Boots	حذاء بوت
+Heels	كعب عالٍ
+Sandals / slippers	صندل / شبشب
+Handbag / purse	حقيبة يد
+Backpack	حقيبة ظهر
+School bag	حقيبة مدرسية
+Tote / bag	حقيبة قماشية
+Bedsheet	ملاءة سرير
+Home linen	مفروشات منزلية
+Double bedsheet	ملاءة سرير مزدوج
+Single bedsheet	ملاءة سرير مفرد
+Blanket / quilt	بطانية / لحاف
+Pillow / cushion	وسادة / مخدة
+Mattress	مرتبة
+Curtain	ستارة
+Door curtain / drape	ستارة باب
+Window blind	ستارة نافذة
+Towel	منشفة
+Sofa cover	غطاء كنبة
+Carpet / rug	سجادة
+Table cloth	مفرش طاولة
+Hanger (general)	علّاقة (عام)
+Services & general	الخدمات وعام
+Mixed clothes	ملابس متنوعة
+Wash & fold	غسيل وطي
+Ironing	كي
+Dry clean	تنظيف جاف
+# components/CompanyCodeField.jsx
+Company Code	رمز الشركة
+e.g. NCLEAN	مثال: NCLEAN
+# components/IntegrationCard.jsx
+Razorpay payments	مدفوعات Razorpay
+Key ID	معرّف المفتاح
+Currency	العملة
+Key Secret	المفتاح السري
+Webhook Secret	سر Webhook
+Your Razorpay account (subscription payments)	حسابك في Razorpay (مدفوعات الاشتراك)
+Stripe payments	مدفوعات Stripe
+Secret key (sk_…)	المفتاح السري (sk_…)
+PayPal payments	مدفوعات PayPal
+Client ID	معرّف العميل
+Secret	السر
+PayTabs payments	مدفوعات PayTabs
+Profile ID	معرّف الملف
+Server Key	مفتاح الخادم
+Telr payments	مدفوعات Telr
+Store ID	معرّف المتجر
+Authentication Key	مفتاح المصادقة
+API Key	مفتاح API
+Account SID	معرّف الحساب SID
+Verify Service SID	معرّف خدمة التحقق SID
+Country code	رمز الدولة
+Resend cooldown (s)	مهلة إعادة الإرسال (ث)
+Max wrong codes	الحد الأقصى للرموز الخاطئة
+Test mobile (10 digits)	رقم جوال للاختبار (10 أرقام)
+Auth Token	رمز المصادقة (Token)
+YourBulkSMS (OTP by SMS, DLT)	YourBulkSMS (OTP عبر SMS، DLT)
+Sender ID (6 letters)	معرّف المرسل (6 أحرف)
+DLT template ID (19 digits)	معرّف قالب DLT (19 رقمًا)
+Route (transactional)	المسار (للمعاملات)
+Country code (digits)	رمز الدولة (أرقام)
+Message (DLT-approved text, {#var#} or {#num#} = OTP)	الرسالة (نص معتمد من DLT، {#var#} أو {#num#} = OTP)
+Your OTP is {#var#} …	رمز OTP الخاص بك هو {#var#} …
+Auth key (Authentication Token Key)	مفتاح المصادقة (Authentication Token Key)
+Stripe Dashboard → Developers → API keys → Secret key. Your account needs to accept payments in your currency.	Stripe Dashboard → Developers → API keys → Secret key. يجب أن يقبل حسابك المدفوعات بعملتك.
+developer.paypal.com → Apps & Credentials → your app: Client ID and Secret. The Sandbox app is for Test, the Live app for Live.	developer.paypal.com → Apps & Credentials → تطبيقك: Client ID وSecret. تطبيق Sandbox للاختبار، وتطبيق Live للتشغيل الفعلي.
+PayTabs Dashboard → Developers → Key management: Profile ID and the Server Key.	PayTabs Dashboard → Developers → Key management: Profile ID وServer Key.
+Telr Merchant Administration → Integrations: Store ID, the Hosted Payment Page authentication key and the API key. If Telr asks for the server address, allow this server.	Telr Merchant Administration → Integrations: معرّف المتجر (Store ID) ومفتاح مصادقة صفحة الدفع المستضافة (Hosted Payment Page) ومفتاح API. إذا طلب Telr عنوان الخادم، فاسمح بهذا الخادم.
+Preview with code 1234:	معاينة بالرمز 1234:
+{0} / {1} characters{2} · {3} SMS credit{4} per OTP{5}	الأحرف: {0} / {1}{2} · رصيد SMS لكل OTP: {3}{5}
+. Shorten the approved template to {0} characters or less for 1 credit.	. اختصر القالب المعتمد إلى {0} حرفًا أو أقل ليستهلك رصيدًا واحدًا.
+Webhook URL (Razorpay Dashboard → Webhooks; events: payment.captured, order.paid, payment.failed, refund.processed):	رابط Webhook (Razorpay Dashboard → Webhooks؛ الأحداث: payment.captured, order.paid, payment.failed, refund.processed):
+Copied	تم النسخ
+Copy	نسخ
+Keys in use now:	المفاتيح المستخدمة الآن:
+these settings ({0})	هذه الإعدادات ({0})
+server .env (fallback)	ملف ‎.env على الخادم (احتياطي)
+none	لا يوجد
+Remove the saved {0} for {1}?	هل تريد إزالة {0} المحفوظ لـ {1}؟
+Removed	تمت الإزالة
+Verify test mode first (Save, then test it on the Test tab).	تحقق من وضع الاختبار أولًا (احفظ، ثم اختبره في تبويب الاختبار).
+Switch to LIVE? Real payments / real OTP messages will be used. The live connection is tested first and live mode is only switched on if it passes.	هل تريد التبديل إلى الوضع الفعلي (LIVE)؟ سيتم استخدام مدفوعات حقيقية / رسائل OTP حقيقية. يُختبر الاتصال الفعلي أولًا ولا يتم تشغيل الوضع الفعلي إلا إذا نجح الاختبار.
+In use:	المستخدم حاليًا:
+LIVE	فعلي
+Test	اختبار
+Enabled	مفعّل
+Last test:	آخر اختبار:
+Live keys	مفاتيح التشغيل الفعلي
+Test keys	مفاتيح الاختبار
+· saved	· محفوظ
+· not set	· غير محدد
+Leave blank to keep the saved value	اتركه فارغًا للإبقاء على القيمة المحفوظة
+Paste the value	الصق القيمة
+Remove	إزالة
+Save	حفظ
+Test {0} connection	اختبار اتصال {0}
+Check {0} key & balance	التحقق من مفتاح ورصيد {0}
+Check {0} account	التحقق من حساب {0}
+Send test OTP	إرسال OTP تجريبي
+Code	الرمز
+Verify code	التحقق من الرمز
+Switch to test mode	التبديل إلى وضع الاختبار
+Go live…	التشغيل الفعلي…
+Changing keys for an environment means testing it again.	تغيير مفاتيح أي بيئة يتطلب اختبارها مرة أخرى.
+Last verified {0}.	آخر تحقق: {0}.
+# components/NotificationBell.jsx
+just now	الآن
+{0} min{1} ago	منذ {0} د
+{0} hr{1} ago	منذ {0} س
+{0} day{1} ago	منذ {0} يوم
+To be billed	بانتظار الفوترة
+Ring for new orders: {0}	رنين للطلبات الجديدة: {0}
+on	مفعّل
+off	متوقف
+New orders: {0}{1}	طلبات جديدة: {0}{1}
+, ringing	، يرنّ
+New orders: {0} (click to stop the ringing)	طلبات جديدة: {0} (انقر لإيقاف الرنين)
+New orders: {0}	طلبات جديدة: {0}
+New orders	طلبات جديدة
+App orders waiting for a pickup to be scheduled	طلبات التطبيق التي تنتظر تحديد موعد الاستلام
+No new orders right now	لا توجد طلبات جديدة حاليًا
+Payment pending	الدفع قيد الانتظار
+The online payment is not done yet	لم يتم الدفع الإلكتروني بعد
+View all new orders	عرض كل الطلبات الجديدة
+Ring for new orders	رنين للطلبات الجديدة
+# components/OrderSearch.jsx
+your store	متجرك
+all stores	كل المتاجر
+the selected store	المتجر المحدد
+Searching…	جارٍ البحث…
+Search failed. Press Enter to try on the Orders page.	فشل البحث. اضغط Enter للمحاولة في صفحة الطلبات.
+No orders match “{0}” in {1}.	لا توجد طلبات تطابق “{0}” في {1}.
+{0} order{1} found	عدد الطلبات التي تم العثور عليها: {0}
+Search orders	البحث في الطلبات
+Close search	إغلاق البحث
+Search orders: #, invoice, name or mobile	ابحث في الطلبات: #، الفاتورة، الاسم أو الجوال
+Clear search	مسح البحث
+Matching orders	الطلبات المطابقة
+Walk-in customer	زبون مباشر
+for “{0}” in	عن “{0}” في
+See all {0} matches	عرض كل النتائج ({0})
+Open in Orders	فتح في الطلبات
+# components/OrderWorkflow.jsx
+piece	قطعة
+Store order	طلب من المتجر
+Online order	طلب إلكتروني
+Paid	مدفوع
+Refunded	تم الاسترداد
+{0} · not paid yet	{0} · لم يُدفع بعد
+Payment status stays as it is (	تبقى حالة الدفع كما هي (
+paid	مدفوع
+Cash ₹{0} received now	تم استلام ₹{0} نقدًا الآن
+Leave unticked to keep the payment pending. Payment is recorded separately from the handover.	اتركه دون تحديد لإبقاء الدفع قيد الانتظار. يُسجَّل الدفع بشكل منفصل عن التسليم.
+Saving…	جارٍ الحفظ…
+Cancel	إلغاء
+Delivered	تم التوصيل
+Could not confirm the delivery	تعذّر تأكيد التوصيل
+Confirm delivered · Order {0}	تأكيد التوصيل · الطلب {0}
+Recorded in the order history and shown to the customer.	يُسجَّل في سجل الطلب ويظهر للعميل.
+Confirm delivered	تأكيد التوصيل
+Received by *	استلمه *
+The customer, or who took the clothes (e.g. family member, security).	العميل، أو من استلم الملابس (مثلًا: أحد أفراد الأسرة، حارس الأمن).
+Delivered at	وقت التوصيل
+Delivery partner	مندوب التوصيل
+Assigned partner	المندوب المعيَّن
+None (delivered by staff)	لا أحد (تم التوصيل بواسطة الموظفين)
+Notes	ملاحظات
+e.g. Left with the security guard	مثال: تُرك لدى حارس الأمن
+Proof photos taken in the driver app appear in the order history.	تظهر صور الإثبات الملتقطة في تطبيق السائق في سجل الطلب.
+Collected	تم التسليم في المتجر
+Could not confirm the collection	تعذّر تأكيد التسليم في المتجر
+Confirm collected · Order {0}	تأكيد التسليم في المتجر · الطلب {0}
+Handed over at the shop by {0}.	تم التسليم في المتجر بواسطة {0}.
+you	أنت
+Confirm collected	تأكيد التسليم
+Collected by *	استلمه من المتجر *
+The customer, or the person collecting for them.	العميل، أو الشخص الذي يستلم نيابةً عنه.
+Collected at	وقت الاستلام من المتجر
+e.g. Checked the bill copy	مثال: تم التحقق من نسخة الفاتورة
+Cancel order {0}?	هل تريد إلغاء الطلب {0}؟
+Reason for cancelling *	سبب الإلغاء *
+Cancel order	إلغاء الطلب
+e.g. Customer called to cancel	مثال: اتصل العميل لإلغاء الطلب
+Delivery not done · Order {0}	لم يتم التوصيل · الطلب {0}
+What happened? *	ماذا حدث؟ *
+Move back to Ready	إرجاع إلى جاهز
+e.g. Customer not at home	مثال: العميل غير موجود في المنزل
+Deliver instead · Order {0}	التوصيل بدلًا من ذلك · الطلب {0}
+Reason *	السبب *
+e.g. Customer asked for home delivery	مثال: طلب العميل التوصيل إلى المنزل
+Order cancelled	تم إلغاء الطلب
+Moved back to Ready	تم الإرجاع إلى جاهز
+Could not update the order	تعذّر تحديث الطلب
+The ₹{0} the customer paid goes back to their wallet.	يعود مبلغ ₹{0} الذي دفعه العميل إلى محفظته.
+Status corrected	تم تصحيح الحالة
+Could not correct the status	تعذّر تصحيح الحالة
+Correct status · Order {0}	تصحيح الحالة · الطلب {0}
+For mistakes only. Recorded as a correction in the order history.	للأخطاء فقط. يُسجَّل كتصحيح في سجل الطلب.
+Correct status	تصحيح الحالة
+The recorded {0} details are cleared. Payments are not changed.	تُمسح تفاصيل {0} المسجلة. لا تتغير المدفوعات.
+delivery	التوصيل
+collection	التسليم في المتجر
+e.g. Marked delivered on the wrong order	مثال: تم تسجيل التوصيل على طلب خاطئ
+Picked up from the customer	تم الاستلام من العميل
+Handed to the store	تم تسليمه للمتجر
+Out for delivery	خرج للتوصيل
+Delivery partner assigned	تم تعيين مندوب التوصيل
+Pickup attempt failed	فشلت محاولة الاستلام
+Delivery attempt failed	فشلت محاولة التوصيل
+Cash received ₹{0}	تم استلام ₹{0} نقدًا
+Garments priced ₹{0}	تم تسعير القطع ₹{0}
+Bulk pickup billed ₹{0}	تمت فوترة الاستلام بالجملة ₹{0}
+Dates changed	تم تغيير التواريخ
+Invoice updated	تم تحديث الفاتورة
+Payment received ₹{0}	تم استلام دفعة ₹{0}
+Online payment failed	فشل الدفع الإلكتروني
+Pricing reopened	أُعيد فتح التسعير
+Bag counted at the store	تم عدّ الكيس في المتجر
+Count difference approved	تمت الموافقة على فرق العدد
+Pieces recorded at pickup	تم تسجيل القطع عند الاستلام
+Update	تحديث
+Collected at the shop	تم استلامه من المتجر
+Cancelled	ملغى
+Back to Ready	العودة إلى جاهز
+Marked {0}	تم تغيير الحالة إلى {0}
+Jan	يناير
+Feb	فبراير
+Mar	مارس
+Apr	أبريل
+May	مايو
+Jun	يونيو
+Jul	يوليو
+Aug	أغسطس
+Sep	سبتمبر
+Oct	أكتوبر
+Nov	نوفمبر
+Dec	ديسمبر
+Sun	الأحد
+Mon	الاثنين
+Tue	الثلاثاء
+Wed	الأربعاء
+Thu	الخميس
+Fri	الجمعة
+Sat	السبت
+AM	ص
+PM	م
+Pickup	الاستلام
+Pickup slot	فترة الاستلام
+Due	موعد التسليم
+Due time	وقت التسليم
+not set	غير محدد
+Failed to load the history	فشل تحميل السجل
+Order {0} · history	الطلب {0} · السجل
+Oldest first: every status change with who made it and why.	الأقدم أولًا: كل تغيير في الحالة مع من أجراه وسببه.
+Loading…	جارٍ التحميل…
+to {0}	إلى {0}
+by {0}	بواسطة {0}
+Order placed	تم تقديم الطلب
+Billed at the store	تمت الفوترة في المتجر
+Schedule Pickup (bulk) from the customer app	تحديد موعد استلام (بالجملة) من تطبيق العملاء
+From the customer app	من تطبيق العملاء
+Collected by	استلمه من المتجر
+Received by	استلمه
+Delivery partner:	مندوب التوصيل:
+piece{0} counted	قطعة تم عدّها
+Open photo	فتح الصورة
+Proof	إثبات
+Someone	شخص ما
+System	النظام
+No status changes recorded yet.	لم يتم تسجيل أي تغييرات في الحالة بعد.
+# components/serviceArt.jsx
+# context/NewOrdersContext.jsx
+from {0}	من {0}
+{0}{1} new orders	طلبات جديدة: {0}{1}
+Payment received: order #{0}{1}	تم استلام الدفعة: الطلب #{0}{1}
+New order #{0}{1}	طلب جديد #{0}{1}
+View order	عرض الطلب
+View new orders	عرض الطلبات الجديدة
+· payment pending	· الدفع قيد الانتظار
+# context/SubscriptionContext.jsx
+Logout	تسجيل الخروج
+The store's subscription has ended	انتهى اشتراك المتجر
+Please ask the owner to renew it. Your orders and customers are safe, and everything opens again as soon as it is renewed.	يُرجى الطلب من المالك تجديده. طلباتك وعملاؤك محفوظون، ويعود كل شيء للعمل فور التجديد.
+Your free trial ends today.	تنتهي فترتك التجريبية المجانية اليوم.
+Your free trial ends tomorrow.	تنتهي فترتك التجريبية المجانية غدًا.
+Your free trial ends in {0} days.	تنتهي فترتك التجريبية المجانية خلال {0} يوم.
+Your subscription ends today.	ينتهي اشتراكك اليوم.
+Your subscription ends tomorrow.	ينتهي اشتراكك غدًا.
+Your subscription ends in {0} days.	ينتهي اشتراكك خلال {0} يوم.
+Renew it so the panel and the app keep working.	جدّده ليستمر عمل لوحة التحكم والتطبيق.
+Please remind the owner to renew it.	يُرجى تذكير المالك بتجديده.
+Renew now	التجديد الآن
+# hooks/useDialogFocus.js
+# hooks/useStoreSession.js
+You were signed out because your account can no longer use the store panel. Please contact the owner.	تم تسجيل خروجك لأن حسابك لم يعد بإمكانه استخدام لوحة المتجر. يُرجى التواصل مع المالك.
+# layouts/AdminLayout.jsx
+Billing	الفوترة
+Orders	الطلبات
+Receiving	الاستقبال
+Customers	العملاء
+Invoices	الفواتير
+History	السجل
+Operations	العمليات
+Dashboard	لوحة التحكم
+Reports	التقارير
+Schedule pickup	تحديد موعد استلام
+Delivery partners	مندوبو التوصيل
+Team	الفريق
+Wallet credits	أرصدة المحفظة
+Catalogue	قائمة الأصناف
+Categories	الفئات
+Items	الأصناف
+Services	الخدمات
+Business	النشاط التجاري
+Locations	المواقع
+Wallet packages	باقات المحفظة
+Subscriptions	الاشتراكات
+Promo codes	الرموز الترويجية
+Serviceable areas	مناطق الخدمة
+Settings	الإعدادات
+Online payments	الدفع الإلكتروني
+Your subscription	اشتراكك
+Content & FAQ	المحتوى والأسئلة الشائعة
+Invoice & printing	الفاتورة والطباعة
+My store	متجري
+Selected store	المتجر المحدد
+All stores	كل المتاجر
+Your store: {0}	متجرك: {0}
+Store: {0}. Change store	المتجر: {0}. تغيير المتجر
+Change store	تغيير المتجر
+Store	المتجر
+Inactive	غير نشط
+new	جديد
+More	المزيد
+Signed in	تم تسجيل الدخول
+Account: {0}	الحساب: {0}
+Install the app on this computer	تثبيت التطبيق على هذا الكمبيوتر
+Main	الرئيسية
+Close menu	إغلاق القائمة
+Open menu	فتح القائمة
+# pages/BookingsPage.jsx
+Could not load these orders	تعذّر تحميل هذه الطلبات
+Order not found	الطلب غير موجود
+Open orders	الطلبات المفتوحة
+Refresh the orders	تحديث الطلبات
+Updated {0} · refresh now	آخر تحديث {0} · التحديث الآن
+Refresh now	التحديث الآن
+New order	طلب جديد
+Open orders matching “	الطلبات المفتوحة المطابقة لـ “
+Finished orders are in History	الطلبات المنتهية في السجل
+Couldn't load these orders	تعذّر تحميل الطلبات
+Try again	إعادة المحاولة
+Nothing in {0} matches “{1}”	لا شيء في {0} يطابق “{1}”
+Show {0} in	عرض {0} في
+New app orders appear here as they come in.	تظهر طلبات التطبيق الجديدة هنا فور وصولها.
+Showing {0} of	المعروض {0} من
+see all	عرض الكل
+# pages/CataloguePage.jsx
+Category, name, and price are required	الفئة والاسم والسعر مطلوبة
+Item updated	تم تحديث الصنف
+Item created	تم إنشاء الصنف
+Failed to save	فشل الحفظ
+Delete this item?	هل تريد حذف هذا الصنف؟
+Item deleted	تم حذف الصنف
+Failed	فشلت العملية
+Add Item	إضافة صنف
+Edit Item	تعديل الصنف
+New Catalogue Item	صنف جديد في القائمة
+Select Category *	اختر الفئة *
+Select Sub-category (optional)	اختر الفئة الفرعية (اختياري)
+Item Name *	اسم الصنف *
+Brand (optional)	العلامة التجارية (اختياري)
+Price (₹) *	السعر (₹) *
+Original Price (₹)	السعر الأصلي (₹)
+Discount %	نسبة الخصم %
+Colors (comma separated)	الألوان (مفصولة بفواصل)
+Sizes (comma separated)	المقاسات (مفصولة بفواصل)
+Limited Offer	عرض لفترة محدودة
+Automatic: {0}	تلقائي: {0}
+hanger	علّاقة
+Auto (from name)	تلقائي (من الاسم)
+All Categories	كل الفئات
+All Sub-categories	كل الفئات الفرعية
+Search items...	البحث في الأصناف...
+Name	الاسم
+Brand	العلامة التجارية
+Price	السعر
+Discount	الخصم
+Sub-category	الفئة الفرعية
+Colors / Sizes	الألوان / المقاسات
+Tags	البطاقات
+Actions	الإجراءات
+Loading...	جارٍ التحميل...
+No items found. Select a category or add items.	لا توجد أصناف. اختر فئة أو أضف أصنافًا.
+Limited	محدود
+Previous	السابق
+Page {0} of	صفحة {0} من
+Next	التالي
+# pages/CategoriesPage.jsx
+Failed to fetch categories	فشل جلب الفئات
+Name and slug are required	الاسم والمعرّف مطلوبان
+Category updated	تم تحديث الفئة
+Category created	تم إنشاء الفئة
+Delete this category and all its subcategories?	هل تريد حذف هذه الفئة وجميع فئاتها الفرعية؟
+Deleted	تم الحذف
+Sub-category updated	تم تحديث الفئة الفرعية
+Sub-category created	تم إنشاء الفئة الفرعية
+Delete this sub-category?	هل تريد حذف هذه الفئة الفرعية؟
+Add Category	إضافة فئة
+Edit Category	تعديل الفئة
+New Category	فئة جديدة
+Name (e.g. Garment)	الاسم (مثال: ملابس)
+Slug (e.g. garment)	المعرّف (مثال: garment)
+Icon: {0}	الأيقونة: {0}
+No icon (hanger)	بلا أيقونة (علّاقة)
+None (hanger)	لا يوجد (علّاقة)
+Remove icon	إزالة الأيقونة
+Category	الفئة
+Edit Sub-category	تعديل الفئة الفرعية
+New Sub-category	فئة فرعية جديدة
+Name (e.g. Woman, Man, Kids)	الاسم (مثال: نساء، رجال، أطفال)
+Slug (e.g. woman)	المعرّف (مثال: woman)
+Color code (e.g. #00857A)	رمز اللون (مثال: #00857A)
+No categories found.	لم يتم العثور على فئات.
+| Icon: {0}	| الأيقونة: {0}
++ Sub-category	+ فئة فرعية
+No sub-categories. Click "+ Sub-category" to add.	لا توجد فئات فرعية. انقر على "+ فئة فرعية" للإضافة.
+# pages/ContentPage.jsx
+Question and answer are required	السؤال والإجابة مطلوبان
+FAQ updated	تم تحديث السؤال الشائع
+FAQ created	تم إنشاء السؤال الشائع
+Delete this FAQ?	هل تريد حذف هذا السؤال الشائع؟
+FAQ deleted	تم حذف السؤال الشائع
+Title and content are required	العنوان والمحتوى مطلوبان
+Content updated	تم تحديث المحتوى
+Slug is required	المعرّف مطلوب
+Content created	تم إنشاء المحتوى
+Delete this content page?	هل تريد حذف صفحة المحتوى هذه؟
+Content deleted	تم حذف المحتوى
+Content Management	إدارة المحتوى
+FAQs	الأسئلة الشائعة
+Content Pages	صفحات المحتوى
+Add FAQ	إضافة سؤال شائع
+Edit FAQ	تعديل السؤال الشائع
+New FAQ	سؤال شائع جديد
+Question	السؤال
+Answer	الإجابة
+Category (e.g. Orders, Payment, Delivery)	الفئة (مثال: الطلبات، الدفع، التوصيل)
+FAQ	سؤال شائع
+No FAQs found	لا توجد أسئلة شائعة
+Add Page	إضافة صفحة
+Edit Content	تعديل المحتوى
+New Content Page	صفحة محتوى جديدة
+Slug (e.g. terms, privacy, about)	المعرّف (مثال: terms, privacy, about)
+Title	العنوان
+Content	المحتوى
+No content pages found	لا توجد صفحات محتوى
+# pages/DashboardPage.jsx
+View	عرض
+Open all orders	فتح كل الطلبات
+Total Orders	إجمالي الطلبات
+Open paid orders (revenue)	فتح الطلبات المدفوعة (الإيرادات)
+Total Revenue	إجمالي الإيرادات
+Open customers	فتح العملاء
+Total Users	إجمالي المستخدمين
+Open delivery partners	فتح مندوبي التوصيل
+Active Drivers	السائقون النشطون
+Card	بطاقة بنكية
+View reports	عرض التقارير
+Open online orders	فتح الطلبات الإلكترونية
+orders	الطلبات
+₹{0} revenue	الإيرادات ₹{0}
+Open store (POS) orders	فتح طلبات المتجر (POS)
+OFFLINE (POS)	في المتجر (POS)
+Open today's store orders	فتح طلبات المتجر لليوم
+TODAY (OFFLINE)	اليوم (في المتجر)
+orders taken at counter	طلبات مستلمة في الكاونتر
+Open unpaid store orders	فتح طلبات المتجر غير المدفوعة
+PENDING PAYMENTS	مدفوعات قيد الانتظار
+pay later orders	طلبات الدفع لاحقًا
+Open store orders paid by {0}	فتح طلبات المتجر المدفوعة بواسطة {0}
+Orders This Week (Online vs Offline)	طلبات هذا الأسبوع (إلكتروني مقابل المتجر)
+order{0} in the last 7 days · click a bar to open that day	طلب خلال آخر 7 أيام · انقر على عمود لفتح ذلك اليوم
+# pages/DeliveryBoysPage.jsx
+Failed to fetch delivery boys	فشل جلب مندوبي التوصيل
+Name and phone are required	الاسم ورقم الهاتف مطلوبان
+Enter a valid 10-digit mobile number; it is their login	أدخل رقم جوال صحيحًا من 10 أرقام؛ فهو رقم تسجيل الدخول
+Choose the store this delivery boy works at	اختر المتجر الذي يعمل فيه مندوب التوصيل هذا
+Delivery boy updated	تم تحديث مندوب التوصيل
+Delivery boy created	تم إنشاء مندوب التوصيل
+Deactivated	تم إلغاء التنشيط
+Activated	تم التنشيط
+Failed to update	فشل التحديث
+Deactivate this delivery boy?	هل تريد إلغاء تنشيط مندوب التوصيل هذا؟
+Delivery boy deactivated	تم إلغاء تنشيط مندوب التوصيل
+Add delivery partner	إضافة مندوب توصيل
+Edit Delivery Boy	تعديل مندوب التوصيل
+Create New Delivery Boy	إنشاء مندوب توصيل جديد
+Full Name *	الاسم الكامل *
+Mobile number (login) *	رقم الجوال (لتسجيل الدخول) *
+Email (optional)	البريد الإلكتروني (اختياري)
+New password (optional, leave empty to keep)	كلمة مرور جديدة (اختياري، اتركها فارغة للإبقاء على الحالية)
+Password (optional)	كلمة المرور (اختياري)
+Works at store… *	يعمل في متجر… *
+Delivery boys sign in to the driver app with this mobile number and an OTP. Email and password are only needed for the older email login.	يسجّل مندوبو التوصيل الدخول إلى تطبيق السائق برقم الجوال هذا وOTP. لا حاجة إلى البريد الإلكتروني وكلمة المرور إلا لطريقة الدخول القديمة بالبريد.
+Delivery Boy	مندوب التوصيل
+Create	إنشاء
+Phone	الهاتف
+Email	البريد الإلكتروني
+Active Orders	الطلبات النشطة
+Status	الحالة
+No delivery partners yet. Add one to get started.	لا يوجد مندوبو توصيل بعد. أضف واحدًا للبدء.
+No delivery partners yet.	لا يوجد مندوبو توصيل بعد.
+Switch off	إيقاف
+Switch on	تشغيل
+Active	نشط
+Edit {0}	تعديل {0}
+Edit	تعديل
+Deactivate {0}	إلغاء تنشيط {0}
+Deactivate	إلغاء التنشيط
+# pages/GarmentBillingPage.jsx
+Could not load the order	تعذّر تحميل الطلب
+It may belong to another store, or the link is wrong.	قد يكون تابعًا لمتجر آخر، أو أن الرابط غير صحيح.
+Back to orders	العودة إلى الطلبات
+Enter an amount	أدخل مبلغًا
+Why reopen the pricing? (the current invoice stays until you finalize again)	لماذا تريد إعادة فتح التسعير؟ (تبقى الفاتورة الحالية إلى أن تعتمد التسعير مرة أخرى)
+Reason for the correction (the invoice is cancelled and a corrected one is issued with a new number):	سبب التصحيح (تُلغى الفاتورة وتصدر فاتورة مصححة برقم جديد):
+Reason for cancelling this invoice without a replacement:	سبب إلغاء هذه الفاتورة دون إصدار بديل:
+Reason for the reprint (logged):	سبب إعادة الطباعة (يُسجَّل):
+Label damaged	البطاقة تالفة
+Refund {0} to the customer's wallet. Note:	استرداد {0} إلى محفظة العميل. ملاحظة:
+Price lower after checking the garments	السعر أقل بعد فحص القطع
+Order #	رقم الطلب
+Garments & billing	القطع والفوترة
+Garments & tags	القطع والبطاقات
+No store	بلا متجر
+Not started	لم يبدأ
+The pieces received differ from the pickup. {0} before finalizing the price.	القطع المستلمة تختلف عن عددها عند الاستلام. {0} قبل اعتماد السعر.
+Approve the difference	الموافقة على الفرق
+Not listed individually yet: {0}. Split the order lines into one record per garment to tag and price each piece.	قطع لم تُدرج منفردة بعد: {0}. قسّم بنود الطلب إلى سجل لكل قطعة لوضع بطاقة وسعر لكل منها.
+Split into garments	التقسيم إلى قطع
+Garments (	القطع (
+Move {0} to…	نقل {0} إلى…
+Tags for	بطاقات
+No garments listed yet.	لم تُدرج أي قطع بعد.
+Select all	تحديد الكل
+Tag / garment	البطاقة / القطعة
+Service	الخدمة
+Disc.	الخصم
+Extra	إضافي
+Total	الإجمالي
+Remove {0}? Reason:	هل تريد إزالة {0}؟ السبب:
+Entered by mistake	أُدخلت بالخطأ
+Garment	القطعة
+Custom…	مخصص…
+e.g. Silk saree	مثال: ساري حرير
+Default	افتراضي
+Add individual garment	إضافة قطعة منفردة
+Garment tags	بطاقات القطع
+Store default label	ملصق المتجر الافتراضي
+Print all tags	طباعة كل البطاقات
+Pricing, invoices and payments are handled at the counter. Here you can move garments through their stages and print tags.	يتم التعامل مع الأسعار والفواتير والمدفوعات في الكاونتر. يمكنك هنا نقل القطع بين مراحلها وطباعة البطاقات.
+Bill and payments	الفاتورة والمدفوعات
+Bill	الفاتورة
+Garments subtotal	المجموع الفرعي للقطع
+Item discounts	خصومات الأصناف
+Additional charges	رسوم إضافية
+Order discount	خصم الطلب
+Pickup & delivery	الاستلام والتوصيل
+Round off	التقريب
+Total (preview)	الإجمالي (معاينة)
+Current order total {0} changes when you finalize.	يتغير إجمالي الطلب الحالي {0} عند اعتماد التسعير.
+List the garments to see the bill.	أدرج القطع لعرض الفاتورة.
+Finalize pricing & invoice	اعتماد التسعير وإصدار الفاتورة
+Reopen pricing	إعادة فتح التسعير
+Invoice	فاتورة
+· rev {0}	· المراجعة {0}
+Invoice total	إجمالي الفاتورة
+Balance due	الرصيد المتبقي
+Owed to customer	مستحق للعميل
+Store default paper	ورق المتجر الافتراضي
+View / print	عرض / طباعة
+Cancel & re-issue	إلغاء وإعادة إصدار
+Cancel only	إلغاء فقط
+· rev	· المراجعة
+No invoice yet.	لا توجد فاتورة بعد.
+Generate invoice	إصدار فاتورة
+Payments	المدفوعات
+Order total	إجمالي الطلب
+Received	المستلم
+Refund	استرداد
+Bank transfer	تحويل بنكي
+Transaction reference (required)	مرجع المعاملة (مطلوب)
+Record payment	تسجيل الدفعة
+was paid more than the final total.	تم دفعه زيادةً على الإجمالي النهائي.
+Refund to wallet	استرداد إلى المحفظة
+Select {0}	تحديد {0}
+· printed {0}×	· طُبعت {0}×
+{0} stage	مرحلة {0}
+Clone (copy with colour, brand and remarks)	استنساخ (نسخة مع اللون والعلامة التجارية والملاحظات)
+Duplicate (same garment, service and price only)	تكرار (نفس القطعة والخدمة والسعر فقط)
+Remarks	ملاحظات
+Save details	حفظ التفاصيل
+# pages/GstSettingsPage.jsx
+GST settings saved	تم حفظ إعدادات GST
+GST & Invoice Settings	إعدادات GST والفواتير
+Business Information	معلومات النشاط التجاري
+Business Name	اسم النشاط التجاري
+Your business name	اسم نشاطك التجاري
+Business Phone	هاتف النشاط التجاري
+Business Address	عنوان النشاط التجاري
+Shop No. 5, MG Road, Bangalore 560001	محل رقم 5، MG Road، Bangalore 560001
+GST Configuration	إعدادات GST
+GST Rate (%)	نسبة GST (%)
+GST Type	نوع GST
+Exclusive (GST added on top)	غير شاملة (تُضاف GST فوق السعر)
+Inclusive (GST included in price)	شاملة (GST ضمن السعر)
+HSN Code	رمز HSN
+Invoice Numbers	أرقام الفواتير
+Each store has its own series. Set prefixes on the {0} page.	لكل متجر تسلسله الخاص. يمكنك تعيين البادئات في صفحة {0}.
+Enable GST	تفعيل GST
+GST Preview (on ₹1000 order)	معاينة GST (لطلب بقيمة ₹1000)
+Subtotal: ₹1000	المجموع الفرعي: ₹1000
+Total: ₹	الإجمالي: ₹
+Total (incl. GST): ₹1000	الإجمالي (شامل GST): ₹1000
+Base amount: ₹	المبلغ الأساسي: ₹
+GST is disabled. No tax will be applied.	GST غير مفعّلة. لن يتم تطبيق أي ضريبة.
+Saving...	جارٍ الحفظ...
+Save Settings	حفظ الإعدادات
+# pages/HistoryPage.jsx
+Completed	مكتملة
+All finished	كل المنتهية
+that are paid	مدفوعة
+with payment pending	بانتظار الدفع
+with a failed payment	فشل دفعها
+that were refunded	تم استرداد مبلغها
+Could not load the orders	تعذر تحميل الطلبات
+cancelled orders	طلبات ملغاة
+completed orders	طلبات مكتملة
+finished orders	طلبات منتهية
+“{0}” orders	طلبات “{0}”
+{0} orders	الطلبات: {0}
+Order history	سجل الطلبات
+Finished orders	الطلبات المنتهية
+Board	لوحة المتابعة
+All orders	كل الطلبات
+All completed orders	كل الطلبات المكتملة
+Show order history	عرض سجل الطلبات
+Payment	الدفع
+Paid by	طريقة الدفع
+Remove the filter: paid by {0}	إزالة عامل التصفية: مدفوعة عبر {0}
+Clear filters	مسح عوامل التصفية
+Couldn't load the orders	تعذر تحميل الطلبات
+No {0} match “{1}”	لا توجد {0} تطابق “{1}”
+No {0}{1}	لا توجد {1} {0}
+placed {0}	أُنشئت {0}
+paid by {0}	مدفوعة عبر {0}
+Clear the filters	مسح عوامل التصفية
+Showing {0}–{1} of {2} order	عرض {0}–{1} من إجمالي الطلبات: {2}
+# pages/InvoiceSettingsPage.jsx
+Logo	الشعار
+Customer address	عنوان العميل
+Customer mobile	جوال العميل
+Order source	مصدر الطلب
+Pickup date	تاريخ الاستلام
+Delivery date	تاريخ التوصيل
+Garment details (colour, brand, remarks)	تفاصيل القطعة (اللون، العلامة التجارية، الملاحظات)
+Service type	نوع الخدمة
+Discount line	سطر الخصم
+Payment history	سجل المدفوعات
+Invoice barcode	باركود الفاتورة
+Signature	التوقيع
+Seal / stamp	الختم
+Terms & conditions	الشروط والأحكام
+Thank-you note	رسالة شكر
+January	يناير
+February	فبراير
+March	مارس
+April	أبريل
+June	يونيو
+July	يوليو
+August	أغسطس
+September	سبتمبر
+October	أكتوبر
+November	نوفمبر
+December	ديسمبر
+store	المتجر
+Could not load the settings	تعذر تحميل الإعدادات
+Could not save	تعذر الحفظ
+Restore every global setting to the default? Store overrides stay.	هل تريد استعادة القيم الافتراضية لكل الإعدادات العامة؟ ستبقى تخصيصات المتاجر كما هي.
+Remove this store's overrides so it uses the global settings?	هل تريد إزالة تخصيصات هذا المتجر ليستخدم الإعدادات العامة؟
+Use an image under 2 MB	استخدم صورة أصغر من 2 MB
+Uploaded. Save to use it.	تم الرفع. احفظ لاستخدامه.
+Upload failed	فشل الرفع
+Invoice & Printing	الفواتير والطباعة
+Applies to new invoices and tags. Issued invoices keep the details they were issued with.	تنطبق على الفواتير والبطاقات الجديدة فقط. تحتفظ الفواتير الصادرة بالتفاصيل التي صدرت بها.
+Settings for	إعدادات
+All stores (global)	كل المتاجر (عام)
+(override)	(تخصيص)
+: you can change contact details, texts, paper and label size.	: يمكنك تغيير بيانات الاتصال والنصوص والورق وحجم الملصق.
+Restore defaults	استعادة الافتراضي
+Use global settings	استخدام الإعدادات العامة
+Business details	بيانات النشاط التجاري
+Printed in the invoice header. The store's own address, phone and GSTIN are used when these are blank.	تُطبع في رأس الفاتورة. يُستخدم عنوان المتجر وهاتفه وGSTIN الخاص به عند ترك هذه الحقول فارغة.
+Company / brand name	اسم الشركة / العلامة التجارية
+Legal name	الاسم القانوني
+From the store / GST settings when blank	من إعدادات المتجر / GST عند تركه فارغًا
+Website	الموقع الإلكتروني
+Address	العنوان
+Logo, signature and seal	الشعار والتوقيع والختم
+PNG or JPG under 2 MB.	PNG أو JPG بحجم أقل من 2 MB.
+None	لا يوجد
+Upload	رفع
+Invoice format	تنسيق الفاتورة
+Paper	الورق
+Template (A4 / A5)	القالب (A4 / A5)
+Standard	قياسي
+Compact	مضغوط
+Date format	تنسيق التاريخ
+Financial year starts	بداية السنة المالية
+Copies	النسخ
+Font size (px)	حجم الخط (px)
+Margin (mm)	الهامش (mm)
+Round new bills to the rupee	تقريب الفواتير الجديدة إلى أقرب روبية
+Texts	النصوص
+Header note	ملاحظة الرأس
+Footer	التذييل
+Care / collection instructions	تعليمات العناية / الاستلام
+Thank-you message	رسالة الشكر
+Show on the invoice	الإظهار في الفاتورة
+Invoice number and date, GSTIN (when GST applies), taxes and totals are always printed.	تُطبع دائمًا رقم الفاتورة وتاريخها وGSTIN (عند تطبيق GST) والضرائب والإجماليات.
+Tag number format must include {ORDER} and {SEQ}; {BRAND} and {BRANCH} are optional. Changing it affects new garments only.	يجب أن يتضمن تنسيق رقم البطاقة {ORDER} و{SEQ}؛ أما {BRAND} و{BRANCH} فاختياريان. يؤثر تغييره على القطع الجديدة فقط.
+Brand code	رمز العلامة التجارية
+Tag number format	تنسيق رقم البطاقة
+Label size	حجم الملصق
+Printer offset X (mm)	إزاحة الطابعة X (mm)
+Printer offset Y (mm)	إزاحة الطابعة Y (mm)
+Customer reference	مرجع العميل
+Branch receiving	استلام الفرع
+A manager or admin must approve count differences before billing	يجب أن يوافق المدير أو المسؤول على فروقات العدد قبل إصدار الفاتورة
+Live preview · sample data	معاينة مباشرة · بيانات تجريبية
+Test print	طباعة تجريبية
+Preview	معاينة
+Thermal and label sizes depend on the printer driver. Check alignment with a test print and use the printer offsets if needed.	تعتمد المقاسات الحرارية ومقاسات الملصقات على برنامج تشغيل الطابعة. تحقق من المحاذاة بطباعة تجريبية واستخدم إزاحات الطابعة عند الحاجة.
+Generate invoices for {0} order(s) that are ready?	هل تريد إنشاء فواتير للطلبات الجاهزة (العدد: {0})؟
+{0} failed: {1}	فشل {0}: {1}
+Orders without an invoice	طلبات بلا فاتورة
+Generating…	جارٍ الإنشاء…
+Generate {0} ready	إنشاء الجاهزة ({0})
+Every order that should have an invoice has one.	جميع الطلبات التي تستحق فاتورة صدرت لها فواتير.
+Generate	إنشاء
+# pages/InvoicesPage.jsx
+All	الكل
+No invoices	لا توجد فواتير
+No paid invoices	لا توجد فواتير مدفوعة
+To pay	للدفع
+No invoices waiting for payment	لا توجد فواتير بانتظار الدفع
+No refunded invoices	لا توجد فواتير مستردة
+No cancelled invoices	لا توجد فواتير ملغاة
+Unpaid	غير مدفوعة
+Part paid	مدفوعة جزئيًا
+{0} to pay	المتبقي {0}
+Replaced by {0}	حلت محلها {0}
+Not replaced	لم تُستبدل
+Reason: {0}	السبب: {0}
+Could not load the invoices	تعذر تحميل الفواتير
+Print	طباعة
+{0} invoice {1}	{0} الفاتورة {1}
+View the invoice	عرض الفاتورة
+Offline	في المتجر
+Online	عبر الإنترنت
+(moved	(نُقل
+Refresh the invoices	تحديث الفواتير
+Invoice no, order ID, name or mobile	رقم الفاتورة أو معرّف الطلب أو الاسم أو الجوال
+Search invoices	البحث في الفواتير
+Invoices to show	الفواتير المعروضة
+Invoice date	تاريخ الفاتورة
+Clear	مسح
+Invoiced	المفوتر
+To collect	المطلوب تحصيله
+Couldn't load the invoices	تعذر تحميل الفواتير
+{0} invoice{1} found	عدد الفواتير التي تم العثور عليها: {0}
+match “{0}”	تطابق “{0}”
+, {0} orders	، طلبات {0}
+Show {0} in All	عرض {0} في «الكل»
+Order	الطلب
+Amount	المبلغ
+Order #{0}	الطلب #{0}
+Showing {0}–{1} of {2} invoice	عرض {0}–{1} من إجمالي الفواتير: {2}
+# pages/LocationsPage.jsx
+Failed to fetch locations	تعذر جلب المتاجر
+Name and code are required	الاسم والرمز مطلوبان
+Location updated	تم تحديث المتجر
+Location added	تمت إضافة المتجر
+Failed to save location	تعذر حفظ المتجر
+Deactivate {0}? Its staff can't log in and it stops taking new orders until you activate it again.	هل تريد إلغاء تنشيط {0}؟ لن يتمكن موظفوه من تسجيل الدخول وسيتوقف عن استقبال الطلبات الجديدة حتى تعيد تنشيطه.
+Location deactivated	تم إلغاء تنشيط المتجر
+Location activated	تم تنشيط المتجر
+Name, email and phone are required	الاسم والبريد الإلكتروني والهاتف مطلوبة
+Set a password for the new manager	عيّن كلمة مرور للمدير الجديد
+Manager updated	تم تحديث المدير
+Manager added	تمت إضافة المدير
+Failed to save manager	تعذر حفظ المدير
+Manager deactivated	تم إلغاء تنشيط المدير
+Manager activated	تم تنشيط المدير
+Your laundry stores. Each store has its own pincodes, delivery partners, prices, staff and invoice series.	متاجر المغسلة الخاصة بك. لكل متجر رموزه البريدية ومندوبو التوصيل والأسعار والموظفون وتسلسل الفواتير الخاص به.
+Add Location	إضافة متجر
+No locations yet. Add your first store.	لا توجد متاجر بعد. أضف متجرك الأول.
+Next invoice	الفاتورة التالية
+Prices	الأسعار
+Prices at this store	الأسعار في هذا المتجر
+Slots	الفترات
+Pickup slot capacity at this store	سعة فترات الاستلام في هذا المتجر
+No address yet	لا يوجد عنوان بعد
+No phone	لا يوجد هاتف
+Pincodes	الرموز البريدية
+Delivery boys	مندوبو التوصيل
+Staff	الموظفون
+All staff	كل الموظفين
+Counter and workshop staff, and every store's managers	موظفو الكاونتر والورشة، ومديرو كل المتاجر
+Add manager	إضافة مدير
+No branch manager yet. The owner can still run this store.	لا يوجد مدير فرع بعد. لا يزال بإمكان المالك إدارة هذا المتجر.
+Activate	تنشيط
+{0} location {1}	{0} المتجر {1}
+Deactivate location	إلغاء تنشيط المتجر
+Activate location	تنشيط المتجر
+location	المتجر
+Add location	إضافة متجر
+Save location	حفظ المتجر
+Store name *	اسم المتجر *
+e.g. Koramangala	مثال: Koramangala
+Short code *	الرمز المختصر *
+2-10 letters/digits, e.g. KRM	من 2 إلى 10 أحرف/أرقام، مثل KRM
+Invoice prefix	بادئة الفاتورة
+Bills are numbered {0}-00001…	تُرقّم الفواتير {0}-00001…
+Same as code	مطابق للرمز
+Shop no., street, landmark	رقم المحل، الشارع، أقرب معلم
+City	المدينة
+State	الولاية
+Pincode	الرمز البريدي
+Blank uses the GSTIN in GST settings	يُستخدم GSTIN من إعدادات GST عند تركه فارغًا
+Sort order	ترتيب الفرز
+Active (takes orders, its staff can log in)	نشط (يستقبل الطلبات ويمكن لموظفيه تسجيل الدخول)
+Assign pincodes to this store on the {0} page; online orders from those pincodes come here.	عيّن الرموز البريدية لهذا المتجر في صفحة {0}؛ تصل إليه الطلبات عبر الإنترنت من تلك الرموز.
+Serviceable Areas	مناطق الخدمة
+Edit branch manager	تعديل مدير الفرع
+Add branch manager	إضافة مدير فرع
+Save manager	حفظ المدير
+Name *	الاسم *
+Email (login) *	البريد الإلكتروني (لتسجيل الدخول) *
+Phone *	الهاتف *
+New password	كلمة مرور جديدة
+Password *	كلمة المرور *
+Leave blank to keep the current password	اتركه فارغًا للإبقاء على كلمة المرور الحالية
+At least 8 characters	8 أحرف على الأقل
+Hide password	إخفاء كلمة المرور
+Show password	إظهار كلمة المرور
+Branch managers sign in on the store panel login and only see this store: its orders, new orders (POS), receiving, delivery partners, dashboard and invoice settings. Add counter and workshop staff on the {0} page.	يسجل مديرو الفروع الدخول من صفحة دخول لوحة المتجر ولا يرون إلا هذا المتجر: طلباته، والطلبات الجديدة (POS)، والاستلام، ومندوبي التوصيل، ولوحة التحكم، وإعدادات الفواتير. أضف موظفي الكاونتر والورشة في صفحة {0}.
+Failed to load prices	تعذر تحميل الأسعار
+Saved {0} price{1} for {2}	تم حفظ الأسعار في {2} (العدد: {0})
+Failed to save prices	تعذر حفظ الأسعار
+Prices at {0}	الأسعار في {0}
+Discard unsaved price changes?	هل تريد تجاهل تغييرات الأسعار غير المحفوظة؟
+{0} unsaved change{1}	تغييرات غير محفوظة: {0}
+Blank price = catalogue price	السعر الفارغ = سعر قائمة الأصناف
+Save prices	حفظ الأسعار
+Search items	البحث في الأصناف
+Price here	السعر هنا
+Offered	متاح
+· inactive in catalogue	· غير نشط في قائمة الأصناف
+Price of {0} at {1}	سعر {0} في {1}
+Offer {0} at {1}	تقديم {0} في {1}
+Failed to load slot capacity	تعذر تحميل سعة الفترات
+Saved capacity for {0} slot{1} at {2}	تم حفظ السعة في {2} (عدد الفترات: {0})
+Failed to save slot capacity	تعذر حفظ سعة الفترات
+Pickup slots at {0}	فترات الاستلام في {0}
+Discard unsaved capacity changes?	هل تريد تجاهل تغييرات السعة غير المحفوظة؟
+Blank = slot default · 0 closes the slot here	فارغ = القيمة الافتراضية للفترة · 0 يغلق الفترة هنا
+Save capacity	حفظ السعة
+How many pickups each slot takes per day at this store. Other stores keep their own count.	عدد عمليات الاستلام التي تقبلها كل فترة يوميًا في هذا المتجر. تحتفظ المتاجر الأخرى بأعدادها الخاصة.
+No pickup time slots set up yet.	لم يتم إعداد فترات زمنية للاستلام بعد.
+Slot	الفترة
+Capacity here	السعة هنا
+Closed at this store	مغلقة في هذا المتجر
+Uses default	تستخدم الافتراضي
+Own capacity	سعة خاصة
+· inactive slot	· فترة غير نشطة
+Use the slot's default capacity	استخدام السعة الافتراضية للفترة
+Pickups per day in {0} at {1}	عمليات الاستلام يوميًا في {0} بمتجر {1}
+# pages/LoginPage.jsx
+Enter your Company Code	أدخل رمز الشركة
+Enter email and password	أدخل البريد الإلكتروني وكلمة المرور
+This account can't use the store panel	لا يمكن لهذا الحساب استخدام لوحة المتجر
+Login successful!	تم تسجيل الدخول بنجاح!
+Login error:	خطأ في تسجيل الدخول:
+Invalid email or password	البريد الإلكتروني أو كلمة المرور غير صحيحة
+Store panel	لوحة المتجر
+Password	كلمة المرور
+Enter password	أدخل كلمة المرور
+Logging in...	جارٍ تسجيل الدخول...
+Login	تسجيل الدخول
+# pages/OrderStatusPage.jsx
+In Process	قيد التنفيذ
+Being cleaned	قيد التنظيف
+Ready	جاهز
+Awaiting handover	بانتظار التسليم
+Out for Delivery	خرج للتوصيل
+With driver	مع السائق
+Handover complete	اكتمل التسليم
+Ready for Pickup	جاهز للاستلام
+At shop	في المتجر
+Customer collected	استلمه العميل
+New / Received	جديد / مستلم
+Pickup scheduled	تم تحديد موعد الاستلام
+Picked up	تم الاستلام من العميل
+Could not load orders	تعذر تحميل الطلبات
+Moved to {0}	تم النقل إلى {0}
+Failed to assign	تعذر التعيين
+Order Management	إدارة الطلبات
+From the shop floor to the customer's hands: every handover is recorded.	من أرضية المتجر إلى يد العميل: يتم تسجيل كل عملية تسليم.
+Refresh	تحديث
+Incoming	الواردة
+Search	بحث
+Order #, customer name or mobile	رقم الطلب أو اسم العميل أو الجوال
+Order date from	تاريخ الطلب من
+to	إلى
+All partners	كل المندوبين
+No partner	بلا مندوب
+Booking	الحجز
+All bookings	كل الحجوزات
+App & store orders	طلبات التطبيق والمتجر
+Bulk pickups	استلام بالجملة
+Type	النوع
+No orders in	لا توجد طلبات في
+Try clearing the filters.	جرّب مسح عوامل التصفية.
+Show more ({0} more)	عرض المزيد ({0} أخرى)
+Bulk pickup	استلام بالجملة
+Count at pickup	العدد عند الاستلام
+failed attempt	محاولة فاشلة
+Open the history	فتح السجل
+Not billed yet	لم تصدر الفاتورة بعد
+Placed	أُنشئ
+No delivery partner	لا يوجد مندوب توصيل
+· received by {0}	· استلمه {0}
+· by {0}	· بواسطة {0}
+Waiting at {0} for the customer	بانتظار العميل في {0}
+the shop	المتجر
+Receive	استلام
+Count the clothes received at the store	عدّ الملابس المستلمة في المتجر
+Approve count	اعتماد العدد
+Approve the count difference	اعتماد فرق العدد
+Garments & bill	القطع والفاتورة
+Garments, tags, invoice and payments	القطع والبطاقات والفاتورة والمدفوعات
+Garment stages and tags	مراحل القطع والبطاقات
+Enter the counted items	أدخل الأصناف المعدودة
+Bill items	أصناف الفاتورة
+Edit bill	تعديل الفاتورة
+Select partner	اختر المندوب
+active)	نشط)
+Reassign	إعادة التعيين
+Assign	تعيين
+Start processing	بدء المعالجة
+Processing started	بدأت المعالجة
+Mark ready	تحديد كجاهز
+Marked ready	تم تحديده كجاهز
+Ready for pickup	جاهز للاستلام
+Ready for pickup at the shop	جاهز للاستلام من المتجر
+Not delivered	لم يتم التوصيل
+Deliver instead	التوصيل بدلًا من ذلك
+Correct	تصحيح
+Undo a mistaken status	التراجع عن حالة خاطئة
+more	أخرى
+# pages/PaymentGatewayPage.jsx
+Connect your own account to take online payments in your customer app. The money goes straight to your account. Your keys are kept encrypted and are never shown again.	اربط حسابك الخاص لاستقبال المدفوعات عبر الإنترنت في تطبيق العملاء. تذهب الأموال مباشرة إلى حسابك. تُحفظ مفاتيحك مشفرة ولا تُعرض مرة أخرى أبدًا.
+Saving keys may not work until support finishes setting up your server.	قد لا يعمل حفظ المفاتيح حتى يُكمل فريق الدعم إعداد الخادم الخاص بك.
+These payment gateways work in your country. One is used at a time: switching one on switches the others off.	تعمل بوابات الدفع هذه في بلدك. تُستخدم واحدة فقط في كل مرة: تفعيل إحداها يوقف الأخريات.
+In use	قيد الاستخدام
+# pages/PincodesPage.jsx
+Failed to fetch areas	تعذر جلب المناطق
+Pincode and city are required	الرمز البريدي والمدينة مطلوبان
+Pincode must be 6 digits	يجب أن يتكون الرمز البريدي من 6 أرقام
+Choose the store that serves this pincode	اختر المتجر الذي يخدم هذا الرمز البريدي
+Pincode updated	تم تحديث الرمز البريدي
+Pincode added	تمت إضافة الرمز البريدي
+Delete this serviceable area?	هل تريد حذف منطقة الخدمة هذه؟
+Pincode deleted	تم حذف الرمز البريدي
+Failed to delete	تعذر الحذف
+Add Pincode	إضافة رمز بريدي
+Edit Pincode	تعديل الرمز البريدي
+Add New Serviceable Pincode	إضافة رمز بريدي جديد للخدمة
+Pincode (6 digits)	الرمز البريدي (6 أرقام)
+Area Name	اسم المنطقة
+Delivery Days	أيام التوصيل
+Min Order (₹)	الحد الأدنى للطلب (₹)
+Served by store	يخدمه المتجر
+Served by store… *	يخدمه المتجر… *
+(inactive)	(غير نشط)
+Online orders picked up in this pincode go to this store and use its prices.	الطلبات عبر الإنترنت المستلمة من هذا الرمز البريدي تذهب إلى هذا المتجر وتستخدم أسعاره.
+Area	المنطقة
+Delivery	التوصيل
+Min Order	الحد الأدنى للطلب
+No areas found	لم يتم العثور على مناطق
+Not assigned	غير معيّن
+days	أيام
+# pages/PosPage.jsx
+Which store are you billing for?	لأي متجر تُصدر الفاتورة؟
+The bill uses that store's prices and invoice numbers. You can change the store in the top bar at any time.	تستخدم الفاتورة أسعار ذلك المتجر وأرقام فواتيره. يمكنك تغيير المتجر من الشريط العلوي في أي وقت.
+No active stores. Add one on the Locations page.	لا توجد متاجر نشطة. أضف متجرًا من صفحة المتاجر.
+{0} is not offered for {1}	{0} غير متاح لـ {1}
+this service	هذه الخدمة
+Tag {0} is on this bill: {1}	البطاقة {0} موجودة في هذه الفاتورة: {1}
+Enter a valid price first	أدخل سعرًا صالحًا أولًا
+Choose the customer from the list, or press Cancel to keep {0}	اختر العميل من القائمة، أو اضغط إلغاء للإبقاء على {0}
+View bill	عرض الفاتورة
+# pages/PromoCodesPage.jsx
+Failed to fetch promo codes	تعذر جلب الرموز الترويجية
+Code, title, and discount are required	الرمز والعنوان والخصم مطلوبة
+Promo code updated	تم تحديث الرمز الترويجي
+Promo code created	تم إنشاء الرمز الترويجي
+Delete this promo code?	هل تريد حذف هذا الرمز الترويجي؟
+Promo code deleted	تم حذف الرمز الترويجي
+Promo Codes	الرموز الترويجية
+Add Promo	إضافة عرض
+Edit Promo Code	تعديل الرمز الترويجي
+New Promo Code	رمز ترويجي جديد
+Code (e.g. SUMMER25)	الرمز (مثل SUMMER25)
+Percentage (%)	نسبة مئوية (%)
+Flat (₹)	مبلغ ثابت (₹)
+Discount Value	قيمة الخصم
+Max Discount cap (₹)	الحد الأقصى للخصم (₹)
+Min Order Amount (₹)	الحد الأدنى لمبلغ الطلب (₹)
+Valid Days	أيام الصلاحية
+Usage Limit (empty=unlimited)	حد الاستخدام (فارغ = غير محدود)
+Per User Limit	الحد لكل مستخدم
+Description (optional)	الوصف (اختياري)
+New Users Only	للمستخدمين الجدد فقط
+(First-time order discount)	(خصم على الطلب الأول)
+Promo	عرض
+Used	المستخدم
+No promo codes found	لم يتم العثور على رموز ترويجية
+(max ₹	(بحد أقصى ₹
+Expired	منتهي الصلاحية
+New User	مستخدم جديد
+# pages/ReceivingPage.jsx
+button missing	زر مفقود
+Search failed	فشل البحث
+Branch Receiving	استلام الفرع
+Count the clothes that arrive at the store against the pickup. Scan a tag or type an order number, mobile or name.	طابِق عدد الملابس الواصلة إلى المتجر مع عدد الاستلام من العميل. امسح بطاقة أو اكتب رقم الطلب أو الجوال أو الاسم.
+Order no., mobile, customer, invoice no. or garment tag	رقم الطلب أو الجوال أو العميل أو رقم الفاتورة أو بطاقة القطعة
+Results	النتائج
+Waiting to be received or approved	بانتظار الاستلام أو الاعتماد
+No orders match.	لا توجد طلبات مطابقة.
+Nothing is waiting. Orders appear here once the partner picks them up.	لا يوجد شيء بالانتظار. تظهر الطلبات هنا بعد أن يستلمها المندوب.
+Could not save the count	تعذر حفظ العدد
+Approve the difference. Note (optional):	اعتماد الفرق. ملاحظة (اختياري):
+Could not approve	تعذر الاعتماد
+Garments & billing →	القطع والفوترة →
+Garments & tags →	القطع والبطاقات →
+pieces	قطع
+Partner count at pickup:	عدد المندوب عند الاستلام:
+by	بواسطة
+· edited by the partner before handover	· عدّله المندوب قبل التسليم
+Photo	صورة
+The pieces received differ from the pickup.	القطع المستلمة تختلف عن عدد الاستلام من العميل.
+The branch manager or the owner must approve before the bill is finalized.	يجب أن يوافق مدير الفرع أو المالك قبل اعتماد الفاتورة نهائيًا.
+Approve difference	اعتماد الفرق
+Ordered	المطلوب
+Condition	الحالة
+Reason / note	السبب / ملاحظة
+{0} received	تم استلام {0}
+Why {0} instead of {1}? (required)	لماذا {0} بدلًا من {1}؟ (مطلوب)
+Note (optional)	ملاحظة (اختياري)
+Extra piece (choose)…	قطعة إضافية (اختر)…
+Why was it not on the pickup? (required)	لماذا لم تكن ضمن الاستلام من العميل؟ (مطلوب)
+Extra piece	قطعة إضافية
+Note for this receipt (optional)	ملاحظة على هذا الاستلام (اختياري)
+Expected {0} · Received	المتوقع {0} · المستلم
+difference	فرق
+· all match	· الكل مطابق
+Confirm receipt	تأكيد الاستلام
+Received {0} pieces{1}	تم استلام قطع عددها {0}{1}
+Difference approved	تم اعتماد الفرق
+: expected {0}, received	: المتوقع {0}، المستلم
+# pages/ReportsPage.jsx
+Figures for	الأرقام الخاصة بـ
+· change the store in the top bar	· يمكنك تغيير المتجر من الشريط العلوي
+# pages/SchedulePickupPage.jsx
+Bookings	الحجوزات
+Dates & holidays	التواريخ والعطلات
+Time slots	الفترات الزمنية
+Delivery charges	رسوم التوصيل
+Stores	المتاجر
+Activity log	سجل النشاط
+Schedule Pickup	جدولة الاستلام
+Taking bookings	استقبال الحجوزات
+Bookings paused	الحجوزات متوقفة مؤقتًا
+Bulk-order pickups booked in the customer app, and the rules that decide which dates and slots customers can choose.	عمليات استلام الطلبات بالجملة المحجوزة في تطبيق العملاء، والقواعد التي تحدد التواريخ والفترات المتاحة للعملاء.
+Pickup partners	مندوبو الاستلام
+Waiting for a partner	بانتظار مندوب
+Pickups in the next 7 days	عمليات الاستلام خلال الأيام الـ 7 القادمة
+Picked up, to be billed / processing	تم الاستلام، بانتظار الفوترة / المعالجة
+Delivered bulk orders	طلبات الجملة التي تم توصيلها
+# pages/ServicesPage.jsx
+{0} is now the default service	أصبحت {0} الخدمة الافتراضية
+Delete {0}? If orders use it, it is turned off instead.	هل تريد حذف {0}؟ إذا كانت هناك طلبات تستخدمها، فسيتم إيقافها بدلًا من ذلك.
+Shown to pickup partners when they record garments, and used to price each garment at the store.	تظهر لمندوبي الاستلام عند تسجيل القطع، وتُستخدم لتسعير كل قطعة في المتجر.
+Add service	إضافة خدمة
+Off	متوقفة
+item price{0} set	من أسعار الأصناف محددة
+Make default	تعيين كافتراضية
+No services yet.	لا توجد خدمات بعد.
+Edit service	تعديل الخدمة
+e.g. Dry Cleaning	مثال: التنظيف الجاف
+Description	الوصف
+Leave a price blank to use the store or catalogue price. Untick items this service doesn't offer.	اترك السعر فارغًا لاستخدام سعر المتجر أو قائمة الأصناف. ألغِ تحديد الأصناف التي لا تشملها هذه الخدمة.
+Filter items	تصفية الأصناف
+{0} offered	المتاح: {0}
+· catalogue	· قائمة الأصناف
+# pages/SubscriptionPage.jsx
+Yearly subscription	اشتراك سنوي
+Monthly subscription	اشتراك شهري
+Ended	منتهٍ
+Free trial	فترة تجريبية مجانية
+No end date	بلا تاريخ انتهاء
+Your subscription has ended	انتهى اشتراكك
+It ended on {0}. Choose a plan below to continue: everything opens again as soon as the payment is done. Your orders, customers and settings are all safe.	انتهى في {0}. اختر خطة أدناه للمتابعة: يعود كل شيء للعمل فور إتمام الدفع. طلباتك وعملاؤك وإعداداتك كلها محفوظة.
+Runs until	ساري حتى
+There is nothing to renew right now.	لا يوجد ما يحتاج إلى التجديد حاليًا.
+Your payment is being confirmed. Please don't pay again: check in a minute.	جارٍ تأكيد دفعتك. يرجى عدم الدفع مرة أخرى: تحقق بعد دقيقة.
+Check payment	التحقق من الدفع
+No plans are on sale right now. Please contact support to renew.	لا توجد خطط معروضة للبيع حاليًا. يرجى التواصل مع الدعم للتجديد.
+Yearly	سنوي
+Monthly	شهري
+for one year	لمدة سنة
+for one month	لمدة شهر
+Please wait…	يرجى الانتظار…
+Renew	تجديد
+Choose and pay	اختيار ودفع
+Online payment is not set up yet. Please contact support to renew.	لم يتم إعداد الدفع عبر الإنترنت بعد. يرجى التواصل مع الدعم للتجديد.
+Renewing early loses nothing: the new time is added after your current end date.	التجديد المبكر لا يُضيّع شيئًا: تُضاف المدة الجديدة بعد تاريخ انتهائك الحالي.
+I have paid, check again	لقد دفعت، تحقق مرة أخرى
+Your payments	مدفوعاتك
+Paid on	تاريخ الدفع
+Plan	الخطة
+Valid until	صالحة حتى
+Reference	المرجع
+# pages/SubscriptionsPage.jsx
+Failed to fetch plans	تعذر جلب الخطط
+Name and price are required	الاسم والسعر مطلوبان
+Plan updated	تم تحديث الخطة
+Plan created	تم إنشاء الخطة
+Are you sure you want to delete this plan?	هل أنت متأكد من حذف هذه الخطة؟
+Plan deleted	تم حذف الخطة
+Subscription Plans	خطط الاشتراك
+Add Plan	إضافة خطة
+Edit Plan	تعديل الخطة
+New Plan	خطة جديدة
+Plan Name (e.g. Basic)	اسم الخطة (مثل Basic)
+Price (₹/month)	السعر (₹/شهر)
+Custom Days	عدد أيام مخصص
+Discount % on services	نسبة الخصم % على الخدمات
+Trial Days (0 = none)	أيام الفترة التجريبية (0 = لا يوجد)
+Free Delivery	توصيل مجاني
+No plans found.	لم يتم العثور على خطط.
+month	شهر
+% Off	% خصم
+d Trial	يوم تجربة
+# pages/TeamPage.jsx
+Never	أبدًا
+Today, {0}	اليوم، {0}
+Yesterday, {0}	أمس، {0}
+Enter a name (2 to 100 characters)	أدخل اسمًا (من 2 إلى 100 حرف)
+Enter a valid email; it is their login	أدخل بريدًا إلكترونيًا صالحًا؛ فهو اسم تسجيل الدخول
+Enter a valid 10-digit mobile number	أدخل رقم جوال صالحًا من 10 أرقام
+Set a password for the new account	عيّن كلمة مرور للحساب الجديد
+The password needs at least 8 characters	يجب أن تتكون كلمة المرور من 8 أحرف على الأقل
+Choose what this person does	اختر مهمة هذا الشخص
+Choose the store they work at	اختر المتجر الذي يعمل فيه
+Could not load the team	تعذر تحميل الفريق
+Switch off {0}'s account? They can't sign in until you switch it on again.	هل تريد إيقاف حساب {0}؟ لن يتمكن من تسجيل الدخول حتى تعيد تشغيله.
+{0} switched off	تم إيقاف {0}
+{0} can sign in again	يمكن لـ {0} تسجيل الدخول مرة أخرى
+Could not change the account	تعذر تغيير الحساب
+Added {0}{1}	تمت إضافة {0}{1}
+the account	الحساب
+at {0}	في {0}
+Saved	تم الحفظ
+Who can sign in to the store panel, at which store, and what they can do there.	من يمكنه تسجيل الدخول إلى لوحة المتجر، وفي أي متجر، وما يمكنه فعله هناك.
+Add staff	إضافة موظف
+Also changes the store picked in the top bar	يغيّر أيضًا المتجر المحدد في الشريط العلوي
+Show	عرض
+Everyone	الجميع
+Search staff	البحث في الموظفين
+Name, email or mobile	الاسم أو البريد الإلكتروني أو الجوال
+Nobody matches	لا يوجد أحد مطابق
+No staff yet	لا يوجد موظفون بعد
+Try another name or level.	جرّب اسمًا أو مستوى آخر.
+Add a branch manager, counter staff or workshop staff for each store.	أضف مدير فرع أو موظفي كاونتر أو موظفي ورشة لكل متجر.
+Inactive store	متجر غير نشط
+Add	إضافة
+Add staff at {0}	إضافة موظف في {0}
+No staff at this store yet. The owner can still run it.	لا يوجد موظفون في هذا المتجر بعد. لا يزال بإمكان المالك إدارته.
+Switched off	موقوف
+Last sign-in:	آخر تسجيل دخول:
+{0} can sign in	يمكن لـ {0} تسجيل الدخول
+This person	هذا الشخص
+Can sign in (click to switch off)	يمكنه تسجيل الدخول (انقر للإيقاف)
+Switched off (click to allow sign-in)	موقوف (انقر للسماح بتسجيل الدخول)
+staff member	موظف
+staff	موظفين
+They sign in on the store panel login with this email and password.	يسجل الدخول من صفحة دخول لوحة المتجر بهذا البريد الإلكتروني وكلمة المرور.
+Mobile *	الجوال *
+At least 8 characters. Share it with them in person.	8 أحرف على الأقل. شاركها معه شخصيًا.
+Leave blank to keep the current password (at least 8 characters if you change it).	اتركه فارغًا للإبقاء على كلمة المرور الحالية (8 أحرف على الأقل إذا غيّرتها).
+What they do *	مهمته *
+Store *	المتجر *
+Choose a store…	اختر متجرًا…
+Can sign in	يمكنه تسجيل الدخول
+Switched off: they can't sign in; their past actions stay in the order history.	موقوف: لا يمكنه تسجيل الدخول؛ تبقى إجراءاته السابقة في سجل الطلبات.
+# pages/UsersPage.jsx
+Could not load the customers	تعذر تحميل العملاء
+Failed to load user details	تعذر تحميل بيانات المستخدم
+registered	مسجَّل ·
+account	حساب
+accounts	حسابات
+Search by name, phone, email...	البحث بالاسم أو الهاتف أو البريد الإلكتروني...
+Role	الدور
+Last Login	آخر تسجيل دخول
+No customers found	لم يتم العثور على عملاء
+Blocked	محظور
+View details	عرض التفاصيل
+View {0}	عرض {0}
+customer	العميل
+Block	حظر
+Unblock	إلغاء الحظر
+Customer details	تفاصيل العميل
+Unnamed	بلا اسم
+No email	لا يوجد بريد إلكتروني
+Verified	موثّق
+Spent	المنفَق
+Wallet	المحفظة
+Reviews	التقييمات
+Addresses (	العناوين (
+Recent Orders	الطلبات الأخيرة
+Last login:	آخر تسجيل دخول:
+Block This User	حظر هذا المستخدم
+Unblock This User	إلغاء حظر هذا المستخدم
+# pages/WalletCreditsPage.jsx
+Credit User	إضافة رصيد لمستخدم
+Credit specific user	إضافة رصيد لمستخدم محدد
+Debit User	خصم من مستخدم
+Deduct balance (mistake reversal)	خصم من الرصيد (تصحيح خطأ)
+All Customers	كل العملاء
+Festival/general offer for everyone	عرض عام/بمناسبة للجميع
+New Users	المستخدمون الجدد
+Users who joined recently	المستخدمون المنضمون حديثًا
+By Joining Date	حسب تاريخ الانضمام
+Users registered in date range	المستخدمون المسجلون ضمن نطاق تاريخي
+Enter a valid amount	أدخل مبلغًا صالحًا
+Reason is required	السبب مطلوب
+Select a user	اختر مستخدمًا
+Wallet credited to user	تمت إضافة الرصيد إلى محفظة المستخدم
+Wallet debited from user	تم الخصم من محفظة المستخدم
+Bulk credit successful	تمت إضافة الرصيد الجماعي بنجاح
+Failed to credit	تعذرت إضافة الرصيد
+Wallet Credits & Offers	رصيد المحفظة والعروض
+Credit Individual User	إضافة رصيد لمستخدم واحد
+Debit User (Reverse Mistake)	خصم من مستخدم (تصحيح خطأ)
+Credit All Customers	إضافة رصيد لكل العملاء
+Credit New Users	إضافة رصيد للمستخدمين الجدد
+Credit by Joining Date	إضافة رصيد حسب تاريخ الانضمام
+Search & Select User	البحث عن مستخدم واختياره
+Type name or phone and press Search...	اكتب الاسم أو الهاتف واضغط بحث...
+Click to select a user:	انقر لاختيار مستخدم:
+✓ User selected — ready to	✓ تم اختيار المستخدم — جاهز لعملية
+debit	الخصم
+credit	الإضافة
+No results. Try a different search or click Search button.	لا توجد نتائج. جرّب بحثًا آخر أو انقر زر البحث.
+Joined within last (days)	المنضمون خلال آخر (أيام)
+From Date	من تاريخ
+To Date	إلى تاريخ
+Amount (₹)	المبلغ (₹)
+Reason / Offer Name	السبب / اسم العرض
+e.g. Diwali Bonus, Welcome Gift...	مثال: مكافأة العيد، هدية ترحيبية...
+Processing...	جارٍ المعالجة...
+Debit ₹{0} from User	خصم ₹{0} من المستخدم
+Credit ₹{0} {1}	إضافة رصيد ₹{0} {1}
+to User	إلى المستخدم
+to All Customers	إلى جميع العملاء
+to New Users	إلى المستخدمين الجدد
+to Selected Users	إلى مستخدمين محددين
+Credit History	سجل الأرصدة المضافة
+User	المستخدم
+Reason	السبب
+Date	التاريخ
+No credits given yet	لم تتم إضافة أي رصيد بعد
+# pages/WalletPackagesPage.jsx
+Failed to fetch packages	تعذّر جلب الباقات
+Fill all required fields	يرجى تعبئة جميع الحقول المطلوبة
+Credit amount must be >= pay amount	يجب أن يكون مبلغ الرصيد >= مبلغ الدفع
+Package updated	تم تحديث الباقة
+Package created	تم إنشاء الباقة
+Are you sure you want to delete this package?	هل تريد بالتأكيد حذف هذه الباقة؟
+Package deleted	تم حذف الباقة
+Wallet Packages	باقات المحفظة
+Add Package	إضافة باقة
+Edit Package	تعديل الباقة
+New Package	باقة جديدة
+Package Name	اسم الباقة
+Pay Amount (₹)	مبلغ الدفع (₹)
+Credit Amount (₹)	مبلغ الرصيد (₹)
+Package	الباقة
+No packages found.	لا توجد باقات.
+# utils/billing.js
+Something went wrong	حدث خطأ ما
+The browser blocked the print window. Allow pop-ups for this site, then try again.	حظر المتصفح نافذة الطباعة. اسمح بالنوافذ المنبثقة لهذا الموقع، ثم حاول مرة أخرى.
+Preparing…	جارٍ التحضير…
+The print window was closed before it loaded.	تم إغلاق نافذة الطباعة قبل تحميلها.
+Thermal 80 mm	حرارية 80 mm
+Thermal 58 mm	حرارية 58 mm
+A4 sheet (3 × 8)	ورقة A4 ‏(3 × 8)
+# utils/orderStatus.js
+Pending	قيد الانتظار
+Confirmed	مؤكد
+In process	قيد التنفيذ
+COD · billed after pickup	الدفع عند الاستلام · تصدر الفاتورة بعد الاستلام
+Online · billed after pickup	دفع إلكتروني · تصدر الفاتورة بعد الاستلام
+Cash due {0}	المستحق نقدًا {0}
+Not billed	لم تصدر فاتورة
+Cleaning	التنظيف
+Packing	التغليف
+Cleaned	تم التنظيف
+New	جديد
+Accepted	مقبول
+# utils/razorpay.js
+The payment page could not be opened. Check your internet connection and try again.	تعذّر فتح صفحة الدفع. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.
+# utils/roles.js
+Owner	المالك
+Branch Manager	مدير الفرع
+Counter Staff	موظف الكاونتر
+Workshop Staff	موظف الورشة
+Super Admin	المشرف العام
+Runs one store: orders, partners, receiving approvals, invoice settings for the store	يدير متجرًا واحدًا: الطلبات، والمندوبين، واعتمادات الاستلام، وإعدادات فواتير المتجر
+Front desk: new orders, accept app orders, payments, handover, customers	الاستقبال: الطلبات الجديدة، وقبول طلبات التطبيق، والمدفوعات، والتسليم، والعملاء
+Processing only: start cleaning, mark ready, garment stages, count received bags	المعالجة فقط: بدء التنظيف، وتحديد الطلب كجاهز، ومراحل القطع، وعدّ الأكياس المستلمة
+# utils/sms.js
+Add {#var#} (or {#num#}) where the OTP goes	أضف {#var#} (أو {#num#}) في موضع رمز OTP
+{0} variables: keep one for the OTP and type the fixed values in place of the others	متغيرات {0}: أبقِ واحدًا لرمز OTP واكتب القيم الثابتة مكان البقية
+# pages/orders/AssignPartnerDialog.jsx
+Pickup partner changed	تم تغيير مندوب الاستلام
+Could not assign the partner	تعذّر تعيين المندوب
+Accept & schedule pickup	قبول وتحديد موعد الاستلام
+Pickup partner	مندوب الاستلام
+Order #{0}{1}	طلب #{0}{1}
+Accept order	قبول الطلب
+Couldn't load the delivery partners.	تعذّر تحميل مندوبي التوصيل.
+Loading delivery partners…	جارٍ تحميل مندوبي التوصيل…
+No active delivery partner works at this order's store. Add one under More → Delivery partners.	لا يوجد مندوب توصيل نشط يعمل في متجر هذا الطلب. أضف مندوبًا من: المزيد → مندوبو التوصيل.
+Choose a partner	اختر مندوبًا
+· {0} active order{1}	· الطلبات النشطة: {0}
+The partner sees this pickup in the partner app and the order moves to “Pickup scheduled”.	يظهر هذا الاستلام للمندوب في تطبيق المندوبين، وتنتقل حالة الطلب إلى “تم تحديد موعد الاستلام”.
+Online payment isn't complete for this order: confirm with the customer how they'll pay.	لم يكتمل الدفع الإلكتروني لهذا الطلب: تأكد من العميل من طريقة الدفع.
+# pages/orders/BoardCard.jsx
+Assign partner	تعيين مندوب
+Mark picked up	تحديد كمستلم من العميل
+Start cleaning	بدء التنظيف
+Collect {0}	تحصيل {0}
+Hand over	تسليم للعميل
+Send for delivery	إرسال للتوصيل
+Mark delivered	تحديد كموصَّل
+Items counted at pickup	عدّ القطع عند الاستلام
+Order {0}, {1}	الطلب {0}، {1}
+Order details	تفاصيل الطلب
+Store: {0}	المتجر: {0}
+(overdue)	(متأخر)
+Edit dates of order {0}	تعديل مواعيد الطلب {0}
+Edit dates	تعديل المواعيد
+Count difference	اختلاف في العدد
+Open the order history	فتح سجل الطلب
+Details	التفاصيل
+# pages/orders/BoardControls.jsx
+Order type	نوع الطلب
+Order stage	مرحلة الطلب
+order	طلب
+Name, mobile or order ID	الاسم أو رقم الجوال أو رقم الطلب
+# pages/orders/CollectAtCounterDialog.jsx
+Take {0} by {1}	تحصيل {0} عبر {1}
+Mark ready for pickup	تحديد كجاهز للاستلام
+Mark collected	تحديد كمسلَّم في المتجر
+Collect {0} · Order #{1}	تحصيل {0} · طلب #{1}
+Hand over · Order #{0}	تسليم للعميل · طلب #{0}
+Payment, ready for pickup and collected are saved in one go.	يتم حفظ الدفع وحالة «جاهز للاستلام» و«تم التسليم في المتجر» دفعة واحدة.
+Due {0}	المستحق {0}
+Paid by *	طريقة السداد *
+Payment method	طريقة الدفع
+{0} reference *	مرجع {0} *
+At least 4 characters, e.g. the last digits of the transaction ID.	4 أحرف على الأقل، مثل الأرقام الأخيرة من رقم العملية.
+Steps	الخطوات
+· done	· تم
+# pages/orders/helpers.js
+Payment failed	فشل الدفع
+All dates	كل التواريخ
+Today	اليوم
+Yesterday	أمس
+Last 7 days	آخر 7 أيام
+Last 30 days	آخر 30 يومًا
+This month	هذا الشهر
+From {0}	من {0}
+Until {0}	حتى {0}
+Mixed services	خدمات متنوعة
+To start	للبدء
+Nothing waiting to start	لا شيء في انتظار البدء
+In progress	قيد التنفيذ
+Nothing being cleaned right now	لا شيء قيد التنظيف حاليًا
+Nothing ready yet	لا شيء جاهز بعد
+Tomorrow	غدًا
+No pickup date set	لم يتم تحديد تاريخ الاستلام
+No due date set	لم يتم تحديد موعد التسليم
+Collection	الاستلام من المتجر
+Hello {0}	مرحبًا {0}
+Hello	مرحبًا
+and ready for pickup{0}	وجاهز للاستلام{0}
+at our store	في متجرنا
+and out for delivery	وخرج للتوصيل
+{0}, your {1} order #{2} is cleaned{3}.{4} Thank you!	{0}، تم تنظيف طلبك #{2} لدى {1}{3}.{4} شكرًا لك!
+Order total: {0}.	إجمالي الطلب: {0}.
+{0}, this is {1} about your order #{2}.	{0}، معك {1} بخصوص طلبك #{2}.
+# pages/orders/MenuButton.jsx
+{0} actions	إجراءات {0}
+# pages/orders/OrderCard.jsx
+Bill & invoice	الحساب والفاتورة
+Garments	القطع
+Receive at store	استلام في المتجر
+Change pickup partner	تغيير مندوب الاستلام
+Change delivery partner	تغيير مندوب التوصيل
+Assign delivery partner	تعيين مندوب التوصيل
+Schedule	تحديد موعد
+Call	اتصال
+Notify	إشعار
+Notify on WhatsApp	إشعار عبر WhatsApp
+Accept	قبول
+Confirm order (payment sorted)	تأكيد الطلب (تمت تسوية الدفع)
+Customer dropped off (picked up)	سلّمه العميل في المتجر (تم الاستلام)
+Ready for pickup at shop	جاهز للاستلام من المتجر
+Not delivered (back to Ready)	لم يتم التوصيل (إرجاع إلى «جاهز»)
+Deliver instead (back to Ready)	التوصيل بدلًا من ذلك (إرجاع إلى «جاهز»)
+Order {0}	الطلب {0}
+{0} item{1}	عدد الأصناف: {0}
+Items are counted at pickup	يتم عدّ القطع عند الاستلام
+No pickup partner	لا يوجد مندوب استلام
+Online payment not completed. Confirm with the customer before the pickup.	لم يكتمل الدفع الإلكتروني. تأكد من العميل قبل الاستلام.
+Bill the items before the clothes leave the store (More has the next steps).	أضف الأصناف إلى الفاتورة قبل خروج الملابس من المتجر (تجد الخطوات التالية في «المزيد»).
+Not billed yet: price the garments under Garments & bill before marking it delivered.	لم تصدر فاتورة بعد: سعّر القطع من «القطع والفاتورة» قبل تحديده كموصَّل.
+# pages/orders/OrderDetailsModal.jsx
+GST ({0}%)	GST ‏({0}%)
+Subtotal	المجموع الفرعي
+Delivery fee	رسوم التوصيل
+Adjustment	تسوية
+Includes {0} {1}	يشمل {0} {1}
+Order moved	تم نقل الطلب
+Failed to move order	تعذّر نقل الطلب
+Receiving record	سجل الاستلام
+Order date	تاريخ الطلب
+View order history	عرض سجل الطلب
+Garments, invoice & payments	القطع والفاتورة والمدفوعات
+Move to store	نقل إلى متجر
+Move to another store…	نقل إلى متجر آخر…
+Moving…	جارٍ النقل…
+Move	نقل
+Items (	الأصناف (
+✓ Paid	✓ مدفوع
+⏳ Pending	⏳ قيد الانتظار
+# pages/orders/OrderFilters.jsx
+Custom	مخصص
+From	من
+To	إلى
+Apply dates	تطبيق التواريخ
+More filters	مزيد من عوامل التصفية
+Any method	أي طريقة
+No partner yet	بدون مندوب بعد
+Partner not at this store or inactive	المندوب ليس في هذا المتجر أو غير نشط
+Loading partners…	جارٍ تحميل المندوبين…
+Done	تم
+# pages/orders/OrdersTable.jsx
+Done / due	الإنجاز / الموعد
+Pieces	القطع
+# pages/orders/ScheduleDialog.jsx
+Could not load the time slots	تعذّر تحميل الفترات الزمنية
+The pickup date must be today or later.	يجب أن يكون تاريخ الاستلام اليوم أو بعده.
+Choose a pickup slot.	اختر فترة الاستلام.
+Choose a due date.	اختر موعد التسليم.
+The due date can't be before {0} ({1}).	لا يمكن أن يكون موعد التسليم قبل {0} ({1}).
+the day the order was placed	يوم تقديم الطلب
+the pickup date	تاريخ الاستلام
+The due time must be like 16:30.	يجب أن يكون وقت التسليم بهذه الصيغة: 16:30.
+Set a due date for the time.	حدد موعد التسليم لهذا الوقت.
+Dates of #{0} updated	تم تحديث مواعيد الطلب #{0}
+Could not change the dates	تعذّر تغيير المواعيد
+Edit dates · Order #{0}	تعديل المواعيد · طلب #{0}
+Recorded in the order history.	يُسجَّل في سجل الطلب.
+Save dates	حفظ المواعيد
+Loading slots…	جارٍ تحميل الفترات…
+Choose a slot	اختر فترة
+(current)	(الحالية)
+No slot runs at this store on that day.	لا توجد فترة متاحة في هذا المتجر في ذلك اليوم.
+This slot isn't offered at this store on that day. Choose another slot or keep it on purpose.	هذه الفترة غير متاحة في هذا المتجر في ذلك اليوم. اختر فترة أخرى أو أبقِها عن قصد.
+Due for collection	موعد الاستلام من العميل
+Due back to the customer	موعد الإرجاع إلى العميل
+Due date	موعد التسليم
+Time (optional)	الوقت (اختياري)
+Why the dates changed, e.g. Customer asked for Saturday.	سبب تغيير المواعيد، مثلًا: طلب العميل يوم السبت.
+# pages/pos/AddCategoryDialog.jsx
+The category could not be added. Try again.	تعذّرت إضافة الفئة. حاول مرة أخرى.
+Add category	إضافة فئة
+It shows in every store and in the customer app.	تظهر في كل المتاجر وفي تطبيق العملاء.
+For example Shoes, Bags or Winter wear.	مثل الأحذية أو الحقائب أو الملابس الشتوية.
+Icon	الأيقونة
+From the name: {0}	من الاسم: {0}
+# pages/pos/BillLine.jsx
+More for {0}{1}	المزيد لـ {0}{1}
+, tag {0}	، البطاقة {0}
+Colour, size & note…	اللون والمقاس والملاحظة…
+Add several more…	إضافة عدة قطع أخرى…
+Discount on this garment…	خصم على هذه القطعة…
+Change service	تغيير الخدمة
+Print this tag again	إعادة طباعة هذه البطاقة
+Print this tag	طباعة هذه البطاقة
+Not offered	غير متوفرة
+Tag	البطاقة
+Tag number when saved	يظهر رقم البطاقة عند الحفظ
+Enter a price from 0 to {0}	أدخل سعرًا من 0 إلى {0}
+Tag printed	تمت طباعة البطاقة
+Service not offered any more	الخدمة لم تعد متوفرة
+Price of {0}	سعر {0}
+Price {0}. Change the price of {1}	السعر {0}. تغيير سعر {1}
+Change the price (E)	تغيير السعر (E)
+Copy {0}	نسخ {0}
+Copy: the same garment again (+)	نسخ: القطعة نفسها مرة أخرى (+)
+# pages/pos/billMath.js
+Pay later	الدفع لاحقًا
+Pay Later	الدفع لاحقًا
+GST ({0}%{1})	GST ‏({0}%{1})
+, included	، مشمولة
+Discount ({0}%)	الخصم ({0}%)
+Add at least one garment	أضف قطعة واحدة على الأقل
+Choose the customer, or enter a name and phone	اختر العميل، أو أدخل الاسم ورقم الهاتف
+Enter the customer's name	أدخل اسم العميل
+Enter a 10-digit phone number	أدخل رقم هاتف من 10 أرقام
+The service of {0} is no longer offered. Choose another one for it.	خدمة {0} لم تعد متوفرة. اختر خدمة أخرى لها.
+The discount can be at most 100%	الحد الأقصى للخصم 100%
+The due date has passed. Choose a new one.	مضى موعد التسليم. اختر موعدًا جديدًا.
+The advance is more than the total	الدفعة المقدمة أكبر من الإجمالي
+# pages/pos/BillPanel.jsx
+Discount in	الخصم بـ
+Rupees	الروبية
+Percent	النسبة المئوية
+At most 100%	100% كحد أقصى
+{0}. It can't be changed or saved here any more.	{0}. لم يعد بالإمكان تغييرها أو حفظها من هنا.
+Order #{0} was saved before your last changes, with {1} for {2}. Open the order to add the rest there.	تم حفظ الطلب #{0} قبل تغييراتك الأخيرة، بمحتوى {1} بقيمة {2}. افتح الطلب لإضافة الباقي هناك.
+This bill is already saved as order #{0}. Anything changed here after that is not on the order.	هذه الفاتورة محفوظة بالفعل كطلب #{0}. أي تغيير هنا بعد ذلك لا يُضاف إلى الطلب.
+Open order #	فتح الطلب رقم
+Start a new bill	بدء فاتورة جديدة
+This bill is now #{0}. The tags printed with #{1} no longer match: take them off and print the tags again.	أصبح رقم هذه الفاتورة #{0}. البطاقات المطبوعة بالرقم #{1} لم تعد مطابقة: انزعها واطبع البطاقات مرة أخرى.
+Close this message	إغلاق هذه الرسالة
+Removed {0}	تمت إزالة {0}
+Added another {0}	تمت إضافة {0} أخرى
+Saved bill	فاتورة محفوظة
+Current bill	الفاتورة الحالية
+Hold this bill and start another (F6)	تعليق هذه الفاتورة وبدء أخرى (F6)
+Add a garment first	أضف قطعة أولًا
+Holding…	جارٍ التعليق…
+Hold	تعليق
+bill	فاتورة
+Print the tags now, before payment (F8)	طباعة البطاقات الآن، قبل الدفع (F8)
+Print {0}	طباعة {0}
+Print tags	طباعة البطاقات
+Garments on this bill	القطع في هذه الفاتورة
+No garments yet	لا توجد قطع بعد
+Tap an item to add it	اضغط على صنف لإضافته
+, or press {0} to	، أو اضغط {0} إلى
+Edit care notes	تعديل تعليمات العناية
+Add care notes	إضافة تعليمات العناية
+Edit discount	تعديل الخصم
+Add discount	إضافة خصم
+Remove everything from this bill	إزالة كل ما في هذه الفاتورة
+Care notes for this order	تعليمات العناية لهذا الطلب
+For the whole order, e.g. no starch, hang the shirts	للطلب كله، مثلًا: بدون نشا، علّق القمصان
+Save & print	حفظ وطباعة
+Pay & print	الدفع والطباعة
+Added {0} more {1}	تمت إضافة {0} أخرى من {1}
+Remove {0}?	إزالة {0}؟
+Tag {0} is already printed. Remove it from the garment too.	البطاقة {0} مطبوعة بالفعل. انزعها من القطعة أيضًا.
+of this garment	الخاصة بهذه القطعة
+Clear this bill?	مسح هذه الفاتورة؟
+Clear bill	مسح الفاتورة
+, the customer and the notes are removed. To keep the bill for later, use Hold bill instead.	، وستتم إزالة العميل والملاحظات أيضًا. للاحتفاظ بالفاتورة لوقت لاحق، استخدم «تعليق الفاتورة» بدلًا من ذلك.
+already printed: take {0} off the garments.	مطبوعة بالفعل: انزع {0} من القطع.
+it	هذه البطاقة
+them	هذه البطاقات
+# pages/pos/billParts.jsx
+White	أبيض
+Black	أسود
+Blue	أزرق
+Red	أحمر
+Green	أخضر
+Yellow	أصفر
+Pink	وردي
+Gray	رمادي
+Brown	بني
+Navy	كحلي
+Beige	بيج
+Multi	متعدد الألوان
+# pages/pos/CataloguePanel.jsx
+Enter a name for the garment.	أدخل اسمًا للقطعة.
+Enter a price from ₹0.01 to ₹{0}.	أدخل سعرًا من ₹0.01 إلى ₹{0}.
+Enter how many, from 1 to {0}.	أدخل العدد، من 1 إلى {0}.
+Custom item	صنف مخصص
+Item name	اسم الصنف
+Price in rupees	السعر بالروبية
+Price ₹	السعر ₹
+Adds to this bill only.	يُضاف إلى هذه الفاتورة فقط.
+Billing it often?{0}{1}{2}(opens in a new tab; it shows here when you come back).	هل تضيفه إلى الفواتير كثيرًا؟{0}{1}{2}(يفتح في علامة تبويب جديدة، ويظهر هنا عند عودتك).
+Add it to the catalogue	إضافته إلى قائمة الأصناف
+All items	كل الأصناف
+Favourites	المفضلة
+Added {0}	تمت إضافة {0}
+your favourites	مفضلتك
+the catalogue	قائمة الأصناف
+Not offered for {0}: {1}{2}	غير متوفرة لـ {0}: {1}{2}
+Choose another service, or press Enter to add it as a custom item.	اختر خدمة أخرى، أو اضغط Enter لإضافته كصنف مخصص.
+No items match “{0}”	لا توجد أصناف تطابق “{0}”
+Press Enter to add it as a custom item.	اضغط Enter لإضافته كصنف مخصص.
+Nothing in {0} is offered for {1}	لا شيء في {0} متوفر لخدمة {1}
+Choose another service above.	اختر خدمة أخرى من الأعلى.
+No favourites yet	لا توجد أصناف مفضلة بعد
+Use the star on an item to keep it here. Only you see your favourites.	استخدم النجمة على أي صنف لإبقائه هنا. أنت وحدك ترى مفضلتك.
+No items in {0} yet	لا توجد أصناف في {0} بعد
+The owner adds items on the catalogue page.	يضيف المالك الأصناف من صفحة قائمة الأصناف.
+Counter billing	فوترة الكاونتر
+Walk-in	زبون مباشر
+Keyboard shortcuts (?)	اختصارات لوحة المفاتيح (?)
+Shortcuts	الاختصارات
+Scan a garment tag…	امسح بطاقة قطعة…
+Search garment or scan barcode	ابحث عن قطعة أو امسح الباركود
+Garment tag	بطاقة القطعة
+Clear the search	مسح خانة البحث
+Scan a garment tag	مسح بطاقة قطعة ضوئيًا
+No category matches	لا توجد فئة مطابقة
+Search category	البحث عن فئة
+Trying…	جارٍ المحاولة…
+Search results	نتائج البحث
+for “{0}”. Enter adds the first.	عن “{0}”. مفتاح Enter يضيف النتيجة الأولى.
+(opens in a new tab; they show here when you come back).	(يفتح في علامة تبويب جديدة، وتظهر هنا عند عودتك).
+Add items to the catalogue	إضافة أصناف إلى قائمة الأصناف
+Loading the items	جارٍ تحميل الأصناف
+Not in the list	غير موجود في القائمة
+Category {0} added	تمت إضافة الفئة {0}
+# pages/pos/CustomerBox.jsx
+Phone {0}. Hide the number	الهاتف {0}. إخفاء الرقم
+Phone ending in {0}. Show the number	هاتف ينتهي بـ {0}. إظهار الرقم
+Hide the number	إخفاء الرقم
+Show the number	إظهار الرقم
+App customer	عميل التطبيق
+Change	تغيير
+Change the customer (F4)	تغيير العميل (F4)
+Phone (10 digits)	الهاتف (10 أرقام)
+Search again	البحث مرة أخرى
+to go	متبقية
+Find by phone or name	ابحث بالهاتف أو الاسم
+Find the customer by phone or name	ابحث عن العميل بالهاتف أو الاسم
+A phone number has 10 digits; this one has {0}.	يتكون رقم الهاتف من 10 أرقام؛ عدد أرقام هذا الرقم: {0}.
+The customer list could not be searched. You can still add them here.	تعذّر البحث في قائمة العملاء. لا يزال بإمكانك إضافته هنا.
+No customer found.	لم يتم العثور على عميل.
+Customers found	العملاء الذين تم العثور عليهم
+No name yet	بدون اسم بعد
+New customer “	عميل جديد “
+The bill is for {0} until you choose someone else.	الفاتورة باسم {0} إلى أن تختار شخصًا آخر.
+# pages/pos/GarmentDialog.jsx
+Tag {0}	البطاقة {0}
+Colour	اللون
+Size	المقاس
+Note	ملاحظة
+Printed on the tag when the store's tags show notes.	تُطبع على البطاقة عندما تعرض بطاقات المتجر الملاحظات.
+Stain on collar, missing button…	بقعة على الياقة، زر مفقود…
+Discount on this garment (₹)	خصم على هذه القطعة (₹)
+At most its price,	بحد أقصى سعرها،
+Add several more: {0}	إضافة عدة قطع أخرى: {0}
+Same price, service, colour, size and note. Each one gets its own tag.	السعر والخدمة واللون والمقاس والملاحظة نفسها. كل قطعة تحصل على بطاقتها الخاصة.
+Add {0} more	إضافة {0} أخرى
+How many more?	كم العدد الإضافي؟
+From 1 to {0}	من 1 إلى {0}
+This bill is full	هذه الفاتورة ممتلئة
+# pages/pos/HeldBills.jsx
+{0} on hold	معلّقة: {0}
+{0} open on another screen	مفتوحة على شاشة أخرى: {0}
+{0} on hold, {1} open on another screen	معلّقة: {0}، ومفتوحة على شاشة أخرى: {1}
+The bill could not be opened. Please try again.	تعذّر فتح الفاتورة. يرجى المحاولة مرة أخرى.
+Bill #{0} deleted	تم حذف الفاتورة #{0}
+The bill could not be deleted	تعذّر حذف الفاتورة
+Bills on hold	الفواتير المعلّقة
+The bill on screen goes on hold when you resume another one.	تُعلَّق الفاتورة المعروضة على الشاشة عند استئناف فاتورة أخرى.
+The list could not be loaded.	تعذّر تحميل القائمة.
+No bills are waiting.	لا توجد فواتير في الانتظار.
+No customer yet	لا يوجد عميل بعد
+Tags printed	تمت طباعة البطاقات
+{0} of {1} tags printed	تمت طباعة {0} من {1} من البطاقات
+Open at the counter{0}	مفتوحة على الكاونتر{0}
+On hold{0}	معلّقة{0}
+Opening…	جارٍ الفتح…
+Take over	تولّي الفاتورة
+Resume	استئناف
+Delete bill {0}	حذف الفاتورة {0}
+Confirm	تأكيد
+Delete bill #{0}? This can't be undone.{1}	هل تريد حذف الفاتورة #{0}؟ لا يمكن التراجع عن ذلك.{1}
+Its tags are already printed: take them off the garments, they will not match any order.	بطاقاتها مطبوعة بالفعل: انزعها من القطع، فلن تطابق أي طلب.
+{0}Take it over? The other screen can then no longer change, print or save it.	{0}هل تريد تولّيها؟ لن يتمكن من على الشاشة الأخرى بعد ذلك من تغييرها أو طباعتها أو حفظها.
+Keep it	الإبقاء عليها
+Deleting…	جارٍ الحذف…
+Delete bill	حذف الفاتورة
+# pages/pos/ItemTile.jsx
+Add {0}{1}, {2}{3}	إضافة {0}{1}، {2}{3}
+, {0} on the bill	، {0} في الفاتورة
+{0}{1} in favourites	{0}{1} في المفضلة
+Remove from favourites	إزالة من المفضلة
+Add to favourites	إضافة إلى المفضلة
+# pages/pos/PaymentPicker.jsx
+Optional, e.g. PhonePe 4821	اختياري، مثلًا PhonePe 4821
+Optional, e.g. HDFC 1234	اختياري، مثلًا HDFC 1234
+Advance received now (cash)	الدفعة المقدمة المستلمة الآن (نقدًا)
+More than the total	أكبر من الإجمالي
+Balance {0}	المتبقي {0}
+# pages/pos/ReadyBy.jsx
+No date	بدون تاريخ
++2 days	+2 يوم
++3 days	+3 أيام
+Ready by	جاهز بحلول
+(passed)	(مضى)
+Time	الوقت
+No time	بدون وقت
+has already passed.	قد مضى بالفعل.
+# pages/pos/SavedPanel.jsx
+Bill saved	تم حفظ الفاتورة
+· Invoice	· فاتورة ضريبية
+due	مستحق
+{0} received ·	تم استلام {0} ·
+The invoice could not be issued just now. Generate it from {0}. The browser receipt below still works.	تعذّر إصدار الفاتورة الضريبية الآن. أصدرها من {0}. لا يزال إيصال المتصفح أدناه يعمل.
+There is no invoice, because the total is {0}. You can still print a receipt below.	لا توجد فاتورة ضريبية لأن الإجمالي {0}. لا يزال بإمكانك طباعة إيصال أدناه.
+Print {0} again	طباعة {0} مرة أخرى
+Store label	ملصق المتجر
+Print receipt	طباعة الإيصال
+Print invoice	طباعة الفاتورة
+Store paper	ورق المتجر
+Invoice paper	ورق الفاتورة
+New bill	فاتورة جديدة
+# pages/pos/ShortcutsDialog.jsx
+Search garments or scan a tag	البحث عن قطع أو مسح بطاقة
+Add the first search result	إضافة أول نتيجة بحث
+Add the numbered garment	إضافة القطعة المرقّمة
+Move between garments, Enter adds	التنقل بين القطع، وEnter للإضافة
+Previous / next category	الفئة السابقة / التالية
+Previous / next service (Shift + [ ])	الخدمة السابقة / التالية (Shift + [ ])
+Select another garment on the bill	تحديد قطعة أخرى في الفاتورة
+Same garment again	القطعة نفسها مرة أخرى
+Remove the selected garment	إزالة القطعة المحددة
+Change its price	تغيير سعرها
+Find the customer	البحث عن العميل
+Hold the bill	تعليق الفاتورة
+Print the tags	طباعة البطاقات
+Cash, UPI, Card, Pay later	نقدًا، UPI، بطاقة بنكية، الدفع لاحقًا
+After saving	بعد الحفظ
+Print the invoice	طباعة الفاتورة
+Anywhere	في أي مكان
+Clear the search or close	مسح البحث أو الإغلاق
+Show these shortcuts	عرض هذه الاختصارات
+Keyboard shortcuts	اختصارات لوحة المفاتيح
+# pages/pos/TagLookupDialog.jsx
+The tag could not be looked up	تعذّر البحث عن البطاقة
+Not given	غير محدد
+Garment is	حالة القطعة
+No due date	بدون موعد تسليم
+Show bills on hold	عرض الفواتير المعلّقة
+Open order	فتح الطلب
+Looking up the tag…	جارٍ البحث عن البطاقة…
+This tag belongs to bill #{0}{1}, which is {2}. It isn't an order yet.	هذه البطاقة تخص الفاتورة #{0}{1}، وهي {2}. لم تصبح طلبًا بعد.
+on hold	معلّقة
+open on another screen	مفتوحة على شاشة أخرى
+No details noted	لا توجد تفاصيل مسجلة
+# pages/pos/useBill.js
+One moment, the tags are being prepared.	لحظة من فضلك، جارٍ تحضير البطاقات.
+This bill can't be changed here any more. Start a new bill first.	لم يعد بالإمكان تغيير هذه الفاتورة من هنا. ابدأ فاتورة جديدة أولًا.
+No order number came back	لم يتم استلام رقم الطلب
+The bill changed	تغيّرت الفاتورة
+One moment, the bill is being saved.	لحظة من فضلك، جارٍ حفظ الفاتورة.
+A bill can have at most {0} garments	الحد الأقصى لعدد القطع في الفاتورة: {0}
+Bill #{0} is on hold	الفاتورة #{0} معلّقة
+The bill could not be put on hold. {0}	تعذّر تعليق الفاتورة. {0}
+Please try again.	يرجى المحاولة مرة أخرى.
+The bill on screen could not be put on hold first. {0}	تعذّر تعليق الفاتورة المعروضة على الشاشة أولًا. {0}
+The bill could not be opened	تعذّر فتح الفاتورة
+Could not open the tags	تعذّر فتح البطاقات
+This bill was already saved as #{0}. Take off the tags printed with #{1} and print the tags again.	تم حفظ هذه الفاتورة من قبل برقم #{0}. انزع البطاقات المطبوعة بالرقم #{1} واطبع البطاقات مرة أخرى.
+This bill was already saved	تم حفظ هذه الفاتورة من قبل
+Bill saved as order #{0}	تم حفظ الفاتورة كطلب #{0}
+The order number was no longer free, so this bill is now #{0}. {1} press Pay & print again.	لم يعد رقم الطلب متاحًا، لذا أصبح رقم هذه الفاتورة #{0}. {1} الضغط على «الدفع والطباعة» مرة أخرى.
+Print the tags again, then	أعد طباعة البطاقات، ثم يرجى
+Please	يرجى
+The order number was no longer free. Press Pay & print again to save the bill under a new one.	لم يعد رقم الطلب متاحًا. اضغط «الدفع والطباعة» مرة أخرى لحفظ الفاتورة برقم جديد.
+No answer from the server. Check the connection and press Pay & print again: the bill is never saved twice.	لا يوجد رد من الخادم. تحقق من الاتصال واضغط «الدفع والطباعة» مرة أخرى: لن تُحفظ الفاتورة مرتين أبدًا.
+The bill could not be saved	تعذّر حفظ الفاتورة
+The store's prices and GST settings are not loaded yet. Try again in a moment.	لم يتم تحميل أسعار المتجر وإعدادات GST بعد. حاول مرة أخرى بعد لحظات.
+no invoice	لا توجد فاتورة ضريبية
+The invoice did not open. Use Print invoice below.	لم تُفتح الفاتورة. استخدم «طباعة الفاتورة» أدناه.
+The browser blocked the print window. Allow pop-ups for this site, then use Print invoice below.	حظر المتصفح نافذة الطباعة. اسمح بالنوافذ المنبثقة لهذا الموقع، ثم استخدم «طباعة الفاتورة» أدناه.
+Could not open the invoice	تعذّر فتح الفاتورة
+Reprint from the counter	أعد الطباعة من الكاونتر
+Bill #{0} was put on hold	تم تعليق الفاتورة #{0}
+No connection. The bill you left is put on hold as soon as the server answers: keep this tab open.	لا يوجد اتصال. سيتم تعليق الفاتورة التي تركتها فور استجابة الخادم: أبقِ علامة التبويب هذه مفتوحة.
+It is in the list of waiting bills as it was last saved: check it there.	هي في قائمة الفواتير المنتظرة كما حُفظت آخر مرة: تحقق منها هناك.
+The bill you left could not be put on hold. {0}{1}	تعذّر تعليق الفاتورة التي تركتها. {0}{1}
+The bill could not be put on hold. Sign out anyway? Changes made just now may be lost.	تعذّر تعليق الفاتورة. هل تريد تسجيل الخروج على أي حال؟ قد تُفقد التغييرات التي أُجريت للتو.
+# pages/pos/useCatalogue.js
+Items of {0} could not be loaded.	تعذّر تحميل أصناف {0}.
+{0} categories	فئات {0}
+The items could not be refreshed.	تعذّر تحديث الأصناف.
+The items could not be loaded.	تعذّر تحميل الأصناف.
+Service prices could not be refreshed.	تعذّر تحديث أسعار الخدمات.
+Service prices {0}could not be loaded, so store prices are shown{1}. They are needed before a bill can be paid.	تعذّر تحميل أسعار الخدمات {0}لذا تُعرض أسعار المتجر{1}. يلزم تحميلها قبل دفع أي فاتورة.
+and GST settings	وإعدادات GST
+without GST	بدون GST
+Could not save the favourite. Try again.	تعذّر حفظ المفضلة. حاول مرة أخرى.
+Enter a name for the category.	أدخل اسمًا للفئة.
+There is already a category called “{0}”.	توجد بالفعل فئة باسم “{0}”.
+A category with this name already exists. It may be switched off: see Categories in the More menu.	توجد فئة بهذا الاسم بالفعل. قد تكون متوقفة: راجع «الفئات» في قائمة «المزيد».
+# pages/reports/chartData.js
+Other	أخرى
+{0}, pie chart: {1}.	{0}، مخطط دائري: {1}.
+line chart	مخطط خطي
+stacked bar chart	مخطط أعمدة مكدسة
+bar chart	مخطط أعمدة
+period	فترة
+periods	فترات
+item	صنف
+items	أصناف
+{0}, {1} over {2}.{3}{4}	{0}، {1} على مدى {2}.{3}{4}
+Totals: {0}.	الإجماليات: {0}.
+Highest: {0} ({1}).	الأعلى: {0} ({1}).
+# pages/reports/csv.js
+{0} (hours)	{0} (بالساعات)
+Hours	الساعات
+report	تقرير
+table	جدول
+# pages/reports/format.js
+{0}₹{1}Cr	{0}₹{1} كرور
+{0}Cr	{0} كرور
+App & pickup orders only	طلبات التطبيق والاستلام فقط
+Counter (POS) orders only	طلبات الكاونتر (POS) فقط
+generated {0}	تم الإنشاء {0}
+# pages/reports/printReport.js
+Chart not included in print	المخطط غير مضمّن في الطباعة
+No data for this period	لا توجد بيانات لهذه الفترة
+Nothing to show for this period.	لا يوجد ما يُعرض لهذه الفترة.
+# pages/reports/ranges.js
+Last month	الشهر الماضي
+This financial year	السنة المالية الحالية
+{0} – today	{0} – اليوم
+Last financial year	السنة المالية الماضية
+# pages/reports/ReportChart.jsx
+# pages/reports/ReportFilters.jsx
+Pick both dates	اختر التاريخين
+The start date is after the end date	تاريخ البداية بعد تاريخ النهاية
+The end date is after today	تاريخ النهاية بعد اليوم
+Pick 3 years or less	اختر 3 سنوات أو أقل
+Dates: {0}. Change dates	التواريخ: {0}. تغيير التواريخ
+Report dates	تواريخ التقرير
+Quick choices	خيارات سريعة
+By day	حسب اليوم
+By month	حسب الشهر
+Show figures	عرض الأرقام
+Print / Save as PDF	طباعة / حفظ بصيغة PDF
+Download CSV: {0}	تنزيل CSV: ‏{0}
+Export	تصدير
+Export is available once the report has loaded	يتاح التصدير بعد تحميل التقرير
+Refresh the report	تحديث التقرير
+# pages/reports/ReportsWorkspace.jsx
+Use this month	استخدام هذا الشهر
+Could not load the reports	تعذّر تحميل التقارير
+Could not load the report	تعذّر تحميل التقرير
+All stores (platform-wide)	جميع المتاجر (على مستوى المنصة)
+Loading the reports	جارٍ تحميل التقارير
+Couldn't load the reports	تعذّر تحميل التقارير
+No reports are available yet	لا توجد تقارير متاحة بعد
+Report groups	مجموعات التقارير
+Loading {0}	جارٍ تحميل {0}
+{0} for {1}, {2}	{0} لـ {1}، {2}
+Couldn't load {0}	تعذّر تحميل {0}
+Use all dates	استخدام كل التواريخ
+# pages/reports/ReportTable.jsx
+1 row	صف واحد
+{0} rows	عدد الصفوف: {0}
+Download CSV	تنزيل CSV
+, first {0} of {1} rows	، أول {0} من {1} من الصفوف
+Showing {0} of {1} rows	عرض {0} من {1} من الصفوف
+Show {0} more	عرض {0} إضافية
+Show all	عرض الكل
+Showing the first {0} of {1} rows. Pick a shorter date range to see them all.	يتم عرض أول {0} من {1} من الصفوف. اختر فترة أقصر لعرضها كلها.
+# pages/reports/ReportView.jsx
+No figures for this report yet	لا توجد أرقام لهذا التقرير بعد
+Try other dates, or come back once there are orders.	جرّب تواريخ أخرى، أو عُد عند وجود طلبات.
+Key figures	الأرقام الرئيسية
+# pages/schedule-pickup/ActivityTab.jsx
+Changed Schedule Pickup settings	تم تغيير إعدادات جدولة الاستلام
+Added a time slot	تمت إضافة فترة زمنية
+Edited a time slot	تم تعديل فترة زمنية
+Deleted a time slot	تم حذف فترة زمنية
+Set capacity for a date	تم تحديد السعة لتاريخ
+Changed capacity for a date	تم تغيير السعة لتاريخ
+Removed date capacity	تمت إزالة سعة التاريخ
+Added a holiday / date exception	تمت إضافة عطلة / استثناء تاريخ
+Changed a date exception	تم تغيير استثناء تاريخ
+Removed a date exception	تمت إزالة استثناء تاريخ
+Added a charge rule	تمت إضافة قاعدة رسوم
+Edited a charge rule	تم تعديل قاعدة رسوم
+Deleted a charge rule	تم حذف قاعدة رسوم
+Changed a store's pickup settings	تم تغيير إعدادات الاستلام لمتجر
+Changed a store's slot capacity	تم تغيير سعة الفترات لمتجر
+Billed a bulk pickup	تمت فوترة استلام بالجملة
+Everything	الكل
+Date capacity	سعة التواريخ
+Holidays	العطلات
+Charge rules	قواعد الرسوم
+Bills	الفواتير
+Could not load the activity log	تعذّر تحميل سجل النشاط
+Every configuration change and bill, with who made it and the values before and after.	كل تغيير في الإعدادات وكل فاتورة، مع من قام به والقيم قبل التغيير وبعده.
+Filter	تصفية
+No activity yet.	لا يوجد نشاط بعد.
+Newer	الأحدث
+Older	الأقدم
+# pages/schedule-pickup/BookingsTab.jsx
+Could not load bookings	تعذّر تحميل الحجوزات
+Pickup partner assigned	تم تعيين مندوب الاستلام
+Could not assign	تعذّر التعيين
+Order #, customer or mobile	رقم الطلب أو العميل أو الجوال
+Pickup from	الاستلام من تاريخ
+Time slot	الفترة الزمنية
+All slots	كل الفترات
+(off)	(متوقفة)
+Any status	أي حالة
+Any	الكل
+Not paid	غير مدفوع
+Partner	المندوب
+Reset filters	إعادة ضبط عوامل التصفية
+{0} bulk pickup{1}	طلبات الاستلام بالجملة: {0}
+No bulk pickups match these filters.	لا توجد طلبات استلام بالجملة تطابق عوامل التصفية هذه.
+Cash on delivery	الدفع عند التوصيل
+Assign pickup partner	تعيين مندوب الاستلام
+Assign partner…	تعيين مندوب…
+Status changes, delivery and collection are handled on the {0} board.	تتم تغييرات الحالة والتوصيل والتسليم من لوحة {0}.
+# pages/schedule-pickup/ChargesTab.jsx
+Could not load charge rules	تعذّر تحميل قواعد الرسوم
+Delete the rule "{0}"?	هل تريد حذف القاعدة "{0}"؟
+Rule deleted	تم حذف القاعدة
+Could not delete	تعذّر الحذف
+Below the free-delivery amount (or with fewer pieces than the minimum) the order pays the pickup + delivery charge. Members with free delivery never pay it.	إذا كان الطلب أقل من مبلغ التوصيل المجاني (أو بعدد قطع أقل من الحد الأدنى) فإنه يدفع رسوم الاستلام + التوصيل. الأعضاء الذين لديهم توصيل مجاني لا يدفعونها أبدًا.
+Add rule	إضافة قاعدة
+No rules. A built-in ₹250 / ₹50 rule applies until you add one.	لا توجد قواعد. تُطبّق قاعدة مدمجة ₹250 / ₹50 إلى أن تضيف قاعدة.
+Rule	القاعدة
+Free from	مجاني ابتداءً من
+Charge below	الرسوم لما دون ذلك
+Dates	التواريخ
+Default · all stores without their own rule	الافتراضية · كل المتاجر التي ليست لها قاعدة خاصة
+and {0}+ pieces	و{0}+ من القطع
+delivery + {0} pickup	للتوصيل + {0} للاستلام
+Any time	أي وقت
+Always	دائمًا
+Delete {0}	حذف {0}
+GST on orders follows {0} settings. App orders are charged when placed; bulk pickups when billed after pickup.	تتبع ضريبة GST على الطلبات إعدادات {0}. تُحتسب على طلبات التطبيق عند تقديمها، وعلى طلبات الاستلام بالجملة عند فوترتها بعد الاستلام.
+GST & Invoice	GST والفواتير
+Applying today	السارية اليوم
+The rule each store's customers get, with examples.	القاعدة التي تُطبّق على عملاء كل متجر، مع أمثلة.
+No active stores.	لا توجد متاجر نشطة.
+store rule	قاعدة المتجر
+default	الافتراضية
+pcs	قطعة
++{0} charge	رسوم +{0}
+Free pickup & delivery	استلام وتوصيل مجانيان
+Give the rule a name	أدخل اسمًا للقاعدة
+Charge rule saved	تم حفظ قاعدة الرسوم
+Add charge rule	إضافة قاعدة رسوم
+Save rule	حفظ القاعدة
+e.g. Koramangala festive	مثال: عرض مهرجان Koramangala
+Applies to	تنطبق على
+Default (all stores without their own rule)	الافتراضية (كل المتاجر التي ليست لها قاعدة خاصة)
+Free pickup & delivery from (₹)	استلام وتوصيل مجانيان ابتداءً من (₹)
+Order amount at or above this is free	الطلب بهذا المبلغ أو أكثر يكون مجانيًا
+…and at least (pieces)	…وبحد أدنى (قطع)
+Optional minimum pieces for free delivery	حد أدنى اختياري لعدد القطع للتوصيل المجاني
+No minimum	بلا حد أدنى
+Delivery charge (₹)	رسوم التوصيل (₹)
+Pickup charge (₹)	رسوم الاستلام (₹)
+Effective from	سارية من
+Empty = already in effect	فارغ = سارية بالفعل
+Effective until	سارية حتى
+Empty = no end date	فارغ = بلا تاريخ انتهاء
+Two active rules for the same store can't overlap in dates.	لا يمكن أن تتداخل تواريخ قاعدتين نشطتين للمتجر نفسه.
+Orders below {0}{1} pay {2}. Larger orders are picked up and delivered free.	الطلبات الأقل من {0}{1} تدفع {2}. أما الطلبات الأكبر فيتم استلامها وتوصيلها مجانًا.
+or with fewer than {0} pieces	أو التي تحتوي على أقل من {0} من القطع
+The end date must be after the start date.	يجب أن يكون تاريخ الانتهاء بعد تاريخ البدء.
+# pages/schedule-pickup/DatesTab.jsx
+Could not load dates	تعذّر تحميل التواريخ
+Today · no pickups	اليوم · لا يوجد استلام
+Too soon	مبكر جدًا
+Opened	مفتوح استثنائيًا
+Closed	مغلق
+Closed day	يوم مغلق
+Open	مفتوح
+Could not remove	تعذّرت الإزالة
+Pickup calendar	تقويم الاستلام
+Customers can book up to {0} days ahead{1}. {2}	يمكن للعملاء الحجز قبل مدة تصل إلى {0} من الأيام{1}. {2}
+Click a date to close or open it.	انقر على تاريخ لإغلاقه أو فتحه.
+Beyond the booking window	خارج فترة الحجز
+Beyond window	خارج الفترة
+Holiday / closed date	عطلة / تاريخ مغلق
+Opened specially	مفتوح بشكل خاص
+Not bookable	غير متاح للحجز
+Holidays & exceptions	العطلات والاستثناءات
+Upcoming dates that differ from the weekly schedule.	التواريخ القادمة التي تختلف عن الجدول الأسبوعي.
+No upcoming exceptions.	لا توجد استثناءات قادمة.
+Remove exception	إزالة الاستثناء
+Date opened for pickups	تم فتح التاريخ للاستلام
+Date closed for pickups	تم إغلاق التاريخ للاستلام
+Back to the weekly schedule	العودة إلى الجدول الأسبوعي
+Only for {0}	لـ {0} فقط
+For all stores (a store's own setting wins)	لكل المتاجر (إعداد المتجر الخاص له الأولوية)
+Use weekly schedule	استخدام الجدول الأسبوعي
+Holiday or blocked date	عطلة أو تاريخ محظور
+Even if it's a closed weekday	حتى لو كان يوم إغلاق أسبوعي
+Reason shown to customers	السبب الظاهر للعملاء
+e.g. Diwali holiday	مثال: عطلة Diwali
+Special opening	فتح استثنائي
+Holiday	عطلة
+Bookings already made for this date are not cancelled automatically.	لا يتم إلغاء الحجوزات المسجلة لهذا التاريخ تلقائيًا.
+# pages/schedule-pickup/SettingsTab.jsx
+Check the booking window and working days	تحقق من فترة الحجز وأيام العمل
+Schedule Pickup settings saved	تم حفظ إعدادات جدولة الاستلام
+Availability	التوفر
+Turn customer bookings on or off. Existing bookings are not affected.	تشغيل حجوزات العملاء أو إيقافها. لا تتأثر الحجوزات الحالية.
+Shows the Book Pickup card in the customer app and accepts bookings.	يعرض بطاقة «حجز استلام» في تطبيق العميل ويقبل الحجوزات.
+Bulk order bookings	حجوزات الطلبات بالجملة
+Bulk pickups (counted and billed at the store after pickup).	طلبات استلام بالجملة (تُعدّ وتُفوتر في المتجر بعد الاستلام).
+Booking window	فترة الحجز
+Dates are counted in the business timezone. Same-day pickup is never offered.	تُحسب التواريخ حسب المنطقة الزمنية للنشاط التجاري. لا يُتاح الاستلام في اليوم نفسه أبدًا.
+Earliest pickup (days ahead)	أقرب موعد استلام (بعد كم يوم)
+1 = tomorrow	1 = غدًا
+Book up to (days ahead)	الحجز حتى (بعد كم يوم)
+Stores can have a shorter window	يمكن أن تكون للمتاجر فترة أقصر
+Business timezone	المنطقة الزمنية للنشاط التجاري
+Working days	أيام العمل
+Closed days can still be opened for a single date under Dates & holidays.	لا يزال بالإمكان فتح الأيام المغلقة لتاريخ محدد من «التواريخ والعطلات».
+Earliest must be 1–30 days, the window 1–90 days and not shorter than the earliest day, with at least one working day.	يجب أن يكون أقرب موعد من 1 إلى 30 يومًا، والفترة من 1 إلى 90 يومًا وألا تكون أقصر من أقرب موعد، مع يوم عمل واحد على الأقل.
+Customer instructions & policies	تعليمات العملاء والسياسات
+Shown on the pickup review screen in the app.	تظهر في شاشة مراجعة الاستلام في التطبيق.
+Instructions	التعليمات
+Short note, e.g. how to keep the clothes ready.	ملاحظة قصيرة، مثل كيفية تجهيز الملابس.
+Policies	السياسات
+One rule per line; each line becomes a bullet in the app.	قاعدة واحدة في كل سطر؛ ويظهر كل سطر كنقطة في التطبيق.
+Save settings	حفظ الإعدادات
+What customers see	ما يراه العملاء
+With these settings (before holidays and store rules).	بهذه الإعدادات (قبل العطلات وقواعد المتاجر).
+Today is {0}. Same-day pickup is not offered.	اليوم هو {0}. لا يُتاح الاستلام في اليوم نفسه.
+Earliest pickup:	أقرب موعد استلام:
+Latest pickup:	آخر موعد استلام:
+The Book Pickup card is shown in the app.	بطاقة «حجز استلام» ظاهرة في التطبيق.
+Bookings are paused; the app hides Book Pickup.	الحجوزات متوقفة مؤقتًا؛ ويُخفي التطبيق «حجز استلام».
+Fix the highlighted fields to see the preview.	صحّح الحقول المظللة لعرض المعاينة.
+# pages/schedule-pickup/SlotsTab.jsx
+Could not load time slots	تعذّر تحميل الفترات الزمنية
+Slot disabled; customers no longer see it	تم تعطيل الفترة؛ ولم تعد تظهر للعملاء
+Slot enabled	تم تفعيل الفترة
+Could not update	تعذّر التحديث
+Delete the {0} slot?	هل تريد حذف الفترة {0}؟
+Slot deleted	تم حذف الفترة
+Back to the normal capacity	تمت العودة إلى السعة العادية
+Customers see active slots for the chosen date and store; a full slot is shown but can't be booked.	يرى العملاء الفترات النشطة للتاريخ والمتجر المختارين؛ تظهر الفترة الممتلئة ولكن لا يمكن حجزها.
+Add slot	إضافة فترة
+No time slots yet. Add one so customers can book.	لا توجد فترات زمنية بعد. أضف فترة ليتمكن العملاء من الحجز.
+Days	الأيام
+Capacity / day	السعة / اليوم
+Upcoming	القادمة
+{0} store(s)	عدد المتاجر: {0}
+Disabled	معطّلة
+Capacity on specific dates	السعة في تواريخ محددة
+Overrides the slot's normal capacity for one date. 0 marks the slot unavailable (shown as closed).	تحلّ محل السعة العادية للفترة في تاريخ واحد. القيمة 0 تجعل الفترة غير متاحة (تظهر مغلقة).
+Set date capacity	تحديد سعة التاريخ
+No date-specific capacity set.	لم تُحدَّد سعة لتواريخ معينة.
+Unavailable	غير متاحة
+{0} pickups	عدد طلبات الاستلام: {0}
+Remove override	إزالة التخصيص
+The start time must be before the end time	يجب أن يكون وقت البدء قبل وقت الانتهاء
+Choose at least one day	اختر يومًا واحدًا على الأقل
+Slot saved	تم حفظ الفترة
+Slot added	تمت إضافة الفترة
+Add time slot	إضافة فترة زمنية
+Orders already booked keep their slot.	تحتفظ الطلبات المحجوزة بالفعل بفترتها.
+Save anyway	الحفظ على أي حال
+Save slot	حفظ الفترة
+Start	البدء
+Pickups per day	طلبات الاستلام في اليوم
+Per store	لكل متجر
+Label	التسمية
+Optional	اختياري
+The start time must be before the end time.	يجب أن يكون وقت البدء قبل وقت الانتهاء.
+Offered on	متاحة في
+Disabled slots are hidden from customers.	الفترات المعطّلة مخفية عن العملاء.
+Store capacity	سعة المتجر
+Leave empty to use {0} per day; 0 means the store doesn't offer this slot.	اتركه فارغًا لاستخدام {0} في اليوم؛ القيمة 0 تعني أن المتجر لا يقدّم هذه الفترة.
+Capacity at {0}	السعة في {0}
+Slot marked unavailable for that date	تم جعل الفترة غير متاحة في ذلك التاريخ
+Capacity set for that date	تم تحديد السعة لذلك التاريخ
+Capacity on a date	السعة في تاريخ
+(disabled)	(معطّلة)
+Pickups that day	طلبات الاستلام في ذلك اليوم
+0 = unavailable / full	0 = غير متاحة / ممتلئة
+Internal note	ملاحظة داخلية
+e.g. Rider on leave	مثال: المندوب في إجازة
+# pages/schedule-pickup/StoresTab.jsx
+Could not load stores	تعذّر تحميل المتاجر
+Customers are matched to a store by their address pincode (Serviceable Areas).	تتم مطابقة العملاء مع المتجر حسب الرمز البريدي لعناوينهم (مناطق الخدمة).
+No stores yet.	لا توجد متاجر بعد.
+Store inactive	المتجر غير نشط
+{0} is taking pickups	{0} يستقبل طلبات الاستلام
+Pickups paused at {0}	الاستلام متوقف مؤقتًا في {0}
+Pickups on	الاستلام مفعّل
+Pickups off	الاستلام متوقف
+Booking window (days ahead)	فترة الحجز (بعد كم يوم)
+Default ({0})	الافتراضي ({0})
+Booking window saved	تم حفظ فترة الحجز
+active pickup partner	مندوب استلام نشط
+Free	مجاني
+below {0} · {1}	أقل من {0} · {1}
+default rule	القاعدة الافتراضية
+pickup & delivery	الاستلام والتوصيل
+No active pickup partners: bookings will wait in the queue until one is added.	لا يوجد مندوبو استلام نشطون: ستبقى الحجوزات في قائمة الانتظار حتى تتم إضافة مندوب.
+Slot capacity per store is set on the Time slots tab (or the store's page under	تُحدَّد سعة الفترة لكل متجر في تبويب «الفترات الزمنية» (أو صفحة المتجر ضمن
+# pages/schedule-pickup/ui.jsx
+Every day	كل يوم
+Mon – Sat	الإثنين – السبت
+Mon – Fri	الإثنين – الجمعة
+No days	لا توجد أيام
+Only the owner can change these settings. You can view them for your store.	يمكن للمالك فقط تغيير هذه الإعدادات. يمكنك عرضها لمتجرك.
+# server app.js
+# server controllers/admin-manage.controller.js
+Category with this slug already exists	توجد فئة بهذا المعرّف النصي بالفعل
+Category not found	الفئة غير موجودة
+Category deleted	تم حذف الفئة
+Category, name, and slug are required	الفئة والاسم والمعرّف النصي مطلوبة
+Sub-category not found	الفئة الفرعية غير موجودة
+Sub-category deleted	تم حذف الفئة الفرعية
+Icon must be a key from the icon library	يجب أن تكون الأيقونة مفتاحًا من مكتبة الأيقونات
+Item not found	الصنف غير موجود
+Plan not found	الخطة غير موجودة
+Name, payAmount, and creditAmount are required	الاسم و payAmount و creditAmount مطلوبة
+Package not found	الباقة غير موجودة
+Code, title, and discountValue are required	الرمز والعنوان و discountValue مطلوبة
+Promo code already exists	الرمز الترويجي موجود بالفعل
+Promo code not found	الرمز الترويجي غير موجود
+Serviceable areas fetched	تم جلب مناطق الخدمة
+Location not found	المتجر غير موجود
+Pincode already exists	الرمز البريدي موجود بالفعل
+Pincode not found	الرمز البريدي غير موجود
+Slug, title, and content are required	المعرّف النصي والعنوان والمحتوى مطلوبة
+Content with this slug already exists	يوجد محتوى بهذا المعرّف النصي بالفعل
+Content not found	المحتوى غير موجود
+FAQ not found	السؤال الشائع غير موجود
+# server controllers/admin-wallet.controller.js
+Amount must be greater than 0	يجب أن يكون المبلغ أكبر من 0
+User not found	المستخدم غير موجود
+Admin Credit: {0}	رصيد مضاف من الإدارة: {0}
+Wallet credited successfully	تمت إضافة الرصيد إلى المحفظة بنجاح
+Invalid target. Use: all, new_users, by_date, by_ids	هدف غير صالح. استخدم: all, new_users, by_date, by_ids
+No users found matching the criteria	لم يتم العثور على مستخدمين يطابقون المعايير
+Wallet credited to {0} users	تمت إضافة الرصيد إلى محافظ المستخدمين، وعددهم {0}
+Unknown	غير معروف
+Credit history fetched	تم جلب سجل الأرصدة
+User has no wallet	ليست لدى المستخدم محفظة
+Insufficient balance. User has ₹{0} but trying to deduct ₹{1}	الرصيد غير كافٍ. رصيد المستخدم ₹{0} بينما المبلغ المطلوب خصمه ₹{1}
+Admin Debit: {0}	خصم من الإدارة: {0}
+Wallet debited successfully	تم الخصم من المحفظة بنجاح
+# server controllers/admin.controller.js
+Password not set for this account	لم يتم تعيين كلمة مرور لهذا الحساب
+Your account has been deactivated	تم إلغاء تنشيط حسابك
+Your location is not active. Please contact the admin.	متجرك غير نشط. يرجى التواصل مع المدير.
+Login successful	تم تسجيل الدخول بنجاح
+Invalid or expired token	رمز الدخول غير صالح أو منتهي الصلاحية
+Signed-in user	المستخدم المسجّل دخوله
+Dashboard stats fetched	تم جلب إحصاءات لوحة التحكم
+Users fetched	تم جلب المستخدمين
+Drivers fetched	تم جلب المندوبين
+Driver assigned	تم تعيين المندوب
+User detail fetched	تم جلب تفاصيل المستخدم
+Cannot block admin	لا يمكن حظر المسؤول
+User unblocked	تم إلغاء حظر المستخدم
+User blocked	تم حظر المستخدم
+# server controllers/billing.controller.js
+That was just saved by someone else. Refresh and try again.	قام شخص آخر بالحفظ للتو. حدّث الصفحة وحاول مرة أخرى.
+Garment not found	القطعة غير موجودة
+Garments fetched	تم جلب القطع
+{0} garment{1} added	تمت إضافة قطع، العدد: {0}
+{0} garment{1} listed individually	القطع المدرجة كلٌّ على حدة: {0}
+Every piece is already listed	كل القطع مدرجة بالفعل
+Cloned	تم الاستنساخ
+Duplicated	تم التكرار
+Garment updated	تم تحديث القطعة
+Only the counter can mark garments delivered	يمكن لموظف الكاونتر فقط وضع علامة «تم التوصيل» على القطع
+{0} garment{1} updated	تم تحديث القطع، العدد: {0}
+Order #{0} final price: ₹{1}	السعر النهائي للطلب #{0}: ₹{1}
+After checking your clothes the total is ₹{0}. ₹{1} is due.	بعد فحص ملابسك، الإجمالي ₹{0}. المبلغ المستحق ₹{1}.
+After checking your clothes the total is ₹{0}. ₹{1} will be credited back to you.	بعد فحص ملابسك، الإجمالي ₹{0}. سيُعاد إليك رصيد بقيمة ₹{1}.
+After checking your clothes the total is ₹{0}.	بعد فحص ملابسك، الإجمالي ₹{0}.
+Pricing finalized: ₹{0}{1}{2}	تم اعتماد السعر النهائي: ₹{0}{1}{2}
+No garment has this tag	لا توجد قطعة بهذه البطاقة
+Garment found	تم العثور على القطعة
+There are no garments to print. List the garments first.	لا توجد قطع للطباعة. أدرج القطع أولًا.
+{0} tag{1}{2} ready to print	بطاقات جاهزة للطباعة: {0}{2}
+Invoice {0} generated	تم إصدار الفاتورة {0}
+Invoice {0} already exists	الفاتورة {0} موجودة بالفعل
+The invoice was just generated. Refresh to see it.	تم إصدار الفاتورة للتو. حدّث الصفحة لعرضها.
+No invoice yet. Generate it.	لا توجد فاتورة بعد. قم بإصدارها.
+Invoice fetched	تم جلب الفاتورة
+Invoice not found	الفاتورة غير موجودة
+Print link ready	رابط الطباعة جاهز
+Give a reason (at least 5 characters)	اذكر السبب (5 أحرف على الأقل)
+Only an admin can cancel an invoice without issuing a corrected one	يمكن للمسؤول فقط إلغاء فاتورة دون إصدار فاتورة مصححة
+Cancelled {0}; issued {1}	تم إلغاء {0}؛ وإصدار {1}
+Cancelled {0}	تم إلغاء {0}
+Invoices fetched	تم جلب الفواتير
+{0} invoice{1} generated	الفواتير الصادرة: {0}
+Payments fetched	تم جلب المدفوعات
+The order is cancelled	الطلب ملغى
+Enter the amount received	أدخل المبلغ المستلم
+Method must be cash, upi, card or bank	يجب أن تكون طريقة الدفع cash أو upi أو card أو bank
+Enter the transaction reference	أدخل الرقم المرجعي للمعاملة
+Only ₹{0} is due	المبلغ المستحق ₹{0} فقط
+Nothing is due on this order	لا يوجد مبلغ مستحق على هذا الطلب
+Already recorded	مسجّل بالفعل
+₹{0} received	تم استلام ₹{0}
+Nothing is owed to the customer on this order	لا يوجد مبلغ مستحق للعميل في هذا الطلب
+This customer has no app account; refund at the counter and record it	ليس لدى هذا العميل حساب في التطبيق؛ أعد المبلغ عند الكاونتر وسجّله
+Refund up to ₹{0}	يمكن استرداد ما يصل إلى ₹{0}
+Refund of overpayment for order #{0}	استرداد المبلغ المدفوع بالزيادة للطلب #{0}
+₹{0} refunded to the customer's wallet	تم استرداد ₹{0} إلى محفظة العميل
+# server controllers/booking-event.controller.js
+Booking not found	الحجز غير موجود
+Booking history fetched	تم جلب سجل الحجز
+# server controllers/booking.controller.js
+Available dates fetched	تم جلب التواريخ المتاحة
+Date is required	التاريخ مطلوب
+Date must be YYYY-MM-DD	يجب أن يكون التاريخ بالصيغة YYYY-MM-DD
+Time slots fetched	تم جلب الفترات الزمنية
+Address not found	العنوان غير موجود
+Cart is empty	السلة فارغة
+Not available at {0}: {1}. Please remove from your cart.	غير متاح في {0}: {1}. يرجى الإزالة من سلتك.
+Payment for order #{0}	دفعة الطلب #{0}
+Wallet · order {0}	المحفظة · الطلب {0}
+Order placed successfully	تم تقديم الطلب بنجاح
+This booking does not use online payment	لا يستخدم هذا الحجز الدفع الإلكتروني
+Payment already verified	تم التحقق من الدفع مسبقًا
+This booking has been cancelled	تم إلغاء هذا الحجز
+Payment does not belong to this booking	الدفعة لا تخص هذا الحجز
+Paid amount does not match the amount due	المبلغ المدفوع لا يطابق المبلغ المستحق
+Payment verified	تم التحقق من الدفع
+Unknown order status	حالة طلب غير معروفة
+Bookings fetched	تم جلب الحجوزات
+Booking fetched	تم جلب الحجز
+Refund for cancelled order #{0}	استرداد مبلغ الطلب الملغى #{0}
+Store orders can only be cancelled at the store	لا يمكن إلغاء طلبات المتجر إلا في المتجر
+Booking cannot be cancelled at this stage	لا يمكن إلغاء الحجز في هذه المرحلة
+Cancelled by the customer in the app	ألغاه العميل من التطبيق
+Booking cancelled. ₹{0} refunded to your wallet	تم إلغاء الحجز. تم استرداد ₹{0} إلى محفظتك
+Booking cancelled	تم إلغاء الحجز
+Order {0} is already {1}	حالة الطلب {0} هي بالفعل {1}
+Use "Confirm {0}" so the handover is recorded	استخدم "تأكيد {0}" ليتم تسجيل التسليم
+Cannot change status from {0} to {1}	لا يمكن تغيير الحالة من {0} إلى {1}
+Your role can't move an order from {0} to {1}	لا يسمح دورك بنقل طلب من {0} إلى {1}
+Give a reason for cancelling the order	اذكر سبب إلغاء الطلب
+Give a reason for sending the order back to Ready	اذكر سبب إعادة الطلب إلى «جاهز»
+Notes can be at most 500 characters	يجب ألا تزيد الملاحظات على 500 حرف
+Status updated	تم تحديث الحالة
+You do not have permission to perform this action	ليست لديك صلاحية لتنفيذ هذا الإجراء
+Invoice not ready: {0}	الفاتورة غير جاهزة: {0}
+Invoice not ready yet	الفاتورة غير جاهزة بعد
+Invoice link	رابط الفاتورة
+# server controllers/category.controller.js
+Categories fetched	تم جلب الفئات
+Items fetched	تم جلب الأصناف
+This item is not available at your nearest store	هذا الصنف غير متاح في أقرب متجر إليك
+Item fetched	تم جلب الصنف
+Search query is required	عبارة البحث مطلوبة
+# server controllers/content.controller.js
+Content fetched	تم جلب المحتوى
+FAQs fetched	تم جلب الأسئلة الشائعة
+Disclaimer fetched	تم جلب إخلاء المسؤولية
+Disclaimer	إخلاء المسؤولية
+To ensure efficient operations and fair service delivery, we apply a nominal delivery charge for smaller orders. Specifically, if your order includes fewer than 10 clothing items, an additional delivery fee will be added to the total bill. This helps us cover pickup and handling costs for smaller loads.	لضمان كفاءة العمليات وعدالة تقديم الخدمة، نطبّق رسوم توصيل رمزية على الطلبات الصغيرة. وتحديدًا، إذا كان طلبك يتضمن أقل من 10 قطع ملابس، فستُضاف رسوم توصيل إضافية إلى إجمالي الفاتورة. يساعدنا ذلك على تغطية تكاليف الاستلام والمناولة للطلبات الصغيرة.
+# server controllers/gst.controller.js
+GST settings fetched	تم جلب إعدادات GST
+GST settings updated	تم تحديث إعدادات GST
+# server controllers/location-admin.controller.js
+Code {0} is already used by {1}	الرمز {0} مستخدم بالفعل من قِبل {1}
+Invoice prefix {0} is already used by {1}	بادئة الفاتورة {0} مستخدمة بالفعل من قِبل {1}
+Locations fetched	تم جلب المتاجر
+Location name is required	اسم المتجر مطلوب
+Code must be 2-10 letters or digits, e.g. KRM	يجب أن يتكون الرمز من 2-10 أحرف أو أرقام، مثل KRM
+Invoice prefix must be 2-10 letters or digits	يجب أن تتكون بادئة الفاتورة من 2-10 أحرف أو أرقام
+Location created	تم إنشاء المتجر
+This location has orders, pincodes or staff. Deactivate it instead.	لهذا المتجر طلبات أو رموز بريدية أو موظفون. قم بإلغاء تنشيطه بدلًا من ذلك.
+This location has {0} bill{1} on hold at the counter. Save or delete {2} first.	في كاونتر هذا المتجر فواتير معلّقة، عددها: {0}. يرجى حفظ {2} أو حذفها أولًا.
+Location deleted	تم حذف المتجر
+Manager created	تم إنشاء المدير
+Manager not found	المدير غير موجود
+Location prices fetched	تم جلب أسعار المتجر
+Each price needs a valid itemId	يحتاج كل سعر إلى itemId صالح
+Prices must be 0 or more	يجب أن تكون الأسعار 0 أو أكثر
+Prices saved	تم حفظ الأسعار
+Location time slots fetched	تم جلب الفترات الزمنية للمتجر
+Each slot needs a valid timeSlotId	تحتاج كل فترة إلى timeSlotId صالح
+Capacity must be a whole number from 0 to 10000	يجب أن تكون السعة عددًا صحيحًا من 0 إلى 10000
+Time slot not found	الفترة الزمنية غير موجودة
+Slot capacity saved	تم حفظ سعة الفترة
+Choose a location	اختر متجرًا
+Store orders stay with the location that billed them	تبقى طلبات المتجر لدى المتجر الذي أصدر فاتورتها
+Location not found or inactive	المتجر غير موجود أو غير نشط
+Order moved to {0}	تم نقل الطلب إلى {0}
+# server controllers/location.controller.js
+Service not available in this area	الخدمة غير متاحة في هذه المنطقة
+Sorry, we do not serve this area yet. We are expanding soon!	عذرًا، لا نخدم هذه المنطقة بعد. سنتوسع قريبًا!
+Service available	الخدمة متاحة
+Location detected	تم تحديد الموقع
+Geocoding integration pending. Please enter pincode manually.	ربط تحديد الموقع الجغرافي قيد الإعداد. يرجى إدخال الرمز البريدي يدويًا.
+Location saved	تم حفظ الموقع
+# server controllers/order-workflow.controller.js
+Enter a valid date and time	أدخل تاريخًا ووقتًا صالحين
+The time can't be in the future	لا يمكن أن يكون الوقت في المستقبل
+The time can't be before the order was placed	لا يمكن أن يكون الوقت قبل تقديم الطلب
+Cash received must be an amount in rupees	يجب أن يكون النقد المستلم مبلغًا بالروبية
+Nothing is due in cash on this order	لا يوجد مبلغ مستحق نقدًا على هذا الطلب
+₹{0} is due on this order; ₹{1} is not enough	المبلغ المستحق على هذا الطلب ₹{0}؛ والمبلغ ₹{1} لا يكفي
+Enter who received the order	أدخل اسم من استلم الطلب
+Enter who collected the order	أدخل اسم من استلم الطلب من المتجر
+Choose a delivery partner from the list	اختر مندوب توصيل من القائمة
+Order {0} was already delivered{1}{2}	تم توصيل الطلب {0} بالفعل{1}{2}
+Only an order that is out for delivery can be confirmed as delivered (this one is {0})	لا يمكن تأكيد التوصيل إلا لطلب خرج للتوصيل (حالة هذا الطلب {0})
+Choose a delivery partner from this order's store	اختر مندوب توصيل من متجر هذا الطلب
+Cash at delivery (received ₹{0})	نقدًا عند التوصيل (المستلم ₹{0})
+Order {0} delivered to {1}	تم توصيل الطلب {0} إلى {1}
+Order {0} was already collected{1}{2}	تم تسليم الطلب {0} في المتجر بالفعل{1}{2}
+Only an order that is ready for pickup at the shop can be confirmed as collected (this one is {0})	لا يمكن تأكيد التسليم في المتجر إلا لطلب جاهز للاستلام (حالة هذا الطلب {0})
+Cash at collection (received ₹{0})	نقدًا عند الاستلام من المتجر (المستلم ₹{0})
+Order {0} collected by {1}	تم استلام الطلب {0} من المتجر بواسطة {1}
+Give a reason for the correction (5 to 255 characters)	اذكر سبب التصحيح (من 5 إلى 255 حرفًا)
+A {0} order can't be corrected to {1}	لا يمكن تصحيح طلب حالته {0} إلى {1}
+Order {0} corrected to {1}	تم تصحيح الطلب {0} إلى {1}
+Status counts fetched	تم جلب أعداد الحالات
+Order summary fetched	تم جلب ملخص الطلب
+Send a pickup date or slot, or a due date or time	أرسل تاريخ الاستلام أو فترته، أو موعد التسليم تاريخًا أو وقتًا
+Enter the pickup date as YYYY-MM-DD	أدخل تاريخ الاستلام بالصيغة YYYY-MM-DD
+Choose a time slot	اختر فترة زمنية
+Enter the due date as YYYY-MM-DD	أدخل تاريخ التسليم بالصيغة YYYY-MM-DD
+Enter the due time as HH:MM (24-hour)	أدخل وقت التسليم بالصيغة HH:MM (بنظام 24 ساعة)
+Order {0} is {1}: its dates can't be changed	حالة الطلب {0} هي {1}: لا يمكن تغيير تواريخه
+The pickup can only be changed for an app order that hasn't been picked up yet	لا يمكن تغيير موعد الاستلام إلا لطلب من التطبيق لم يتم استلامه بعد
+The pickup date can't be in the past	لا يمكن أن يكون تاريخ الاستلام في الماضي
+Choose an active time slot	اختر فترة زمنية نشطة
+This time slot isn't offered at the order's store	هذه الفترة الزمنية غير متاحة في متجر الطلب
+Set a due date for the due time	حدّد تاريخ التسليم لوقت التسليم
+The due date can't be before the order was placed	لا يمكن أن يكون موعد التسليم قبل تقديم الطلب
+The due date can't be before the pickup date	لا يمكن أن يكون موعد التسليم قبل تاريخ الاستلام
+The new pickup date is after the due date: change the due date too	تاريخ الاستلام الجديد بعد موعد التسليم: غيّر موعد التسليم أيضًا
+Nothing changed	لم يتغير شيء
+Order {0} dates updated	تم تحديث تواريخ الطلب {0}
+# server controllers/partner.controller.js
+Booking not found or not assigned to you	الحجز غير موجود أو غير مُسند إليك
+Too many lines	عدد البنود كبير جدًا
+The pickup is already with the store	طلب الاستلام موجود بالفعل لدى المتجر
+Each quantity must be a whole number from 0 to 500	يجب أن تكون كل كمية عددًا صحيحًا من 0 إلى 500
+Invalid garment	قطعة غير صالحة
+Name each garment	أدخل اسمًا لكل قطعة
+{0} piece{1} recorded	القطع المسجلة: {0}
+Order summary	ملخص الطلب
+Collect payment on a delivery that is ready or out for delivery	حصّل الدفع عند توصيل طلب جاهز أو خرج للتوصيل
+Method must be cash or upi	يجب أن تكون طريقة الدفع cash أو upi
+Enter the UPI transaction reference	أدخل الرقم المرجعي لمعاملة UPI
+Enter the amount collected	أدخل المبلغ المحصّل
+Cash	نقدًا
+₹{0} collected	تم تحصيل ₹{0}
+The store hasn't issued the invoice yet	لم يُصدر المتجر الفاتورة بعد
+# server controllers/pickup-admin.controller.js
+Pickup settings fetched	تم جلب إعدادات الاستلام
+Minimum advance must be 1 to 30 days (same-day pickup is never allowed)	يجب أن يكون الحد الأدنى للحجز المسبق من 1 إلى 30 يومًا (لا يُسمح بالاستلام في اليوم نفسه أبدًا)
+Maximum advance must be 1 to 90 days	يجب أن يكون الحد الأقصى للحجز المسبق من 1 إلى 90 يومًا
+Unknown timezone	منطقة زمنية غير معروفة
+Choose at least one working day	اختر يوم عمل واحدًا على الأقل
+Maximum advance days must be at least the minimum	يجب ألا يقل الحد الأقصى لأيام الحجز المسبق عن الحد الأدنى
+Pickup settings saved	تم حفظ إعدادات الاستلام
+Times must be HH:MM (24-hour)	يجب أن تكون الأوقات بصيغة HH:MM (نظام 24 ساعة)
+The start time must be before the end time (slots can't cross midnight)	يجب أن يكون وقت البدء قبل وقت الانتهاء (لا يمكن أن تتجاوز الفترات منتصف الليل)
+Choose at least one day for the slot	اختر يومًا واحدًا على الأقل للفترة
+Each store needs a valid id	يحتاج كل متجر إلى معرّف صالح
+Store capacity must be a whole number from 0 to 10000	يجب أن تكون سعة المتجر عددًا صحيحًا من 0 إلى 10000
+Overlaps "{0}" on the same day. Change the times, or save anyway to allow the overlap.	تتداخل مع "{0}" في اليوم نفسه. غيّر الأوقات، أو احفظ على أي حال للسماح بالتداخل.
+Time slot created	تم إنشاء الفترة الزمنية
+Time slot saved	تم حفظ الفترة الزمنية
+{0} order{1} used this slot, so it can't be deleted. Disable it instead.	عدد الطلبات التي استخدمت هذه الفترة: {0}، لذا لا يمكن حذفها. عطّلها بدلًا من ذلك.
+Time slot deleted	تم حذف الفترة الزمنية
+Slot date overrides fetched	تم جلب استثناءات تواريخ الفترة
+Choose a date	اختر تاريخًا
+Invalid store	متجر غير صالح
+Capacity must be a whole number from 0 to 10000 (0 closes the slot that day)	يجب أن تكون السعة عددًا صحيحًا من 0 إلى 10000 (القيمة 0 تغلق الفترة في ذلك اليوم)
+Slot capacity for the date saved	تم حفظ سعة الفترة لهذا التاريخ
+Not found	غير موجود
+Override removed	تمت إزالة الاستثناء
+Date exceptions fetched	تم جلب استثناءات التواريخ
+Date exception removed	تمت إزالة استثناء التاريخ
+Delivery charge rules fetched	تم جلب قواعد رسوم التوصيل
+Free delivery threshold	حد التوصيل المجاني
+Delivery charge	رسوم التوصيل
+Pickup charge	رسوم الاستلام
+{0} must be an amount from 0 to 100000	يجب أن يكون {0} مبلغًا من 0 إلى 100000
+Minimum items must be a whole number	يجب أن يكون الحد الأدنى للأصناف عددًا صحيحًا
+Dates must be YYYY-MM-DD	يجب أن تكون التواريخ بصيغة YYYY-MM-DD
+The end date must be after the start date	يجب أن يكون تاريخ الانتهاء بعد تاريخ البدء
+Store not found	المتجر غير موجود
+Overlaps the active rule "{0}" for the same {1} and dates. Change its dates or deactivate it first.	تتداخل مع القاعدة النشطة "{0}" لنفس {1} والتواريخ. غيّر تواريخها أو عطّلها أولًا.
+Delivery charge rule created	تم إنشاء قاعدة رسوم التوصيل
+Rule not found	القاعدة غير موجودة
+Keep at least one active default rule; it applies to every store without its own.	أبقِ على قاعدة افتراضية نشطة واحدة على الأقل؛ فهي تنطبق على كل متجر ليست له قاعدة خاصة.
+Delivery charge rule saved	تم حفظ قاعدة رسوم التوصيل
+This is the only active default rule. Edit it instead of deleting it.	هذه هي القاعدة الافتراضية النشطة الوحيدة. عدّلها بدلًا من حذفها.
+Delivery charge rule deleted	تم حذف قاعدة رسوم التوصيل
+Pickup locations fetched	تم جلب مواقع الاستلام
+Booking window must be 1 to 90 days	يجب أن تكون مدة الحجز من 1 إلى 90 يومًا
+Store pickup settings saved	تم حفظ إعدادات الاستلام للمتجر
+Add at least one item	أضف صنفًا واحدًا على الأقل
+Each item needs a quantity from 1 to 1000	يحتاج كل صنف إلى كمية من 1 إلى 1000
+Invalid item	صنف غير صالح
+Custom items need a name and a price	تحتاج الأصناف المخصصة إلى اسم وسعر
+Prices must be from 0 to 100000	يجب أن تكون الأسعار من 0 إلى 100000
+Only bulk pickups are billed here; app orders are priced when they are placed	تُحرَّر هنا فواتير طلبات الاستلام بالجملة فقط؛ أما طلبات التطبيق فتُسعَّر عند تقديمها
+This order is already paid, so its bill can't change	هذا الطلب مدفوع بالفعل، لذا لا يمكن تغيير فاتورته
+Bill the order after it is picked up and before it is handed over	أصدر فاتورة الطلب بعد استلامه من العميل وقبل تسليمه
+An item in the bill was not found	لم يتم العثور على أحد أصناف الفاتورة
+{0} isn't offered at this store; enter a price for it	{0} غير متوفرة في هذا المتجر؛ أدخل سعرًا لها
+{0} piece{1} · subtotal ₹{2}{3}{4}	عدد القطع: {0} · المجموع الفرعي ₹{2}{3}{4}
+Pickup bill corrected	تم تصحيح فاتورة الاستلام
+Order {0} billed: ₹{1}	تمت فوترة الطلب {0}: ₹{1}
+Audit log fetched	تم جلب سجل التدقيق
+Pickup summary	ملخص الاستلام
+# server controllers/pickup.controller.js
+Pickup dates fetched	تم جلب تواريخ الاستلام
+Same-day pickup is not available	الاستلام في اليوم نفسه غير متاح
+This date has passed	هذا التاريخ قد مضى
+No slots on this date	لا توجد فترات في هذا التاريخ
+Pickup slots fetched	تم جلب فترات الاستلام
+We don't pick up from this pincode yet	لا نوفر الاستلام من هذا الرمز البريدي بعد
+Pickup quote	عرض سعر الاستلام
+Your clothes are counted and billed at the store after pickup. You pay the final amount on delivery, or online in the app once the bill is ready.	تُعدّ ملابسك وتُحرَّر فاتورتها في المتجر بعد استلامها. تدفع المبلغ النهائي عند التوصيل، أو عبر الإنترنت في التطبيق بمجرد أن تصبح الفاتورة جاهزة.
+Choose a pickup address	اختر عنوان الاستلام
+Choose a pickup date	اختر تاريخ الاستلام
+Choose cash on delivery or online payment	اختر الدفع عند التوصيل أو الدفع عبر الإنترنت
+Invalid request key	مفتاح الطلب غير صالح
+Instructions can be at most 500 characters	يمكن أن تتكون التعليمات من 500 حرف كحد أقصى
+Schedule Pickup isn't accepting bookings right now. Please try again later.	خدمة جدولة الاستلام لا تقبل الحجوزات حاليًا. يرجى المحاولة لاحقًا.
+{0} isn't taking pickups right now	{0} لا يقبل طلبات الاستلام حاليًا
+You already have a pickup booked for this slot (order #{0})	لديك استلام محجوز بالفعل في هذه الفترة (الطلب #{0})
+Pickup booked	تم حجز الاستلام
+Pickup already booked	الاستلام محجوز بالفعل
+This order has been cancelled	تم إلغاء هذا الطلب
+This order is already paid	هذا الطلب مدفوع بالفعل
+This order is paid on delivery	يُدفع هذا الطلب عند التوصيل
+The bill isn't ready yet. You can pay once your clothes are counted.	الفاتورة ليست جاهزة بعد. يمكنك الدفع بعد عدّ ملابسك.
+Payment started	بدأت عملية الدفع
+# server controllers/pos-draft.controller.js
+Choose a store	اختر متجرًا
+Billing settings fetched	تم جلب إعدادات الفوترة
+Customers fetched	تم جلب العملاء
+Order number {0} reserved	تم حجز رقم الطلب {0}
+Bills in progress fetched	تم جلب الفواتير قيد الإعداد
+Bill #{0} is open	الفاتورة #{0} مفتوحة
+# server controllers/pos.controller.js
+Customer name and phone are required	اسم العميل ورقم هاتفه مطلوبان
+At least one item is required	يلزم صنف واحد على الأقل
+Discount must be an amount	يجب أن يكون الخصم مبلغًا
+Amount received must be an amount	يجب أن يكون المبلغ المستلم مبلغًا
+Each item needs a name	يحتاج كل صنف إلى اسم
+{0}: add 1 to 200 garments	{0}: أضف من 1 إلى 200 قطعة
+{0}: each garment needs a price from 0 to 100000	{0}: تحتاج كل قطعة إلى سعر من 0 إلى 100000
+{0}: a garment discount can't be more than its price	{0}: لا يمكن أن يتجاوز خصم القطعة سعرها
+{0}: quantity must be from 1 to 500	{0}: يجب أن تكون الكمية من 1 إلى 500
+{0}: price must be from 0 to 100000	{0}: يجب أن يكون السعر من 0 إلى 100000
+Choose an active store location for this bill	اختر موقع متجر نشطًا لهذه الفاتورة
+Order already created	تم إنشاء الطلب من قبل
+The due date can't be before the day the order is placed	لا يمكن أن يكون موعد التسليم قبل يوم تقديم الطلب
+Offline order created	تم إنشاء طلب المتجر
+Offline orders fetched	تم جلب طلبات المتجر
+Order detail fetched	تم جلب تفاصيل الطلب
+Barcode marked as printed	تم وضع علامة على الباركود كمطبوع
+Barcode is required	الباركود مطلوب
+Item not found for this barcode	لم يتم العثور على صنف لهذا الباركود
+Item found	تم العثور على الصنف
+Offline stats fetched	تم جلب إحصاءات المتجر
+# server controllers/promocode.controller.js
+Promo codes fetched	تم جلب الرموز الترويجية
+Invalid or expired promo code	الرمز الترويجي غير صالح أو منتهي الصلاحية
+This promo code has reached its usage limit	بلغ هذا الرمز الترويجي حد الاستخدام
+You have already used this promo code	لقد استخدمت هذا الرمز الترويجي من قبل
+This promo code is not available for you	هذا الرمز الترويجي غير متاح لك
+This promo code is only valid for first-time orders	هذا الرمز الترويجي صالح للطلب الأول فقط
+Minimum order amount is ₹{0} for this promo	الحد الأدنى لمبلغ الطلب لهذا العرض هو ₹{0}
+Promo code applied	تم تطبيق الرمز الترويجي
+# server controllers/receiving.controller.js
+Orders found	تم العثور على طلبات
+Receiving sheet	كشف الاستلام
+A {0} order can't be received	لا يمكن استلام طلب حالته {0}
+Order {0} was already received	تم استلام الطلب {0} من قبل
+Count every line: {0}	عُدّ كل بند: {0}
+A line doesn't belong to this order	أحد البنود لا يتبع هذا الطلب
+Enter the pieces received for {0} (0 to 1000)	أدخل عدد القطع المستلمة من {0} (من 0 إلى 1000)
+{0}: {1} received but {2} expected. Give a reason.	{0}: المستلم {1} والمتوقع {2}. اذكر السبب.
+Extra pieces need a count from 1 to 1000	يجب أن يكون عدد القطع الإضافية من 1 إلى 1000
+Give a reason for pieces that weren't on the pickup	اذكر سبب وجود قطع لم تكن ضمن الاستلام
+Name the extra piece	اكتب اسم القطعة الإضافية
+{0} line{1} differ from the pickup	عدد البنود المختلفة عن الاستلام: {0}
+Received at branch	تم الاستلام في الفرع
+Received {0} piece{1} with {2} difference{3}{4}	عدد القطع المستلمة: {0}، عدد الفروقات: {2}{4}
+Received {0} piece{1}; all match	عدد القطع المستلمة: {0}؛ جميعها مطابقة
+Only the owner or the branch manager can approve a difference	لا يمكن الموافقة على الفرق إلا من المالك أو مدير الفرع
+There is no difference waiting for approval	لا يوجد فرق بانتظار الموافقة
+Differences approved	تمت الموافقة على الفروقات
+# server controllers/report.controller.js
+Could not build this report. Please try again.	تعذر إعداد هذا التقرير. يرجى المحاولة مرة أخرى.
+Report	تقرير
+Pick a valid store	اختر متجرًا صالحًا
+# server controllers/review.controller.js
+Reviews fetched	تم جلب التقييمات
+You have already reviewed this item	لقد قيّمت هذا الصنف من قبل
+Review added	تمت إضافة التقييم
+My reviews fetched	تم جلب تقييماتي
+Review not found	التقييم غير موجود
+Review deleted	تم حذف التقييم
+# server controllers/settings.controller.js
+Services fetched	تم جلب الخدمات
+Enter the service name	أدخل اسم الخدمة
+Enter a short code (letters and numbers)	أدخل رمزًا قصيرًا (أحرف وأرقام)
+Code {0} is already used	الرمز {0} مستخدم بالفعل
+Service {0} added	تمت إضافة الخدمة {0}
+Service not found	الخدمة غير موجودة
+The default service can't be turned off. Make another service the default first.	لا يمكن إيقاف الخدمة الافتراضية. اجعل خدمة أخرى هي الافتراضية أولًا.
+Service saved	تم حفظ الخدمة
+The default service can't be deleted	لا يمكن حذف الخدمة الافتراضية
+{0} is used on orders, so it was turned off instead of deleted	{0} مستخدمة في طلبات، لذا تم إيقافها بدلًا من حذفها
+Service prices	أسعار الخدمة
+Send prices	أرسل الأسعار
+{0} prices saved	عدد الأسعار المحفوظة: {0}
+Your account is not linked to a store	حسابك غير مرتبط بمتجر
+Invoice settings	إعدادات الفاتورة
+Store override removed	تمت إزالة الإعدادات الخاصة بالمتجر
+Settings restored to defaults	تمت استعادة الإعدادات الافتراضية
+Invoice settings saved	تم حفظ إعدادات الفاتورة
+Main Store	المتجر الرئيسي
+Dry Cleaning	التنظيف الجاف
+White · Raymond	أبيض · Raymond
+Silk	حرير
+Sample Customer	عميل تجريبي
+Flat 4B, Green Residency, Bengaluru 560034	شقة 4B، Green Residency، Bengaluru 560034
+Karnataka	كارناتاكا
+Store counter	كاونتر المتجر
+Ref ••4321	مرجع ••4321
+Collar stain	بقعة على الياقة
+Test tags	بطاقات تجريبية
+Image uploaded	تم رفع الصورة
+This payment gateway is not available in your country	بوابة الدفع هذه غير متاحة في بلدك
+Payment gateway	بوابة الدفع
+Integrations	عمليات التكامل
+Fill in all the {0} keys of {1} first	أدخل جميع مفاتيح {0} الخاصة بـ {1} أولًا
+Unknown integration	تكامل غير معروف
+"Test connection" passes	ينجح "اختبار الاتصال"
+Saved. Live mode stays off until {0} for live.	تم الحفظ. يظل الوضع المباشر متوقفًا حتى {0} للوضع المباشر.
+The server .env has no complete YourBulkSMS settings to copy (SMS_API_KEY, SMS_SENDER_ID, SMS_DLT_TEMPLATE_ID, SMS_OTP_TEMPLATE)	لا يحتوي ملف .env في الخادم على إعدادات YourBulkSMS كاملة لنسخها (SMS_API_KEY, SMS_SENDER_ID, SMS_DLT_TEMPLATE_ID, SMS_OTP_TEMPLATE)
+The server .env sends SMS to a custom address (SMS_BASE_URL), which these settings can't hold. Keep using the .env settings, or enter the values here by hand.	يرسل ملف .env في الخادم رسائل SMS إلى عنوان مخصص (SMS_BASE_URL)، ولا تتسع هذه الإعدادات له. استمر في استخدام إعدادات .env، أو أدخل القيم هنا يدويًا.
+Live	مباشر
+The {0} settings already match the server .env settings.	إعدادات {0} مطابقة بالفعل لإعدادات ملف .env في الخادم.
+Copied the server .env settings into {0}.{1}	تم نسخ إعدادات ملف .env في الخادم إلى {0}.{1}
+Live mode is off until a live test OTP is verified: OTPs use the server .env settings meanwhile.	الوضع المباشر متوقف حتى يتم التحقق من OTP تجريبي مباشر: تستخدم رموز OTP إعدادات .env في الخادم في هذه الأثناء.
+Enter the Key ID and Key Secret	أدخل Key ID وKey Secret
+Razorpay rejected the Key ID or Key Secret	رفضت Razorpay قيمة Key ID أو Key Secret
+Razorpay error {0}	خطأ Razorpay {0}
+Could not reach Razorpay	تعذر الاتصال بـ Razorpay
+Save the settings first	احفظ الإعدادات أولًا
+Live mode is on.	الوضع المباشر مفعّل.
+On the Live tab, send a test OTP and verify the code first, then go live.	في علامة التبويب المباشرة، أرسل OTP تجريبيًا وتحقق من الرمز أولًا، ثم فعّل الوضع المباشر.
+Verify test mode first (send and verify a test OTP on the Test tab).	تحقق من وضع الاختبار أولًا (أرسل OTP تجريبيًا وتحقق منه في علامة تبويب الاختبار).
+Keys work, but add the webhook secret (Razorpay Dashboard → Webhooks) before going live	المفاتيح تعمل، لكن أضف سر Webhook (Razorpay Dashboard → Webhooks) قبل تفعيل الوضع المباشر
+Razorpay {0} keys verified	تم التحقق من مفاتيح Razorpay {0}
+Fill in all the {0} keys first	أدخل جميع مفاتيح {0} أولًا
+{0} {1} keys verified	تم التحقق من مفاتيح {0} {1}
+Connected to Verify service "{0}" (code length {1}{2}). Send a test OTP to finish the check.	تم الاتصال بخدمة Verify "{0}" (طول الرمز {1}{2}). أرسل OTP تجريبيًا لإكمال التحقق.
+Enter a test mobile number first	أدخل رقم جوال تجريبيًا أولًا
+Test OTP sent to ••••{0}. Enter it to finish the check.	تم إرسال OTP تجريبي إلى ••••{0}. أدخله لإكمال التحقق.
+Enter the code you received	أدخل الرمز الذي استلمته
+The code was not accepted	لم يتم قبول الرمز
+Twilio {0} verified end to end	تم التحقق من Twilio {0} بالكامل
+Auth key accepted. Balance on route {0}: {1}.{2}	تم قبول مفتاح المصادقة. الرصيد على المسار {0}: {1}.{2}
+Enter a 10-digit test mobile number first	أدخل رقم جوال تجريبيًا من 10 أرقام أولًا
+Test OTP sent to {0}. Enter it to finish the check.{1}{2}	تم إرسال OTP تجريبي إلى {0}. أدخله لإكمال التحقق.{1}{2}
+No test OTP is waiting (or it expired). Send a new test OTP.	لا يوجد OTP تجريبي بالانتظار (أو انتهت صلاحيته). أرسل OTP تجريبيًا جديدًا.
+YourBulkSMS {0} verified end to end	تم التحقق من YourBulkSMS {0} بالكامل
+Verify test mode first, then switch on live mode	تحقق من وضع الاختبار أولًا، ثم فعّل الوضع المباشر
+{0}. Live mode is on.	{0}. الوضع المباشر مفعّل.
+# server controllers/staff.controller.js
+Unknown staff role	دور موظف غير معروف
+Staff fetched	تم جلب الموظفين
+Staff account created	تم إنشاء حساب الموظف
+Staff member not found	الموظف غير موجود
+Staff account updated	تم تحديث حساب الموظف
+# server controllers/store-account.controller.js
+Subscription	الاشتراك
+The payment details are missing	تفاصيل الدفع مفقودة
+Payment received. Your subscription is renewed.	تم استلام الدفعة. تم تجديد اشتراكك.
+Payment found. Your subscription is renewed.	تم العثور على الدفعة. تم تجديد اشتراكك.
+No new payment found yet. If money left your account, wait a few minutes and check again.	لم يتم العثور على دفعة جديدة بعد. إذا خُصم المبلغ من حسابك، فانتظر بضع دقائق ثم تحقق مرة أخرى.
+Webhook secret not configured	لم يتم إعداد سر Webhook
+Invalid signature	توقيع غير صالح
+Processing failed; will retry	فشلت المعالجة؛ ستتم إعادة المحاولة
+Store account	حساب المتجر
+{0} plan saved	تم حفظ خطة {0}
+Trial started	بدأت الفترة التجريبية
+End date saved	تم حفظ تاريخ الانتهاء
+Payment recorded and the time added	تم تسجيل الدفعة وإضافة المدة
+This store now works without a subscription	يعمل هذا المتجر الآن بدون اشتراك
+# server controllers/subscription.controller.js
+Plans fetched	تم جلب الخطط
+No active subscription	لا يوجد اشتراك نشط
+Subscription fetched	تم جلب الاشتراك
+Plan not found or inactive	الخطة غير موجودة أو غير نشطة
+Your {0} plan runs until {1}. You can pick a new plan after that.	تسري خطة {0} الخاصة بك حتى {1}. يمكنك اختيار خطة جديدة بعد ذلك.
+You already have the {0} plan. Cancel it first to switch plans.	لديك خطة {0} بالفعل. ألغها أولًا لتغيير الخطة.
+{0} plan subscription	اشتراك خطة {0}
+Not enough wallet balance. Add ₹{0} to your wallet to get the {1} plan.	رصيد المحفظة غير كافٍ. أضف ₹{0} إلى محفظتك للحصول على خطة {1}.
+Your {0}-day free trial of {1} has started	بدأت فترتك التجريبية المجانية من {1} لمدة {0} يوم
+{0} plan activated	تم تفعيل خطة {0}
+No active subscription found	لم يتم العثور على اشتراك نشط
+Subscription cancelled. Your benefits stay until {0}.	تم إلغاء الاشتراك. تستمر مزاياك حتى {0}.
+Subscription history fetched	تم جلب سجل الاشتراكات
+# server controllers/wallet.controller.js
+Wallet fetched	تم جلب المحفظة
+Transactions fetched	تم جلب المعاملات
+Packages fetched	تم جلب الباقات
+Package not found or inactive	الباقة غير موجودة أو غير نشطة
+Amount must be at least ₹1	يجب ألا يقل المبلغ عن ₹1
+Wallet recharge	شحن المحفظة
+Recharge order created	تم إنشاء طلب الشحن
+Package: Pay ₹{0}, Get ₹{1}	الباقة: ادفع ₹{0} واحصل على ₹{1}
+Wallet recharge of ₹{0}	شحن المحفظة بمبلغ ₹{0}
+Bonus credit for package recharge	رصيد إضافي لشحن الباقة
+Payment does not belong to this wallet	الدفعة لا تخص هذه المحفظة
+Paid amount does not match the recharge order	المبلغ المدفوع لا يطابق طلب الشحن
+This payment has already been added to your wallet	تمت إضافة هذه الدفعة إلى محفظتك من قبل
+Money added successfully	تمت إضافة المبلغ بنجاح
+Payment for order	دفعة للطلب
+Insufficient wallet balance	رصيد المحفظة غير كافٍ
+Refund for cancelled order	استرداد لطلب ملغى
+# server middlewares/auth.middleware.js
+Access denied. No token provided.	تم رفض الوصول. لم يتم تقديم رمز المصادقة.
+Your account has been blocked. Please contact support.	تم حظر حسابك. يرجى التواصل مع الدعم.
+Your account is not linked to a location. Please contact the admin.	حسابك غير مرتبط بموقع. يرجى التواصل مع المسؤول.
+Your subscription has ended. Renew it to continue.	انتهى اشتراكك. جدّده للمتابعة.
+The store's subscription has ended. Please ask the owner to renew it.	انتهى اشتراك المتجر. يرجى الطلب من المالك تجديده.
+# server middlewares/error.middleware.js
+Internal server error	خطأ داخلي في الخادم
+Route not found: {0}	المسار غير موجود: {0}
+# server middlewares/rate-limit.middleware.js
+Too many requests. Please try again later.	طلبات كثيرة جدًا. يرجى المحاولة لاحقًا.
+Too many OTP requests from this device. Please try again later.	طلبات OTP كثيرة جدًا من هذا الجهاز. يرجى المحاولة لاحقًا.
+Too many OTP requests for this number. Please try again later.	طلبات OTP كثيرة جدًا لهذا الرقم. يرجى المحاولة لاحقًا.
+Too many attempts. Please try again later.	محاولات كثيرة جدًا. يرجى المحاولة لاحقًا.
+# server middlewares/role.middleware.js
+Authentication required	المصادقة مطلوبة
+# server middlewares/store-open.middleware.js
+We are not taking new orders in the app right now. Please contact the store.	لا نستقبل طلبات جديدة في التطبيق حاليًا. يرجى التواصل مع المتجر.
+# server middlewares/upload.middleware.js
+Only JPEG, PNG, and WebP images are allowed	يُسمح بصور JPEG وPNG وWebP فقط
+# server middlewares/validation.middleware.js
+Validation failed	فشل التحقق من البيانات
+# server routes/admin.routes.js
+Valid email is required	يلزم إدخال بريد إلكتروني صالح
+Password is required	كلمة المرور مطلوبة
+# server routes/booking.routes.js
+Valid date is required (YYYY-MM-DD)	يلزم إدخال تاريخ صالح (YYYY-MM-DD)
+Invalid address ID	معرّف العنوان غير صالح
+Valid address ID is required	يلزم معرّف عنوان صالح
+Valid pickup date is required	يلزم تاريخ استلام صالح
+Valid time slot ID is required	يلزم معرّف فترة زمنية صالح
+Invalid payment method	طريقة دفع غير صالحة
+Invalid promo code ID	معرّف الرمز الترويجي غير صالح
+Invalid status	حالة غير صالحة
+# server routes/location.routes.js
+Pincode is required	الرمز البريدي مطلوب
+Pincode must contain only digits	يجب أن يحتوي الرمز البريدي على أرقام فقط
+Invalid latitude	خط العرض غير صالح
+Invalid longitude	خط الطول غير صالح
+# server routes/payment.routes.js
+Payment not found	الدفعة غير موجودة
+Please go back to the app.	يرجى العودة إلى التطبيق.
+Payment received	تم استلام الدفعة
+Thank you. You can close this page and go back to the app.	شكرًا لك. يمكنك إغلاق هذه الصفحة والعودة إلى التطبيق.
+Checking your payment	جارٍ التحقق من دفعتك
+You can close this page and go back to the app. If you paid, it shows there in a few minutes.	يمكنك إغلاق هذه الصفحة والعودة إلى التطبيق. إذا كنت قد دفعت، فستظهر الدفعة هناك خلال دقائق.
+Payment not completed	لم تكتمل عملية الدفع
+Nothing was paid. Close this page and go back to the app to try again.	لم يتم دفع أي مبلغ. أغلق هذه الصفحة وارجع إلى التطبيق للمحاولة مرة أخرى.
+# server routes/promocode.routes.js
+Promo code is required	الرمز الترويجي مطلوب
+Order amount is required	مبلغ الطلب مطلوب
+# server routes/review.routes.js
+Valid item ID is required	يلزم معرّف صنف صالح
+Invalid booking ID	معرّف الحجز غير صالح
+Rating must be 1-5	يجب أن يكون التقييم من 1-5
+Comment too long	التعليق طويل جدًا
+# server routes/subscription.routes.js
+Valid plan ID is required	يلزم معرّف خطة صالح
+# server routes/wallet.routes.js
+Invalid package ID	معرّف الباقة غير صالح
+# server services/delivery-charge.service.js
+Pickup and delivery are free.	الاستلام والتوصيل مجانيان.
+Orders below ₹{0}{1} have a ₹{2} pickup & delivery charge. Orders of ₹{3} and above are picked up and delivered free.	الطلبات التي تقل قيمتها عن ₹{0}{1} عليها رسوم استلام وتوصيل قدرها ₹{2}. أما الطلبات بقيمة ₹{3} فأكثر فيتم استلامها وتوصيلها مجانًا.
+# server services/garment.service.js
+{0} must be an amount from 0 to {1}	يجب أن يكون {0} مبلغًا من 0 إلى {1}
+The discount can't be more than the garment's price	لا يمكن أن يتجاوز الخصم سعر القطعة
+The order is {0}; its garments can't change	حالة الطلب {0}؛ لا يمكن تغيير قطعه
+Pricing is finalized. Reopen pricing to change garments or prices.	تم اعتماد التسعير. أعد فتح التسعير لتغيير القطع أو الأسعار.
+An order can have at most {0} garments	يمكن أن يحتوي الطلب على {0} قطعة كحد أقصى
+Choose an active service	اختر خدمة نشطة
+Quantity must be from 1 to 50	يجب أن تكون الكمية من 1 إلى 50
+Enter the garment name	أدخل اسم القطعة
+Enter a price for this garment	أدخل سعرًا لهذه القطعة
+Order line not found	بند الطلب غير موجود
+Pricing is finalized. Reopen pricing to add garments.	تم اعتماد التسعير. أعد فتح التسعير لإضافة قطع.
+Copies must be from 1 to 50	يجب أن يكون عدد النسخ من 1 إلى 50
+{0} from {1}	{0} من {1}
+Status must be one of: {0}	يجب أن تكون الحالة إحدى القيم التالية: {0}
+This garment was already delivered	تم توصيل هذه القطعة من قبل
+The order discount must be an amount	يجب أن يكون خصم الطلب مبلغًا
+The pieces received differ from the pickup. A manager or admin must approve the difference before pricing is finalized.	القطع المستلمة تختلف عن الاستلام. يجب أن يوافق مدير أو مسؤول على الفرق قبل اعتماد التسعير.
+Add the garments before finalizing the price	أضف القطع قبل اعتماد السعر
+Some pieces aren't listed yet: {0}. Use "Split into garments" first.	بعض القطع غير مدرجة بعد: {0}. استخدم "التقسيم إلى قطع" أولًا.
+Priced {0} garment{1}: ₹{2}{3}	عدد القطع المسعّرة: {0}: ₹{2}{3}
+Re-priced after garment verification	أعيد التسعير بعد التحقق من القطع
+Pricing is not finalized	لم يتم اعتماد التسعير
+Give a reason for reopening the pricing	اذكر سبب إعادة فتح التسعير
+# server services/gateway-checkout.service.js
+Online payments are not available right now. Please choose another way to pay.	الدفع عبر الإنترنت غير متاح حاليًا. يرجى اختيار طريقة دفع أخرى.
+Online payment is not working right now. Please try again, or choose another way to pay.	الدفع عبر الإنترنت لا يعمل حاليًا. يرجى المحاولة مرة أخرى، أو اختيار طريقة دفع أخرى.
+Unknown purpose {0}	غرض غير معروف {0}
+Paid {0} {1}, expected {2} {3}	المدفوع {0} {1}، والمتوقع {2} {3}
+# server services/invoice-settings.service.js
+Tax Invoice	فاتورة ضريبية
+Garments are processed at the owner's risk. Colour fastness and shrinkage are not guaranteed. Claims must be made within 24 hours of delivery.	تتم معالجة القطع على مسؤولية المالك. ثبات الألوان وعدم الانكماش غير مضمونين. يجب تقديم المطالبات خلال 24 ساعة من التوصيل.
+Thank you for choosing {0}!	شكرًا لاختيارك {0}!
+# server services/invoice.service.js
+Customer app	تطبيق العميل
+Scheduled pickup	استلام مجدول
+Admin panel	لوحة المسؤول
+Assign the order to a store first (each store has its own invoice series)	عيّن الطلب إلى متجر أولًا (لكل متجر تسلسل فواتير خاص به)
+Finish garment pricing first	أكمل تسعير القطع أولًا
+Bill the pickup after counting the clothes first	أصدر فاتورة الاستلام بعد عدّ الملابس أولًا
+Waiting for the online payment to be confirmed	بانتظار تأكيد الدفع عبر الإنترنت
+Nothing to invoice: the order total is zero	لا يوجد ما تصدر به فاتورة: إجمالي الطلب صفر
+Invoice {0} issued{1}	تم إصدار الفاتورة {0}{1}
+Invoice {0} is already {1}	الفاتورة {0} حالتها بالفعل {1}
+Invoice {0} cancelled	تم إلغاء الفاتورة {0}
+# server services/payment-ledger.service.js
+Amount must be more than zero	يجب أن يكون المبلغ أكبر من صفر
+Payment method must be one of: {0}	يجب أن تكون طريقة الدفع إحدى الطرق التالية: {0}
+# server services/payment.service.js
+Online payments are not available right now	الدفع عبر الإنترنت غير متاح حاليًا
+Could not reach the payment gateway. Please try again.	تعذر الاتصال ببوابة الدفع. يرجى المحاولة مرة أخرى.
+Payment gateway error: {0}	خطأ في بوابة الدفع: {0}
+Payment verification failed	فشل التحقق من الدفع
+Payment has not been completed	لم تكتمل عملية الدفع
+# server services/pickup-availability.service.js
+Pickups are paused right now	الاستلام متوقف مؤقتًا حاليًا
+Pickups are paused at this store	الاستلام متوقف مؤقتًا في هذا المتجر
+Book at least {0} days ahead	احجز قبل {0} يوم على الأقل
+Closed on this day	مغلق في هذا اليوم
+Not available on this date	غير متاح في هذا التاريخ
+Fully booked	الحجز مكتمل
+Choose a valid pickup date	اختر تاريخ استلام صالحًا
+{0}. Please choose another date.	{0}. يرجى اختيار تاريخ آخر.
+This time slot is not available on that date. Please choose another.	هذه الفترة الزمنية غير متاحة في ذلك التاريخ. يرجى اختيار فترة أخرى.
+{0}. Please choose another time slot.	{0}. يرجى اختيار فترة زمنية أخرى.
+This time slot is fully booked. Please choose another.	هذه الفترة الزمنية محجوزة بالكامل. يرجى اختيار فترة أخرى.
+# server services/pos-draft.service.js
+This bill is no longer on the server	لم تعد هذه الفاتورة موجودة على الخادم
+This bill is already saved as order #{0}	هذه الفاتورة محفوظة بالفعل بالطلب #{0}
+{0} must be text	يجب أن يكون {0} نصًا
+{0} can be at most {1} characters	يمكن أن يتكون {0} من {1} حرف كحد أقصى
+Garment {0} is not valid	القطعة {0} غير صالحة
+The name of garment {0}	اسم القطعة {0}
+Enter the name of garment {0}	أدخل اسم القطعة {0}
+{0}: the item is not valid	{0}: الصنف غير صالح
+{0}: choose an active service	{0}: اختر خدمة نشطة
+{0}: the price must be from 0 to {1}	{0}: يجب أن يكون السعر من 0 إلى {1}
+{0}: the discount can't be more than the price	{0}: لا يمكن أن يتجاوز الخصم السعر
+{0}: the colour	{0}: اللون
+{0}: the size	{0}: المقاس
+{0}: the note	{0}: الملاحظة
+{0}: the tag number must be from 1 to {1}	{0}: يجب أن يكون رقم البطاقة من 1 إلى {1}
+{0}: tag number {1} is used twice on this bill	{0}: رقم البطاقة {1} مستخدم مرتين في هذه الفاتورة
+Send the bill	أرسل الفاتورة
+The garments must be a list	يجب أن تكون القطع في قائمة
+The {0} is not valid	قيمة {0} غير صالحة
+The customer's phone can have at most 10 digits	يمكن أن يتكون هاتف العميل من 10 أرقام كحد أقصى
+The customer is not valid	العميل غير صالح
+The discount must be an amount or a percentage	يجب أن يكون الخصم مبلغًا أو نسبة مئوية
+The discount must be from 0 to 100%	يجب أن يكون الخصم من 0 إلى 100%
+Choose cash, UPI, card or pay later	اختر نقدًا أو UPI أو بطاقة بنكية أو الدفع لاحقًا
+The advance must be an amount	يجب أن تكون الدفعة المقدمة مبلغًا
+The customer's name	اسم العميل
+The note	الملاحظة
+The payment reference	مرجع الدفع
+Add 1 to {0} garments	أضف من 1 إلى {0} قطعة
+Tag numbers can go up to {0}	يمكن أن تصل أرقام البطاقات إلى {0}
+Bill #{0} is open on another screen{1}	الفاتورة #{0} مفتوحة على شاشة أخرى{1}
+Add a garment before putting the bill on hold	أضف قطعة قبل تعليق الفاتورة
+There are no garments to print	لا توجد قطع للطباعة
+The tag numbers must be a list	يجب أن تكون أرقام البطاقات في قائمة
+One of these tags is not on the bill	إحدى هذه البطاقات ليست ضمن الفاتورة
+# server services/staff.service.js
+A user with this email or phone already exists	يوجد بالفعل مستخدم بهذا البريد الإلكتروني أو رقم الهاتف
+Name must be 2 to 100 characters	يجب أن يتكون الاسم من 2 إلى 100 حرف
+Enter a valid email	أدخل بريدًا إلكترونيًا صالحًا
+Password must be at least 8 characters	يجب ألا تقل كلمة المرور عن 8 أحرف
+Password can be at most 128 characters	يمكن أن تتكون كلمة المرور من 128 حرفًا كحد أقصى
+Role must be manager, counter_staff or workshop_staff	يجب أن يكون الدور manager أو counter_staff أو workshop_staff
+Choose an active store	اختر متجرًا نشطًا
+# server services/store-account.service.js
+Choose the monthly or the yearly plan	اختر الخطة الشهرية أو السنوية
+This plan is not on sale now. Please contact support.	هذه الخطة غير معروضة للبيع حاليًا. يرجى التواصل مع الدعم.
+Online renewal is not set up yet. Please contact support to renew.	لم يتم إعداد التجديد عبر الإنترنت بعد. يرجى التواصل مع الدعم للتجديد.
+This payment is not for the subscription	هذه الدفعة ليست للاشتراك
+The payment is not complete	عملية الدفع غير مكتملة
+Online renewal is not set up yet. Please contact support.	التجديد عبر الإنترنت غير مُعدّ بعد. يرجى التواصل مع الدعم.
+There are two plans: monthly and yearly	هناك خطتان: شهرية وسنوية
+Enter a price from 1 to 10,00,000	أدخل سعرًا من 1 إلى 10,00,000
+Choose a currency from the list	اختر عملة من القائمة
+Choose a country from the list	اختر دولة من القائمة
+A trial is 1 to 90 days	مدة الفترة التجريبية من 1 إلى 90 يومًا
+A paid plan is running. Change its end date instead.	هناك خطة مدفوعة سارية. غيّر تاريخ انتهائها بدلًا من ذلك.
+Choose monthly or yearly	اختر شهري أو سنوي
+# server services/upload.service.js
+Photo must be a JPEG, PNG or WebP image	يجب أن تكون الصورة بصيغة JPEG أو PNG أو WebP
+Photo is empty	الصورة فارغة
+Photo is too large (max 5 MB)	حجم الصورة كبير جدًا (الحد الأقصى 5 MB)
+# server utils/booking-filters.js
+Invalid delivery partner	مندوب توصيل غير صالح
+Unknown payment status	حالة دفع غير معروفة
+Unknown payment method	طريقة دفع غير معروفة
+Invalid time slot	فترة زمنية غير صالحة
+Pickup dates must be YYYY-MM-DD	يجب أن تكون تواريخ الاستلام بصيغة YYYY-MM-DD
+Unknown stage	مرحلة غير معروفة
+# server utils/response.js
+Success	تم بنجاح
+# server services/reports/catalogue.js
+Month	الشهر
+Day	اليوم
+App order	طلب من التطبيق
+Pickup order	طلب استلام
+Counter (POS)	الكاونتر (POS)
+Removed service	خدمة محذوفة
+No service	بدون خدمة
+No category	بدون فئة
+Unnamed item	صنف بدون اسم
+Other (custom or no category)	أخرى (مخصص أو بدون فئة)
+Item value	قيمة الأصناف
+After item discounts; before order discounts, GST and delivery fees	بعد خصومات الأصناف؛ قبل خصومات الطلب والضريبة ورسوم التوصيل
+Top service	أعلى خدمة
+{0} of item value	{0} من قيمة الأصناف
+Top garment	أكثر قطعة
+Item value by service	قيمة الأصناف حسب الخدمة
+Top 10 garments by pieces	أكثر 10 قطع من حيث العدد
+By service	حسب الخدمة
+Share	الحصة
+An order with more than one service counts once in the total.	الطلب الذي يضم أكثر من خدمة يُحسب مرة واحدة في الإجمالي.
+No orders in this period	لا توجد طلبات في هذه المدة
+By garment	حسب القطعة
+Average price	متوسط السعر
+By category	حسب الفئة
+From orders placed in the period, not cancelled. Item value is after item (per-garment) discounts and includes	من الطلبات المسجلة خلال المدة وغير الملغاة. قيمة الأصناف محسوبة بعد خصومات الأصناف (لكل قطعة) وتشمل
+App items without a service count as {0} (the default service).	أصناف التطبيق التي بلا خدمة تُحسب ضمن {0} (الخدمة الافتراضية).
+App items without a service are shown as "No service" (no default service is set).	أصناف التطبيق التي بلا خدمة تظهر تحت «بدون خدمة» (لم يتم تعيين خدمة افتراضية).
+Garment-priced orders are counted from their tagged garments (one piece each); others from the items ordered.	الطلبات المسعّرة بالقطعة تُحسب من قطعها المرقّمة بالبطاقات (قطعة لكل بطاقة)؛ والطلبات الأخرى من الأصناف المطلوبة.
+App	التطبيق
+New = the customer's first order at this store is in the period; returning = they also ordered here before.	جديد = أول طلب للعميل في هذا المتجر يقع ضمن المدة؛ عائد = سبق له الطلب هنا أيضًا.
+New = the customer's first order is in the period; returning = they also ordered before.	جديد = أول طلب للعميل يقع ضمن المدة؛ عائد = سبق له الطلب أيضًا.
+New = the customer's first {0} order{1} is in the period; they may have ordered {2} before.	جديد = أول طلب {0} للعميل{1} يقع ضمن المدة؛ وربما سبق له الطلب {2}.
+Returning = they also placed {0} order{1} before.	عائد = سبق له أيضًا تسجيل طلب {0}{1}.
+Ordered in this period	طلبوا خلال هذه المدة
+Returning	عائدون
+Ordered 2+ times	طلبوا مرتين أو أكثر
+{0} of {1} customers	{0} من أصل {1} من العملاء
+App customers	عملاء التطبيق
+Walk-in customers	الزبائن المباشرون
+Average spend	متوسط الإنفاق
+Per customer in this period	لكل عميل خلال هذه المدة
+New and returning customers	العملاء الجدد والعائدون
+Top customers by spend	أعلى العملاء إنفاقًا
+Spend	الإنفاق
+First order	أول طلب
+Last order	آخر طلب
+The 50 customers who spent the most in this period. First and last order are across all dates.	العملاء الخمسون الأكثر إنفاقًا خلال هذه المدة. أول طلب وآخر طلب يشملان جميع التواريخ.
+No customers in this period	لا يوجد عملاء في هذه المدة
+By period	حسب المدة
+A customer who ordered in several periods counts in each, so the rows don't add up to the period total.	العميل الذي طلب في عدة فترات يُحسب في كل منها، لذا لا يساوي مجموع الصفوف إجمالي المدة.
+Customers are matched by mobile number. Cancelled orders and unpaid online checkouts are left out.	تتم مطابقة العملاء برقم الجوال. الطلبات الملغاة وعمليات الدفع الإلكتروني غير المدفوعة غير محتسبة.
+Spend is the order total of orders placed in the period.	الإنفاق هو إجمالي الطلبات المسجلة خلال المدة.
+Deleted code	رمز محذوف
+Orders with a promo code	طلبات برمز ترويجي
+Promo discount	خصم الرمز الترويجي
+All discounts given	جميع الخصومات الممنوحة
+On {0} orders	على {0} من الطلبات
+Paid from customer wallet	مدفوع من محفظة العميل
+By payment date	حسب تاريخ الدفع
+Orders paid from wallet	طلبات مدفوعة من المحفظة
+By promo code	حسب الرمز الترويجي
+Offer	العرض
+Net sales	صافي المبيعات
+No promo codes used in this period	لم تُستخدم رموز ترويجية في هذه المدة
+Discounts by channel	الخصومات حسب القناة
+Channel	القناة
+Orders with a discount	طلبات عليها خصم
+Discounts are from orders placed in the period, not cancelled.	الخصومات من الطلبات المسجلة خلال المدة وغير الملغاة.
+All discounts given and Discounts by channel include per-garment discounts as well as order discounts.	تشمل «جميع الخصومات الممنوحة» و«الخصومات حسب القناة» خصومات القطع إضافةً إلى خصومات الطلب.
+The promo and member-plan discounts are stored together, so a promo discount can include a member discount.	يُحفظ خصم الرمز الترويجي وخصم خطة العضوية معًا، لذا قد يتضمن الخصم الترويجي خصم العضوية.
+POS discounts are entered by staff at the counter.	خصومات POS يُدخلها الموظفون عند الكاونتر.
+Wallet payments are counted on the day they were made; the money was topped up earlier, so it is not new cash.	تُحتسب مدفوعات المحفظة في يوم إجرائها؛ وقد شُحن المبلغ سابقًا، فهو ليس نقدًا جديدًا.
+Services & garments	الخدمات والقطع
+What was cleaned in the orders placed in the period: services, garments and categories.	ما تم تنظيفه في الطلبات المسجلة خلال المدة: الخدمات والقطع والفئات.
+Who ordered in the period: new and returning customers, repeat orders and the top spenders.	من طلب خلال المدة: العملاء الجدد والعائدون والطلبات المتكررة وأعلى المنفقين.
+Discounts, promos & wallet	الخصومات والعروض والمحفظة
+Discounts and promo codes on orders placed in the period, and payments made from customer wallets.	الخصومات والرموز الترويجية على الطلبات المسجلة خلال المدة، والمدفوعات من محافظ العملاء.
+# server services/reports/index.js
+Sales & GST	المبيعات وGST
+Services & customers	الخدمات والعملاء
+Staff & stores	الموظفون والمتاجر
+Platform	المنصة
+Report not found	التقرير غير موجود
+Unknown store	متجر غير معروف
+# server services/reports/orders.js
+Orders are counted on the day they were placed. Cancelled orders are included.	تُحتسب الطلبات في يوم تسجيلها، وتشمل الطلبات الملغاة.
+{0} unpaid online {1} left out (card/UPI payment never completed).	لم يتم احتساب عمليات الدفع الإلكتروني غير المدفوعة: {0} {1} (لم يكتمل الدفع بالبطاقة/UPI).
+App & pickup	التطبيق والاستلام
+Delivered or collected	تم توصيلها أو تسليمها
+Not yet handed over	لم يتم تسليمها بعد
+Cancel rate	معدل الإلغاء
+{0} of {1} orders	{0} من أصل {1} من الطلبات
+Orders by period	الطلبات حسب المدة
+Orders by status	الطلبات حسب الحالة
+By status	حسب الحالة
+By store	حسب المتجر
+On time	في الموعد
+Late	متأخر
+Overdue (open)	متجاوز الموعد (مفتوح)
+{0} of {1} handed-over orders with a due date	{0} من أصل {1} من الطلبات المسلّمة التي لها موعد تسليم
+Handed over on time	سُلّمت في الموعد
+Handed over late	سُلّمت متأخرة
+Past the due time and not handed over	تجاوزت موعد التسليم ولم تُسلّم
+Median time to ready	الوقت الوسيط حتى الجاهزية
+{0} of {1} orders have a ready time	{0} من أصل {1} من الطلبات لها وقت جاهزية
+Median time to handover	الوقت الوسيط حتى التسليم
+{0} of {1} orders handed over	تم تسليم {0} من أصل {1} من الطلبات
+Due date status	حالة موعد التسليم
+On time and late by order date	في الموعد والمتأخر حسب تاريخ الطلب
+On time %	نسبة الالتزام بالموعد %
+Late and overdue orders	الطلبات المتأخرة والمتجاوزة للموعد
+Handed over	وقت التسليم
+Late by	مدة التأخير
+No late or overdue orders	لا توجد طلبات متأخرة أو متجاوزة للموعد
+Time to ready counts only orders with a recorded ready step (history starts {0});	يشمل الوقت حتى الجاهزية فقط الطلبات التي سُجلت لها خطوة الجاهزية (يبدأ السجل من {0})؛
+No order step history is recorded yet, so time to ready is empty; time to handover counts every handed-over order.	لا يوجد سجل لخطوات الطلبات بعد، لذا فإن الوقت حتى الجاهزية فارغ؛ ويشمل الوقت حتى التسليم كل طلب تم تسليمه.
+On time = handed over by the due date and time (no due time = by 11:59 PM).	في الموعد = تم التسليم قبل موعد التسليم تاريخًا ووقتًا (إن لم يُحدد وقت = قبل 11:59 PM).
+Time to ready counts from pickup for app orders when the pickup was recorded, else from when the order was placed.	يُحسب الوقت حتى الجاهزية لطلبات التطبيق من وقت الاستلام من العميل إن كان مسجلًا، وإلا فمن وقت تسجيل الطلب.
+Cancelled by customer (app)	ألغاه العميل (التطبيق)
+Customer (app)	العميل (التطبيق)
+Cancelled at the store (not recorded)	أُلغي في المتجر (غير مسجل)
+Staff (not recorded)	الموظفون (غير مسجل)
+Not recorded (before order history)	غير مسجل (قبل سجل الطلبات)
+No reason given	لم يُذكر سبب
+Refunded to wallet	مسترد إلى المحفظة
+Refunded to card/UPI	مسترد إلى البطاقة/UPI
+Not refunded	غير مسترد
+Cancelled orders	الطلبات الملغاة
+Order value	قيمة الطلب
+Cancelled by customers	ألغاها العملاء
+Cancelled by staff	ألغاها الموظفون
+Not recorded	غير مسجل
+Who cancelled is unknown (before order history)	من قام بالإلغاء غير معروف (قبل سجل الطلبات)
+Money kept	المبالغ المحتفظ بها
+Paid on cancelled orders and not refunded	مدفوعة على طلبات ملغاة ولم تُسترد
+Top reasons	أبرز الأسباب
+By reason	حسب السبب
+No cancellations in this period	لا توجد إلغاءات في هذه المدة
+Was	الحالة السابقة
+Cancelled by	ألغاه
+Counted on the day the order was cancelled. The customer app does not ask for a reason yet, so app cancels show a standard reason.	يُحتسب في يوم إلغاء الطلب. تطبيق العميل لا يطلب سببًا بعد، لذا تظهر إلغاءات التطبيق بسبب موحّد.
+Cancelled app orders paid online or from the wallet are refunded to the customer wallet; POS cancellations are not refunded automatically.	طلبات التطبيق الملغاة المدفوعة عبر الإنترنت أو من المحفظة تُسترد إلى محفظة العميل؛ أما إلغاءات POS فلا تُسترد تلقائيًا.
+Counter orders cancelled with no record of who did it count as cancelled by staff: only the store can cancel them.	طلبات الكاونتر الملغاة دون سجل لمن ألغاها تُحتسب ملغاة من الموظفين، إذ لا يمكن إلغاؤها إلا من المتجر.
+Not recorded = an app order cancelled before the order history started{0}	غير مسجل = طلب تطبيق أُلغي قبل بدء سجل الطلبات{0}
+Orders placed in the period by status, store, channel and day or month, cancelled ones included.	الطلبات المسجلة خلال المدة حسب الحالة والمتجر والقناة واليوم أو الشهر، بما فيها الملغاة.
+Turnaround & on-time	مدة الإنجاز والالتزام بالموعد
+How long orders take to be ready and handed over, and how many met their due date.	المدة التي تستغرقها الطلبات حتى تجهز وتُسلّم، وعدد ما التزم منها بموعد التسليم.
+Cancellations	الإلغاءات
+Orders cancelled in the period: why, by whom, and what happened to the money paid.	الطلبات الملغاة خلال المدة: السبب، ومن ألغاها، ومصير المبالغ المدفوعة.
+# server services/reports/people.js
+Unnamed partner	مندوب بدون اسم
+Yes	نعم
+No	لا
+Pickup failed	فشل الاستلام
+Delivery failed	فشل التوصيل
+Partners	المندوبون
+Deliveries	عمليات التوصيل
+Pickups (partner app)	عمليات الاستلام (تطبيق المندوب)
+Failed attempts	المحاولات الفاشلة
+Cash collected	النقد المحصّل
+Deliveries and pickups by partner	التوصيل والاستلام حسب المندوب
+Pickups	عمليات الاستلام
+Failed pickups	عمليات استلام فاشلة
+Failed deliveries	عمليات توصيل فاشلة
+UPI at the door	UPI عند الباب
+Open orders now	الطلبات المفتوحة الآن
+No delivery partners for this store.	لا يوجد مندوبو توصيل لهذا المتجر.
+Failed pickups and deliveries	عمليات الاستلام والتوصيل الفاشلة
+When	الوقت
+What failed	ما الذي فشل
+No failed pickups or deliveries in this period.	لا توجد عمليات استلام أو توصيل فاشلة في هذه المدة.
+Deliveries, pickups and failed attempts count in the store of the order, on the day they happened. A delivery the owner later corrected as a mistake doesn't count.	تُحتسب عمليات التوصيل والاستلام والمحاولات الفاشلة ضمن متجر الطلب وفي يوم حدوثها. ولا يُحتسب التوصيل الذي صححه المالك لاحقًا باعتباره خطأ.
+Pickups count only when the partner marked them in the partner app; pickups marked by staff don't record a partner.	يُحتسب الاستلام فقط عندما يسجله المندوب في تطبيق المندوب؛ أما ما يسجله الموظفون فلا يتضمن اسم المندوب.
+Cash collected is the amount due that partners recorded as paid in cash at the door; UPI at the door is what they recorded as paid by UPI, so there is no cash to hand in for it.	النقد المحصّل هو المبلغ المستحق الذي سجله المندوبون مدفوعًا نقدًا عند الباب؛ أما «UPI عند الباب» فهو ما سجلوه مدفوعًا عبر UPI، فلا يوجد نقد لتسليمه عنه.
+Open orders are as of now. A partner still holding open orders is listed even when no longer active or based at another store.	الطلبات المفتوحة حتى الآن. يظهر المندوب الذي لديه طلبات مفتوحة حتى لو لم يعد نشطًا أو كان تابعًا لمتجر آخر.
+Other store	متجر آخر
+Staff with activity	الموظفون الذين لديهم نشاط
+{0} of {1} listed	المعروض {0} من أصل {1}
+POS orders	طلبات POS
+Payments taken	المدفوعات المستلمة
+{0} at the counter or POS	{0} عند الكاونتر أو POS
+Actions by person	الإجراءات حسب الشخص
+Started	بدأ تنفيذها
+Handovers	عمليات التسليم
+Sent out	أُرسلت للتوصيل
+Partners assigned	مندوبون تم تعيينهم
+Received at store	استُلمت في المتجر
+Garments added	قطع مضافة
+Garment moves	حركات القطع
+Amount taken	المبلغ المستلم
+Last sign-in	آخر تسجيل دخول
+No staff for this store.	لا يوجد موظفون لهذا المتجر.
+An action counts in the store of its order, on the day it happened.{0}	يُحتسب الإجراء ضمن متجر الطلب وفي يوم حدوثه.{0}
+POS orders are counted for the person who billed them, by the day the order was placed.	تُحتسب طلبات POS للشخص الذي أصدر فاتورتها، حسب يوم تسجيل الطلب.
+Payments taken are counter and POS payments recorded by that person (the amount due, not the cash handed over).	المدفوعات المستلمة هي مدفوعات الكاونتر وPOS التي سجلها ذلك الشخص (المبلغ المستحق، لا النقد المقدَّم).
+Marked ready, sent out and handovers leave out a move the owner later corrected as a mistake.	لا تشمل «تحديد كجاهز» و«الإرسال للتوصيل» و«عمليات التسليم» أي حركة صححها المالك لاحقًا باعتبارها خطأ.
+Last sign-in is the latest one, whatever the period, and is shown only for your store's own staff.	آخر تسجيل دخول هو الأحدث مهما كانت المدة، ولا يظهر إلا لموظفي متجرك.
+Last sign-in is the latest one, whatever the period.	آخر تسجيل دخول هو الأحدث مهما كانت المدة.
+Orders, net sales, on time, time to ready and customers are for orders placed in the period (unpaid online checkouts left out); net sales leave out cancelled orders.	الطلبات وصافي المبيعات والالتزام بالموعد والوقت حتى الجاهزية والعملاء تخص الطلبات المسجلة خلال المدة (دون عمليات الدفع الإلكتروني غير المدفوعة)؛ ولا يشمل صافي المبيعات الطلبات الملغاة.
+Collected is money received in the period for each store's orders. Due now, staff and partners are as of today.	المحصّل هو المال المستلم خلال المدة لطلبات كل متجر. أما المستحق الآن والموظفون والمندوبون فحتى اليوم.
+On time = handed over by the due date and time. Time to ready is the median, for orders with a ready time{0}.	في الموعد = تم التسليم قبل موعد التسليم تاريخًا ووقتًا. الوقت حتى الجاهزية هو الوسيط للطلبات التي لها وقت جاهزية{0}.
+The total for customers counts a customer of two stores once.	إجمالي العملاء يحتسب العميل المتعامل مع متجرين مرة واحدة.
+Shows your store only.	يعرض متجرك فقط.
+Pick All stores to compare.	اختر «كل المتاجر» للمقارنة.
+Net sales by store	صافي المبيعات حسب المتجر
+Orders by store	الطلبات حسب المتجر
+Due now	المستحق الآن
+No stores to show.	لا توجد متاجر لعرضها.
+Deliveries, pickups, failed attempts and cash collected by each delivery partner.	عمليات التوصيل والاستلام والمحاولات الفاشلة والنقد المحصّل لكل مندوب توصيل.
+Staff activity	نشاط الموظفين
+What each staff member did on orders in the period: billing, status moves, garments and payments.	ما قام به كل موظف على الطلبات خلال المدة: الفوترة وتغيير الحالات والقطع والمدفوعات.
+Store comparison	مقارنة المتاجر
+Orders, sales, collections, dues and on-time delivery side by side for each store.	الطلبات والمبيعات والتحصيلات والمستحقات والتوصيل في الموعد جنبًا إلى جنب لكل متجر.
+# server services/reports/platform.js
+Period	المدة
+{0} (switched off)	{0} (متوقف)
+Removed plan	خطة محذوفة
+New paid plans	الخطط المدفوعة الجديدة
+Plan sales	مبيعات الخطط
+Trials started	الفترات التجريبية التي بدأت
+Running now	السارية الآن
+Ending in 7 days	تنتهي خلال 7 أيام
+New plans by period	الخطط الجديدة حسب المدة
+Paid plans	الخطط المدفوعة
+Trials	الفترات التجريبية
+By plan	حسب الخطة
+New paid	المدفوعة الجديدة
+No plans yet.	لا توجد خطط بعد.
+Plans are paid from the customer wallet, so plan sales aren't extra cash on top of wallet top-ups.	تُدفع الخطط من محفظة العميل، لذا فإن مبيعات الخطط ليست نقدًا إضافيًا فوق شحن المحفظة.
+New plans count on the day they started; cancelled counts plans cancelled in the period.	تُحتسب الخطط الجديدة في يوم بدئها؛ ويشمل «الملغاة» الخطط التي أُلغيت خلال المدة.
+Running now and Ending in 7 days are as of now, worked out from each plan's end date.	«السارية الآن» و«تنتهي خلال 7 أيام» تعبّر عن الوضع الحالي، محسوبةً من تاريخ انتهاء كل خطة.
+Removed package	باقة محذوفة
+Custom amount	مبلغ مخصص
+Top-ups received	مبالغ الشحن المستلمة
+Number of top-ups	عدد عمليات الشحن
+Bonus credit given	رصيد المكافآت الممنوح
+Promotional credit (net)	الرصيد الترويجي (الصافي)
+Refunds to wallet	المسترد إلى المحفظة
+Spent on orders	المصروف على الطلبات
+Spent on plans	المصروف على الخطط
+Wallet balance now	رصيد المحافظ الآن
+Top-ups and wallet spending by period	الشحن وإنفاق المحفظة حسب المدة
+Top-ups	عمليات الشحن
+By package	حسب الباقة
+Bonus credit	رصيد المكافأة
+No top-ups in this period.	لا توجد عمليات شحن في هذه المدة.
+By payment method	حسب طريقة الدفع
+Method	الطريقة
+Top-ups are the money customers paid in; bonus and promotional credit are free credit, not cash.	الشحن هو المال الذي دفعه العملاء؛ أما رصيد المكافآت والرصيد الترويجي فرصيد مجاني وليس نقدًا.
+The payment method is what the app reported.	طريقة الدفع هي ما أبلغ عنه التطبيق.
+The wallet balance is today's, whatever the period.	رصيد المحافظ هو رصيد اليوم مهما كانت المدة.
+YourBulkSMS (paid SMS)	YourBulkSMS (SMS مدفوعة)
+Static test OTP (no SMS)	OTP تجريبي ثابت (بدون SMS)
+Test log (no SMS)	سجل تجريبي (بدون SMS)
+Other ({0})	أخرى ({0})
+Wrong code	رمز خاطئ
+Static test code no longer valid	الرمز التجريبي الثابت لم يعد صالحًا
+Static test code refused (too many wrong codes today)	رُفض الرمز التجريبي الثابت (محاولات خاطئة كثيرة اليوم)
+OTPs sent	رموز OTP المرسلة
+Paid SMS (YourBulkSMS)	SMS مدفوعة (YourBulkSMS)
+Static test OTP	OTP تجريبي ثابت
+Failed to send	فشل الإرسال
+Sign-ins verified	عمليات دخول تم التحقق منها
+Wrong codes	رموز خاطئة
+Success rate	معدل النجاح
+OTPs by period	رموز OTP حسب المدة
+Paid SMS	SMS مدفوعة
+Other (no SMS)	أخرى (بدون SMS)
+OTPs sent by provider	رموز OTP المرسلة حسب المزوّد
+Provider	المزوّد
+Sent	المرسلة
+Code checks	التحقق من الرموز
+Outcome	النتيجة
+Count	العدد
+Paid SMS are OTP texts sent through YourBulkSMS; the static test OTP and the test log send no SMS.	SMS المدفوعة هي رسائل OTP المرسلة عبر YourBulkSMS؛ أما OTP التجريبي الثابت والسجل التجريبي فلا يرسلان SMS.
+Not logged: normal code expiry, too many wrong tries, rate-limit and cooldown refusals, and test SMS from Integrations. Sends stopped by the paid-SMS limit show as Failed to send.	غير مسجل: انتهاء صلاحية الرمز المعتاد، وكثرة المحاولات الخاطئة، والرفض بسبب حد المعدل أو مهلة الانتظار، ورسائل SMS التجريبية من صفحة التكاملات. الإرسال الذي أوقفه حد SMS المدفوعة يظهر ضمن «فشل الإرسال».
+Covers customer and delivery partner sign-ins.	يشمل تسجيل دخول العملاء ومندوبي التوصيل.
+No order yet	لا يوجد طلب بعد
+Numbers that asked for an OTP	الأرقام التي طلبت OTP
+Verified sign-ups	التسجيلات المتحقق منها
+{0}% of numbers	{0}% من الأرقام
+Profile completed	أكملوا الملف الشخصي
+Placed an order	سجّلوا طلبًا
+Ordered after signing up	طلبوا بعد التسجيل
+Sign-ups by period	التسجيلات حسب المدة
+Not verified	لم يتم التحقق
+Asked for an OTP	طلبوا OTP
+Verified sign-ups by first order's store	التسجيلات المتحقق منها حسب متجر أول طلب
+No verified sign-ups in this period.	لا توجد تسجيلات متحقق منها في هذه المدة.
+An account starts at the first OTP request and is verified at the first correct OTP; walk-ins aren't app accounts.	يبدأ الحساب عند أول طلب OTP ويتم التحقق منه عند أول OTP صحيح؛ الزبائن المباشرون ليسوا من حسابات التطبيق.
+Sign-ups count on the day the number first asked for an OTP. Placed an order = verified sign-ups with an order so far.	تُحتسب التسجيلات في يوم طلب الرقم لرمز OTP أول مرة. «سجّلوا طلبًا» = التسجيلات المتحقق منها التي لها طلب حتى الآن.
+Customer subscriptions	اشتراكات العملاء
+New paid plans, trials, cancellations and plans running now.	الخطط المدفوعة الجديدة والفترات التجريبية والإلغاءات والخطط السارية الآن.
+Wallet top-ups	شحن المحفظة
+Money customers added to their wallets, free credit given and what the wallet was spent on.	المال الذي أضافه العملاء إلى محافظهم، والرصيد المجاني الممنوح، وأوجه إنفاق المحفظة.
+OTP codes sent by provider, paid SMS used and how many sign-ins were verified.	رموز OTP المرسلة حسب المزوّد، وSMS المدفوعة المستخدمة، وعدد عمليات الدخول التي تم التحقق منها.
+Customer sign-ups	تسجيلات العملاء
+New app accounts, how many were verified and how many went on to order.	حسابات التطبيق الجديدة، وعدد ما تم التحقق منه، وعدد من قاموا بالطلب بعدها.
+# server services/reports/range.js
+Pick a date range (from and to)	اختر نطاقًا زمنيًا (من وإلى)
+Pick dates between 2000 and 2099	اختر تواريخ بين 2000 و2099
+Pick a range of 3 years or less	اختر نطاقًا لا يزيد على 3 سنوات
+Group must be day or month	يجب أن يكون التجميع باليوم أو الشهر
+Type must be online or offline	يجب أن يكون النوع عبر الإنترنت أو من المتجر
+# server services/reports/sales.js
+Online payment	دفع عبر الإنترنت
+Customer wallet	محفظة العميل
+Price includes GST	السعر شامل GST
+GST added on top	GST مضافة فوق السعر
+No GST	بدون GST
+Sales	المبيعات
+Orders placed in the period: their value, discounts, GST, what has been paid and what is still due.	الطلبات المسجلة خلال المدة: قيمتها وخصوماتها وGST وما دُفع وما لا يزال مستحقًا.
+Order discounts	خصومات الطلبات
+Delivery fees	رسوم التوصيل
+GST added (POS)	GST المضافة (POS)
+Paid so far	المدفوع حتى الآن
+Still due	لا يزال مستحقًا
+Counts orders placed in this period, except cancelled orders and online checkouts that were never paid.	يشمل الطلبات المسجلة خلال هذه المدة، عدا الطلبات الملغاة وعمليات الدفع الإلكتروني التي لم تُدفع.
+"Item value" is already after item discounts (discounts on single garments at billing, shown under "Item discounts"	«قيمة الأصناف» محسوبة بالفعل بعد خصومات الأصناف (خصومات القطع المفردة عند الفوترة، وتظهر تحت «خصومات الأصناف»
+"GST added (POS)" is only the GST added on top of counter bills; app and pickup orders add no GST to the price.	«GST المضافة (POS)» هي فقط GST المضافة فوق فواتير الكاونتر؛ أما طلبات التطبيق والاستلام فلا تضيف GST إلى السعر.
+See the GST summary for all GST.	راجع ملخص GST لمعرفة إجمالي GST.
+{0} of GST is already inside counter prices (GST set to inclusive), so it is not in "GST added (POS)".	{0} من GST مشمولة بالفعل في أسعار الكاونتر (GST مضبوطة على «شاملة»)، لذا فهي ليست ضمن «GST المضافة (POS)».
+"Paid so far" and "Still due" are as of now for these orders.	«المدفوع حتى الآن» و«لا يزال مستحقًا» يعبّران عن الوضع الحالي لهذه الطلبات.
+{0} still count{1} in Net sales but not in "Still due", as in Unpaid dues.	{0}: لا تزال ضمن صافي المبيعات وليست ضمن «لا يزال مستحقًا»، كما في المستحقات غير المدفوعة.
+{0} {1} not billed yet and count{2} at ₹0.	{0} {1} دون فاتورة بعد، ومحتسبة بقيمة ₹0.
+After item discounts; before order discounts, delivery fees and GST	بعد خصومات الأصناف؛ قبل خصومات الطلب ورسوم التوصيل وGST
+Already taken off item value	مخصومة بالفعل من قيمة الأصناف
+Average order	متوسط الطلب
+On these orders, as of now	على هذه الطلبات، حتى الآن
+Sales by month	المبيعات حسب الشهر
+Sales by day	المبيعات حسب اليوم
+Sales by channel	المبيعات حسب القناة
+Payments received	المدفوعات المستلمة
+Money received in the period, by payment mode and by who took it.	المال المستلم خلال المدة، حسب طريقة الدفع ومن استلمه.
+Mode	الطريقة
+Net received	صافي المستلم
+Share of received	الحصة من المستلم
+Online / app	عبر الإنترنت / التطبيق
+Not recorded (older payments)	غير مسجل (مدفوعات أقدم)
+Taken by	استلمها
+Refunded (card/UPI/wallet ledger)	المسترد (سجل البطاقة/UPI/المحفظة)
+Refunds of cancelled app orders are in the Refunds report	استردادات طلبات التطبيق الملغاة في تقرير الاستردادات
+Topped up earlier, not new cash	شُحن سابقًا، وليس نقدًا جديدًا
+Received by mode	المستلم حسب طريقة الدفع
+Received by month	المستلم حسب الشهر
+Received by day	المستلم حسب اليوم
+By payment mode	حسب طريقة الدفع
+No payments in this period	لا توجد مدفوعات في هذه المدة
+By who took the payment	حسب مستلم الدفعة
+Counted on the day the money came in, whatever the order date.	تُحتسب في يوم وصول المال، مهما كان تاريخ الطلب.
+Customer wallet payments use money topped up earlier, so they are not new cash.	مدفوعات محفظة العميل تستخدم مالًا شُحن سابقًا، لذا فهي ليست نقدًا جديدًا.
+A Pay Later advance taken at the counter is recorded as Cash, whatever way it was paid.	الدفعة المقدمة لطلب «الدفع لاحقًا» المستلمة عند الكاونتر تُسجل نقدًا، أيًّا كانت طريقة دفعها.
+Cancelled app orders are refunded to the customer wallet; those refunds are in the Refunds report, not here.	تُسترد طلبات التطبيق الملغاة إلى محفظة العميل؛ وتظهر هذه الاستردادات في تقرير الاستردادات وليس هنا.
+Handed over unpaid	سُلّمت دون دفع
+Pay Later (POS)	الدفع لاحقًا (POS)
+Over 60 days	أكثر من 60 يومًا
+Unpaid dues	المستحقات غير المدفوعة
+Orders that still have money to collect, as of now.	الطلبات التي لا يزال فيها مبلغ للتحصيل، حتى الآن.
+Age (days)	العمر (بالأيام)
+Total due	إجمالي المستحق
+As of now	حتى الآن
+Unpaid orders	الطلبات غير المدفوعة
+Older than 30 days	أقدم من 30 يومًا
+Dues by age	المستحقات حسب العمر
+Nothing is due	لا توجد مبالغ مستحقة
+What is still owed now on orders placed in this period.	المبلغ المستحق الآن على الطلبات المسجلة خلال هذه المدة.
+What is still owed now on all orders.	المبلغ المستحق الآن على جميع الطلبات.
+Cancelled orders, refunded orders and online checkouts that were never paid are left out.	لا تشمل الطلبات الملغاة والطلبات المستردة وعمليات الدفع الإلكتروني التي لم تُدفع.
+Age counts the days since the order was placed. Pay Later means a counter order the customer will pay for later.	العمر هو عدد الأيام منذ تسجيل الطلب. «الدفع لاحقًا» يعني طلب كاونتر سيدفعه العميل لاحقًا.
+Refunds	الاستردادات
+Money refunded to customers in the period, and money kept on cancelled orders.	المال المسترد للعملاء خلال المدة، والمال المحتفظ به من الطلبات الملغاة.
+Refunded to	مسترد إلى
+Kept on cancelled orders	محتفظ به من طلبات ملغاة
+No refunds in this period	لا توجد استردادات في هذه المدة
+Cancelled orders with money kept	طلبات ملغاة احتُفظ بمبالغها
+No cancelled orders kept money in this period	لا توجد طلبات ملغاة احتُفظ بمبالغها في هذه المدة
+Cancelled app orders paid online or from the wallet are refunded to the customer wallet, as credit for later orders.	طلبات التطبيق الملغاة المدفوعة عبر الإنترنت أو من المحفظة تُسترد إلى محفظة العميل كرصيد لطلبات لاحقة.
+Counter (POS) cancellations are not refunded automatically: the money stays as paid until it is settled with the customer.	إلغاءات الكاونتر (POS) لا تُسترد تلقائيًا: يبقى المبلغ مسجلًا كمدفوع حتى تتم تسويته مع العميل.
+Money kept counts cancelled orders whose cancellation falls in this period.	«المبالغ المحتفظ بها» تشمل الطلبات الملغاة التي وقع إلغاؤها خلال هذه المدة.
+App and pickup prices already include {0}.	أسعار التطبيق والاستلام تشمل بالفعل {0}.
+App and pickup invoices add {0} on top.	فواتير التطبيق والاستلام تضيف {0} فوق السعر.
+App and pickup invoices in this period carry no GST (GST was off when they were issued).	فواتير التطبيق والاستلام في هذه المدة لا تتضمن GST (كانت GST متوقفة عند إصدارها).
+Counter (POS) bills add {0} on top.	فواتير الكاونتر (POS) تضيف {0} فوق السعر.
+Counter (POS) prices already include {0} (GST was set to inclusive).	أسعار الكاونتر (POS) تشمل بالفعل {0} (كانت GST مضبوطة على «شاملة»).
+Counter (POS) bills in this period carry no GST (GST was off when they were billed).	فواتير الكاونتر (POS) في هذه المدة لا تتضمن GST (كانت GST متوقفة عند إصدارها).
+{0} with {1} inside the price	{0} مع {1} ضمن السعر
+{0} with {1} added on top	{0} مع {1} مضافة فوق السعر
+{0} with no GST	{0} بدون GST
+App and pickup	التطبيق والاستلام
+{0} invoices in this period: {1}.	فواتير {0} في هذه المدة: {1}.
+GST summary	ملخص GST
+GST on the invoices issued in the period, for filing returns.	GST على الفواتير الصادرة خلال المدة، لتقديم الإقرارات.
+Not set	غير محدد
+Invoice cancelled: {0}	فاتورة ملغاة: {0}
+Invoice cancelled	فاتورة ملغاة
+Issued in this period, cancelled {0}: {1}	صدرت في هذه المدة وأُلغيت {0}: {1}
+Order cancelled but invoice still issued	الطلب ملغى لكن الفاتورة لا تزال صادرة
+GST type	نوع GST
+Rate	النسبة
+Taxable value	القيمة الخاضعة للضريبة
+Total GST	إجمالي GST
+Invoice value	قيمة الفاتورة
+Issued	تاريخ الإصدار
+Why it is left out	سبب الاستبعاد
+{0} in this period {1} no GSTIN. Add the GSTIN under More → Invoice & printing.	{0} في هذه المدة {1} بدون GSTIN. أضف GSTIN من المزيد → الفاتورة والطباعة.
+{0} issued more than 7 days after the order (for example, filled in later). GST counts in the month an invoice is issued, not the order month.	{0} بعد أكثر من 7 أيام من الطلب (مثلًا عند تعبئتها لاحقًا). تُحتسب GST في شهر إصدار الفاتورة، لا شهر الطلب.
+GST counts in the month an invoice is issued, not the order month.	تُحتسب GST في شهر إصدار الفاتورة، لا شهر الطلب.
+Cancelled invoices and invoices of cancelled orders are listed separately and are not in the totals.	الفواتير الملغاة وفواتير الطلبات الملغاة مدرجة منفصلةً وغير محتسبة في الإجماليات.
+{0} issued in this period {1} cancelled later; the totals show invoices as they stand now.	{0} صدرت في هذه المدة {1} ملغاة لاحقًا؛ وتعرض الإجماليات الفواتير بوضعها الحالي.
+GST by month	GST حسب الشهر
+GST by day	GST حسب اليوم
+No invoices issued in this period	لم تصدر فواتير في هذه المدة
+Invoice register	سجل الفواتير
+Left out of the GST totals	المستبعد من إجماليات GST
+Nothing left out	لا شيء مستبعد
+# added later
+Only the first {0} of {1} rows are included.	تم تضمين أول {0} صف من أصل {1} فقط.
+{0} h	{0} س
+< 1 h	أقل من ساعة
+{0} d {1} h	{0} ي {1} س
+{0} d	{0} ي
+d	ي
+
+Picked Up	تم الاستلام من العميل
+Not Configured	لم يتم الإعداد
+Configured	تم الإعداد
+Seal	الختم
+Delete	حذف
+ONLINE	عبر الإنترنت
+Bonus:	المكافأة:
+Pay:	الدفع:
+Get:	الرصيد:
+From orders placed in the period, not cancelled. Item value is after item (per-garment) discounts and includes garment extra charges; it is before order discounts, GST and delivery fees.	من الطلبات المسجلة خلال المدة وغير الملغاة. قيمة الأصناف محسوبة بعد خصومات القطع وتشمل الرسوم الإضافية للقطع؛ وهي قبل خصومات الطلب وGST ورسوم التوصيل.
+New = the customer's first {0} order{1} is in the period; they may have ordered {2} before. Returning = they also placed {0} order{1} before.	جديد = أول طلب للعميل ({0}) يقع ضمن المدة؛ وربما سبق له الطلب {2}. عائد = سبق للعميل تسجيل طلب ({0}) قبل ذلك.
+Time to ready counts only orders with a recorded ready step (history starts {0}); time to handover counts every handed-over order, including older ones.	وقت الجاهزية يشمل فقط الطلبات التي سُجلت لها خطوة الجاهزية (يبدأ السجل من {0})؛ ووقت التسليم يشمل كل الطلبات المسلّمة، بما فيها الأقدم.
+Not recorded = an app order cancelled before the order history started{0} and not refunded by the app, so who cancelled it is unknown.	غير مسجل = طلب من التطبيق أُلغي قبل بدء سجل الطلبات{0} ولم يُسترد مبلغه عبر التطبيق، لذا لا يُعرف من ألغاه.
+"Item value" is already after item discounts (discounts on single garments at billing, shown under "Item discounts" only for reference) and includes garment extra charges. Net sales = item value − order discounts + delivery fees + GST added (POS){0}.	«قيمة الأصناف» محسوبة بالفعل بعد خصومات الأصناف (خصومات القطع المفردة عند الفوترة، وتظهر تحت «خصومات الأصناف» للاطلاع فقط) وتشمل الرسوم الإضافية للقطع. صافي المبيعات = قيمة الأصناف − خصومات الطلبات + رسوم التوصيل + GST المضافة (POS){0}.
+"GST added (POS)" is only the GST added on top of counter bills; app and pickup orders add no GST to the price. See the GST summary for all GST.	«GST المضافة (POS)» هي فقط GST المضافة فوق فواتير الكاونتر؛ أما طلبات التطبيق والاستلام فلا تضيف GST إلى السعر. راجع ملخص GST لمعرفة كل GST.
+Cash, Card, Pay later	نقدًا، بطاقة بنكية، الدفع لاحقًا
+Payment:	الدفع:
+Cod	نقدًا

@@ -1,3 +1,4 @@
+const { UTC_OFFSET } = require('../config/store-time');
 const { QueryTypes } = require('sequelize');
 const { sequelize } = require('../config/db');
 const { scopedLocationId } = require('../utils/location-scope');
@@ -73,8 +74,8 @@ const filtersOf = (req) => {
   }
 
   if ((dateFrom && !isDay(dateFrom)) || (dateTo && !isDay(dateTo))) return { error: 'Dates must be YYYY-MM-DD' };
-  if (dateFrom) { sql.push("i.issued_at >= (:dateFrom || ' 00:00:00+05:30')::timestamptz"); values.dateFrom = dateFrom; }
-  if (dateTo) { sql.push("i.issued_at < (:dateTo || ' 00:00:00+05:30')::timestamptz + INTERVAL '1 day'"); values.dateTo = dateTo; }
+  if (dateFrom) { sql.push(`i.issued_at >= (:dateFrom || ' 00:00:00${UTC_OFFSET}')::timestamptz`); values.dateFrom = dateFrom; }
+  if (dateTo) { sql.push(`i.issued_at < (:dateTo || ' 00:00:00${UTC_OFFSET}')::timestamptz + INTERVAL '1 day'`); values.dateTo = dateTo; }
 
   if (orderType) {
     if (!['online', 'offline'].includes(orderType)) return { error: 'orderType must be online or offline' };

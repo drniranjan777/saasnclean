@@ -1,3 +1,4 @@
+const { TIME_ZONE } = require('../config/store-time');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { Op, fn, col } = require('sequelize');
@@ -326,7 +327,7 @@ const cancelSubscription = async (req, res, next) => {
     const who = s.user?.name || s.user?.phone || 'The customer';
     return sendSuccess(res, 200, endNow
       ? `Subscription ended now. ${who} no longer gets the ${s.plan?.name || 'plan'} benefits. No refund was made.`
-      : `Subscription cancelled. ${who} keeps the ${s.plan?.name || 'plan'} benefits until ${new Date(s.endDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}. No refund was made.`, after);
+      : `Subscription cancelled. ${who} keeps the ${s.plan?.name || 'plan'} benefits until ${new Date(s.endDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TIME_ZONE })}. No refund was made.`, after);
   } catch (error) {
     next(error);
   }
@@ -356,7 +357,7 @@ const extendSubscription = async (req, res, next) => {
     await s.save();
     const after = subscriptionView(s);
     await audit(req, { action: 'subscription.extend', entity: 'user_subscription', entityId: s.id, before, after: { ...after, days } });
-    return sendSuccess(res, 200, `Extended by ${days} day${days === 1 ? '' : 's'}: now until ${s.endDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}.`, after);
+    return sendSuccess(res, 200, `Extended by ${days} day${days === 1 ? '' : 's'}: now until ${s.endDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TIME_ZONE })}.`, after);
   } catch (error) {
     next(error);
   }

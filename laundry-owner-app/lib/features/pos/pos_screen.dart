@@ -525,7 +525,7 @@ class _Review extends ConsumerWidget {
         ],
         if (b.method == 'wallet') ...[
           const SizedBox(height: 12),
-          AppField(key: ValueKey('adv${b.no}'), label: 'Advance paid now (optional)', initial: b.advance, kind: FieldKind.number, prefix: '₹ ', hint: '0', onChanged: (v) => edit((b) => b.copyWith(advance: v))),
+          AppField(key: ValueKey('adv${b.no}'), label: 'Advance paid now (optional)', initial: b.advance, kind: FieldKind.number, prefix: currencyPrefix, hint: '0', onChanged: (v) => edit((b) => b.copyWith(advance: v))),
         ],
       ]),
 
@@ -536,7 +536,7 @@ class _Review extends ConsumerWidget {
             child: AppField(key: ValueKey('off${b.no}'), label: 'Discount', initial: b.discount, kind: FieldKind.number, hint: '0', onChanged: (v) => edit((b) => b.copyWith(discount: v))),
           ),
           const SizedBox(width: 10),
-          SizedBox(width: 112, child: Segmented<bool>(value: b.percent, options: const {false: '₹', true: '%'}, onChanged: (v) => edit((b) => b.copyWith(percent: v)))),
+          SizedBox(width: 112, child: Segmented<bool>(value: b.percent, options: {false: currencySymbol.trim(), true: '%'}, onChanged: (v) => edit((b) => b.copyWith(percent: v)))),
         ]),
         const SizedBox(height: 12),
         AppField(key: ValueKey('note${b.no}'), label: 'Note for this order', initial: b.note, hint: 'e.g. Handle with care', maxLines: 2, maxLength: 500, onChanged: (v) => edit((b) => b.copyWith(note: v))),

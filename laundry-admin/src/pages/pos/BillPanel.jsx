@@ -1,3 +1,4 @@
+import { tServer } from '../../i18n';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { TbAlertTriangle, TbHanger, TbNote, TbPencil, TbPlayerPause, TbPrinter, TbTag, TbX } from 'react-icons/tb';
@@ -185,7 +186,7 @@ const BillPanel = forwardRef(function BillPanel({
   const mixed = useMemo(() => new Set(garments.map(g => g.serviceId)).size > 1, [garments]);
   /** "Dry Cleaning · Blue · L · stain on collar"; the service only when it isn't the obvious one */
   const noteOf = (g) => [
-    (mixed || g.serviceId !== defaultService) && services.find(s => s.id === g.serviceId)?.name, g.color, g.size, g.remarks,
+    (mixed || g.serviceId !== defaultService) && services.find(s => s.id === g.serviceId)?.name, tServer(g.color), g.size, g.remarks,
   ].filter(Boolean).join(' · ');
 
   const card = `flex flex-col min-w-0 lg:min-h-0 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 [@media(max-height:800px)]:pt-3 ${className}`;

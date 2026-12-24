@@ -36,6 +36,7 @@ router.use('/reviews', reviewRoutes);
 router.use('/content', contentRoutes);
 router.use('/drivers', driverRoutes);
 router.use('/admin', adminRoutes);
+router.use('/payments', require('./payment.routes'));
 router.use('/superadmin', superadminRoutes);
 
 // Printable invoice / tag pages from signed, expiring links (no login)

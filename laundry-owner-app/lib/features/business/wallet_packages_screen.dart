@@ -29,8 +29,8 @@ class WalletPackagesScreen extends ConsumerWidget {
       fields: (c, set) => [
         AppField(label: 'Package name', hint: 'Value Pack', initial: name, maxLength: 255, onChanged: (v) => name = v),
         FieldRow([
-          AppField(label: 'Customer pays', prefix: '₹ ', hint: '500', initial: pay, kind: FieldKind.number, onChanged: (v) => set(() => pay = v)),
-          AppField(label: 'Customer gets', prefix: '₹ ', hint: '600', initial: credit, kind: FieldKind.number, onChanged: (v) => set(() => credit = v)),
+          AppField(label: 'Customer pays', prefix: currencyPrefix, hint: '500', initial: pay, kind: FieldKind.number, onChanged: (v) => set(() => pay = v)),
+          AppField(label: 'Customer gets', prefix: currencyPrefix, hint: '600', initial: credit, kind: FieldKind.number, onChanged: (v) => set(() => credit = v)),
         ]),
         if (toPaise(pay) > 0 && toPaise(credit) > 0)
           bonusPaise(pay, credit) < 0

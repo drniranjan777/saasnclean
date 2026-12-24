@@ -1,3 +1,4 @@
+const { TIME_ZONE, UTC_OFFSET } = require('../config/store-time');
 const { Op } = require('sequelize');
 const { isUuid, locationFilter } = require('./location-scope');
 const { isBranchRole } = require('./roles');
@@ -9,7 +10,7 @@ const searchTerm = (search) => (typeof search === 'string' ? search.trim().repla
 
 /** Text for LIKE / ILIKE with %, _ and \ matching themselves */
 const likeText = (text) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
-const INDIA = '+05:30';
+const INDIA = UTC_OFFSET;
 
 /**
  * Orders page stages (?stage=), defined on status and order type:
@@ -127,7 +128,7 @@ const staffOrderFilters = (req, { stage: withStage = true } = {}) => {
 
 /** Start of today in India time, as a Date (dashboard "today" figures match the date filter above) */
 const startOfIndiaDay = (date = new Date()) => {
-  const day = date.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const day = date.toLocaleDateString('en-CA', { timeZone: TIME_ZONE });
   return new Date(`${day}T00:00:00${INDIA}`);
 };
 

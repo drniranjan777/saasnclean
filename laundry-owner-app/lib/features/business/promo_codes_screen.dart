@@ -60,12 +60,12 @@ class PromoCodesScreen extends ConsumerWidget {
           field('code', 'Code', hint: 'SUMMER25', caps: true, max: 255, helper: promo == null ? null : "The code itself can't be changed"),
           field('title', 'Title', hint: 'Summer Sale', max: 255),
           Labeled(
-              'Discount type', Segmented(value: f['discountType']!, options: const {'percentage': 'Percentage (%)', 'flat': 'Flat (₹)'}, onChanged: (v) => set(() => f['discountType'] = v))),
+              'Discount type', Segmented(value: f['discountType']!, options: {'percentage': 'Percentage (%)', 'flat': 'Flat (${currencySymbol.trim()})'}, onChanged: (v) => set(() => f['discountType'] = v))),
           FieldRow(key: ValueKey('discount-$percent'), [
-            field('discountValue', percent ? 'Discount %' : 'Discount ₹', hint: percent ? '25' : '100', kind: FieldKind.number),
-            if (percent) field('maxDiscount', 'Up to ₹', hint: 'No limit', kind: FieldKind.number),
+            field('discountValue', percent ? 'Discount %' : 'Discount $currencySymbol', hint: percent ? '25' : '100', kind: FieldKind.number),
+            if (percent) field('maxDiscount', 'Up to $currencySymbol', hint: 'No limit', kind: FieldKind.number),
           ]),
-          field('minOrderAmount', 'Minimum order', prefix: '₹ ', hint: '0', kind: FieldKind.number),
+          field('minOrderAmount', 'Minimum order', prefix: currencyPrefix, hint: '0', kind: FieldKind.number),
           if (promo == null)
             field('validDays', 'Valid for (days)', helper: 'Starts now. Empty = 30 days.', kind: FieldKind.integer, max: 4)
           else

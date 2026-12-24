@@ -9,10 +9,10 @@ export const MAX_COPIES = 50;
 
 /** value: what the API stores; detail: what invoices and the ledger show when no reference is typed */
 export const PAYMENT_METHODS = [
-  { value: 'cod', label: 'Cash', detail: 'Cash' },
-  { value: 'upi', label: 'UPI', detail: 'UPI' },
-  { value: 'card', label: 'Card', detail: 'Card' },
-  { value: 'wallet', label: 'Pay later', detail: 'Pay Later' },
+  { value: 'cod', label: 'Cash', detail: /* i18n-ignore */ 'Cash' },
+  { value: 'upi', label: 'UPI', detail: /* i18n-ignore */ 'UPI' },
+  { value: 'card', label: 'Card', detail: /* i18n-ignore */ 'Card' },
+  { value: 'wallet', label: 'Pay later', detail: /* i18n-ignore */ 'Pay Later' },
 ];
 
 // ---- Amounts ----
@@ -37,8 +37,8 @@ export const cleanAmount = (text) => {
 };
 
 const inr = (p, decimals) => `₹${(Math.abs(p) / 100).toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: 2 })}`;
-/** Totals: always 2 decimals, "₹1,177.00" */
-export const money = (p) => `${p < 0 ? '−' : ''}${inr(p, 2)}`;
+/** Totals: always 2 decimals, "₹1,177.00" (the mark before a minus keeps it in front in Arabic) */
+export const money = (p) => `${p < 0 ? '\u200E−' : ''}${inr(p, 2)}`;
 /** Line prices: "₹40", "₹40.50" */
 export const shortMoney = (p) => `${p < 0 ? '−' : ''}${inr(p, p % 100 === 0 ? 0 : 2)}`;
 

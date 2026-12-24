@@ -43,6 +43,10 @@ Without that address the panel and the owner app work for a single client, as be
    node scripts/new-client.js --code FRESHWASH --name "Fresh Wash" --api https://freshwash.example.com --panel https://stores.ncleanpos.com --port 5003 --owner owner@freshwash.com --super you@yourcompany.com --phone 9812345678 --email help@freshwash.com
    ```
 
+   For a business outside India add `--country AE` (or SA, QA, US, GB, CA, AU, SG) and write `--phone` in full, e.g.
+   `+971501234567`. The country decides the currency, the clock, the payment gateways the owner can connect and, in the
+   Gulf, the choice of Arabic in the panel. Give it now: the clock cannot be changed later from the Super Admin.
+
    `--panel` is the address of the shared admin panel, `--phone` and `--email` are the client's support contacts. It asks
    for the PostgreSQL password, then makes the `.env` (with new secrets and passwords), the database, the tables, both
    sign-ins, pickup times and a small sample catalogue. It refuses a folder or a database that is already in use. If it
@@ -52,9 +56,13 @@ Without that address the panel and the owner app work for a single client, as be
 3. **Code:** `node client.js add FRESHWASH "Fresh Wash" https://freshwash.example.com/api/v1`
 4. **SMS:** sign in at `/superadmin/login` with the code and set the SMS provider. The client cannot see this. Until it is
    set, customers get no OTP.
-5. **The owner**, in the panel or the owner app: check the sample **prices**, add the pincodes served, the store's address,
-   the app pages (terms, privacy, about) and their own Razorpay keys. GST is off until the owner enters the GSTIN and
+5. **Subscription:** the new client starts on a 7-day trial. In the Super Admin, under *Store subscription*, set the
+   Monthly and Yearly prices and your own Razorpay keys, and add the webhook address shown there to your Razorpay
+   account (events `payment.captured` and `order.paid`). The panel warns the owner before the last day; after it, the
+   panel and the owner app lock and the customer app takes no new orders until they renew.
+6. **The owner**, in the panel or the owner app: check the sample **prices**, add the pincodes served, the store's address,
+   the app pages (terms, privacy, about) and their own payment gateway keys. GST is off until the owner enters the GSTIN and
    switches it on.
-6. **Customer app:** see "Clients" in `laundry-user-app/README.md`.
+7. **Customer app:** see "Clients" in `laundry-user-app/README.md`.
 
 Back up every client's `.env`, database and `uploads` folder. Do not run `npm run seed`: it adds test customers and orders.

@@ -255,12 +255,12 @@ export default function HistoryPage() {
             <div className="flex items-center gap-2">
               <button type="button" onClick={() => update({ page: page - 1 > 1 ? page - 1 : '' })} disabled={page <= 1}
                 className="flex items-center gap-1 px-3 py-1.5 text-sm border border-slate-200 rounded-lg bg-white disabled:opacity-40 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60">
-                <TbChevronLeft className="w-4 h-4" aria-hidden="true" />Previous
+                <TbChevronLeft className="rtl:-scale-x-100 w-4 h-4" aria-hidden="true" />Previous
               </button>
               <span className="text-sm text-slate-500">Page {Math.min(page, totalPages)} of {totalPages}</span>
               <button type="button" onClick={() => update({ page: page + 1 })} disabled={page >= totalPages}
                 className="flex items-center gap-1 px-3 py-1.5 text-sm border border-slate-200 rounded-lg bg-white disabled:opacity-40 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60">
-                Next<TbChevronRight className="w-4 h-4" aria-hidden="true" />
+                Next<TbChevronRight className="rtl:-scale-x-100 w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           )}

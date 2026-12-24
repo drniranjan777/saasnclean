@@ -3,6 +3,7 @@ const router = express.Router();
 const bookingController = require('../controllers/booking.controller');
 const { payBooking } = require('../controllers/pickup.controller');
 const { authenticate } = require('../middlewares/auth.middleware');
+const { storeOpen } = require('../middlewares/store-open.middleware');
 const { authorize } = require('../middlewares/role.middleware');
 const { body, query } = require('express-validator');
 const { validate } = require('../middlewares/validation.middleware');
@@ -19,7 +20,7 @@ router.get('/time-slots', [
 ], validate, bookingController.getTimeSlots);
 
 // Booking CRUD
-router.post('/confirm', [
+router.post('/confirm', storeOpen, [
   body('addressId').isUUID().withMessage('Valid address ID is required'),
   body('pickupDate').isDate().withMessage('Valid pickup date is required'),
   body('timeSlotId').isUUID().withMessage('Valid time slot ID is required'),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/utils/format.dart';
 
 /// GET /onboarding/app-config: force update, maintenance mode and support contacts.
 class AppConfig {
@@ -14,6 +15,9 @@ class AppConfig {
     this.supportEmail,
     this.termsUrl,
     this.privacyUrl,
+    this.currencySymbol = '₹',
+    this.onlinePayment = true,
+    this.gateway = 'razorpay',
   });
 
   final String minimumAppVersion;
@@ -23,6 +27,11 @@ class AppConfig {
   final String? supportEmail;
   final String? termsUrl;
   final String? privacyUrl;
+  final String currencySymbol;
+
+  /// Whether customers can pay online now, and with which gateway
+  final bool onlinePayment;
+  final String gateway;
 
   factory AppConfig.fromJson(Map<String, dynamic> json) => AppConfig(
         minimumAppVersion: json['minimumAppVersion'] as String? ?? '1.0.0',
@@ -32,6 +41,10 @@ class AppConfig {
         supportEmail: json['supportEmail'] as String?,
         termsUrl: json['termsUrl'] as String?,
         privacyUrl: json['privacyUrl'] as String?,
+        // Servers from before other countries send none of these
+        currencySymbol: json['currencySymbol'] as String? ?? '₹',
+        onlinePayment: json['payment']?['online'] as bool? ?? true,
+        gateway: json['payment']?['gateway'] as String? ?? 'razorpay',
       );
 }
 
@@ -101,7 +114,11 @@ class AppConfigController extends Notifier<AppConfig?> {
   @override
   AppConfig? build() => null;
 
-  Future<AppConfig> load() async => state = await ref.read(onboardingRepositoryProvider).appConfig();
+  Future<AppConfig> load() async {
+    final config = await ref.read(onboardingRepositoryProvider).appConfig();
+    currencySymbol = config.currencySymbol;
+    return state = config;
+  }
 }
 
 final appConfigProvider = NotifierProvider<AppConfigController, AppConfig?>(AppConfigController.new);

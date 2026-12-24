@@ -19,3 +19,24 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Arabic (right to left): charts, phone numbers and keys keep their own direction */
+[dir='rtl'] .recharts-wrapper,
+[dir='rtl'] kbd {
+  direction: ltr;
+}
+[dir='rtl'] input[type='tel'],
+[dir='rtl'] input[type='email'],
+[dir='rtl'] input[type='password'] {
+  direction: ltr;
+  text-align: right;
+}
+[dir='rtl'] body {
+  font-family: 'Inter', 'Segoe UI', Tahoma, 'Noto Sans Arabic', sans-serif;
+  letter-spacing: 0;
+}
+/* Pieces of one line (name, note, price) stay in Arabic order even when each is written left to right */
+[dir='rtl'] span,
+[dir='rtl'] b {
+  unicode-bidi: isolate;
+}

@@ -1,3 +1,4 @@
+import { ltr, tServer } from '../../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { TbAlertTriangle, TbCheck, TbPrinter, TbTag } from 'react-icons/tb';
@@ -74,7 +75,7 @@ export default function SavedPanel({ order, busy, paperSize, onPaperSize, labelS
         <div className="my-auto text-center">
           <span aria-hidden="true" className="mx-auto w-14 h-14 rounded-full bg-[#CDF2E7] text-primary flex items-center justify-center"><TbCheck className="w-8 h-8" strokeWidth={3} /></span>
           <h2 className="mt-2.5 text-xl font-extrabold tracking-tight text-secondary">Bill saved</h2>
-          <p className="mt-1 text-sm text-slate-700">Order <b className="font-bold text-secondary">#{booking.orderNumber}</b>{invoiceNumber ? <> · Invoice <b className="font-bold text-secondary">{invoiceNumber}</b></> : null}</p>
+          <p className="mt-1 text-sm text-slate-700">Order <b className="font-bold text-secondary">{ltr(`#${booking.orderNumber}`)}</b>{invoiceNumber ? <> · Invoice <b className="font-bold text-secondary">{invoiceNumber}</b></> : null}</p>
           <p className="text-[13px] text-slate-700">{booking.customerName} · {countOf(order.count, 'garment')}</p>
           <p className="mt-2.5 text-2xl font-bold text-secondary tabular-nums">{money(paise(booking.total))}</p>
           {due > 0 ? (
@@ -82,7 +83,7 @@ export default function SavedPanel({ order, busy, paperSize, onPaperSize, labelS
               {Number(payment.amountPaid) > 0 ? `${money(paise(payment.amountPaid))} received · ` : ''}{money(paise(due))} due
             </p>
           ) : (
-            <p className="mt-2 inline-block px-3 py-1 rounded-full bg-[#CDF2E7] text-primary-dark text-[13px] font-semibold">Paid{booking.paymentMethodDetail ? ` · ${booking.paymentMethodDetail}` : ''}</p>
+            <p className="mt-2 inline-block px-3 py-1 rounded-full bg-[#CDF2E7] text-primary-dark text-[13px] font-semibold">Paid{booking.paymentMethodDetail ? ` · ${tServer(booking.paymentMethodDetail)}` : ''}</p>
           )}
         </div>
         {order.tagNote && <Warning>{order.tagNote}</Warning>}
@@ -92,7 +93,7 @@ export default function SavedPanel({ order, busy, paperSize, onPaperSize, labelS
             <ul className="max-h-40 overflow-y-auto divide-y divide-slate-100 px-3 text-sm [scrollbar-width:thin]">
               {order.garments.map(g => (
                 <li key={g.id} className="py-1.5 flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 truncate text-slate-700">{[g.name, g.color].filter(Boolean).join(' · ')}</span>
+                  <span className="min-w-0 truncate text-slate-700">{[g.name, tServer(g.color)].filter(Boolean).join(' · ')}</span>
                   <span className="flex-shrink-0 font-semibold text-secondary tabular-nums">{g.tagNumber}</span>
                 </li>
               ))}

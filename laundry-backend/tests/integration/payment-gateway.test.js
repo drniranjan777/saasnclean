@@ -63,7 +63,8 @@ test('the owner saves keys, and the secrets never come back', async () => {
   expect(view.body.data.razorpay.environments.test.secrets.keySecret.set).toBe(true);
   expect(view.body.data.razorpay.webhookUrl).toMatch(/\/api\/v1\/payments\/razorpay\/webhook$/);
   expect(JSON.stringify([res.body, view.body])).not.toMatch(/jest-secret|jest-hook/);
-  expect(Object.keys(view.body.data).sort()).toEqual(['encryptionKeySet', 'razorpay']); // nothing about SMS
+  expect(Object.keys(view.body.data).sort()).toEqual(['country', 'encryptionKeySet', 'gateways', 'razorpay']); // nothing about SMS
+  expect(view.body.data.gateways.map((g) => g.provider)).toEqual(['razorpay']); // the gateways of India
 });
 
 test('live mode cannot be switched on without a passing test', async () => {

@@ -62,6 +62,13 @@ final sessionEndedProvider = Provider<StreamController<String>>((ref) {
   return c;
 });
 
+/// The server refused a request because the business's subscription has ended (session/subscription.dart asks again).
+final subscriptionEndedProvider = Provider<StreamController<void>>((ref) {
+  final c = StreamController<void>.broadcast();
+  ref.onDispose(c.close);
+  return c;
+});
+
 /// The store sent with every request (X-Location-Id); null = all stores. Kept by the store scope (store_scope.dart).
 class ActiveStore {
   String? id;
@@ -73,6 +80,7 @@ final apiProvider = Provider<Api>((ref) => Api(
       tokens: ref.watch(tokenStorageProvider),
       store: ref.watch(activeStoreProvider),
       onEnded: (why) => ref.read(sessionEndedProvider).add(why),
+      onLocked: () => ref.read(subscriptionEndedProvider).add(null),
     ));
 
 // Answers given when the account may no longer use the app at all (anything else with 403 is one refused step)
@@ -80,7 +88,7 @@ final _ended = RegExp('account has been blocked|not linked to a location|locatio
 
 /// Small typed front of dio for the store API. Every call returns the envelope or throws [ApiException].
 class Api {
-  Api({required TokenStorage tokens, required ActiveStore store, required void Function(String) onEnded, Dio? dio})
+  Api({required TokenStorage tokens, required ActiveStore store, required void Function(String) onEnded, void Function()? onLocked, Dio? dio})
       : dio = dio ??
             Dio(BaseOptions(
               baseUrl: Server.apiBaseUrl,
@@ -88,7 +96,7 @@ class Api {
               receiveTimeout: const Duration(seconds: 30),
               contentType: Headers.jsonContentType,
             )) {
-    this.dio.interceptors.add(_AuthInterceptor(this.dio, tokens, store, onEnded));
+    this.dio.interceptors.add(_AuthInterceptor(this.dio, tokens, store, onEnded, onLocked));
   }
 
   final Dio dio;
@@ -117,12 +125,13 @@ class Api {
 /// Adds the token and the store, and on a 401 refreshes the token once and retries. Queued, so parallel requests that
 /// all get 401 share a single refresh.
 class _AuthInterceptor extends QueuedInterceptor {
-  _AuthInterceptor(this.dio, this.tokens, this.store, this.onEnded);
+  _AuthInterceptor(this.dio, this.tokens, this.store, this.onEnded, this.onLocked);
 
   final Dio dio;
   final TokenStorage tokens;
   final ActiveStore store;
   final void Function(String) onEnded;
+  final void Function()? onLocked;
 
   bool _signIn(RequestOptions o) => o.path.endsWith('/admin/login');
 
@@ -145,6 +154,7 @@ class _AuthInterceptor extends QueuedInterceptor {
     if (_signIn(o)) return handler.next(err);
     // A late answer from the company signed out of: it says nothing about this session, and must not get its token
     if (o.baseUrl != Server.apiBaseUrl) return handler.next(err);
+    if (status == 402) onLocked?.call();
     if (status == 403) {
       final data = err.response?.data;
       final message = data is Map ? str(data['message']) : '';

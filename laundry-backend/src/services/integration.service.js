@@ -16,6 +16,17 @@ const PROVIDERS = {
     config: ['keyId', 'currency'],
     environments: ['test', 'live'],
   },
+  // Gateways with a payment page of their own (services/gateways.js); offered by country (config/countries.js)
+  stripe: { secrets: ['secretKey'], config: [], environments: ['test', 'live'] },
+  paypal: { secrets: ['clientSecret'], config: ['clientId'], environments: ['test', 'live'] },
+  paytabs: { secrets: ['serverKey'], config: ['profileId'], environments: ['test', 'live'] },
+  telr: { secrets: ['authKey', 'apiKey'], config: ['storeId'], environments: ['test', 'live'] },
+  // Our account, for the business's subscription (Super Admin only; the owner never sees it)
+  platform_razorpay: {
+    secrets: ['keySecret', 'webhookSecret'],
+    config: ['keyId'],
+    environments: ['test', 'live'],
+  },
   twilio: {
     secrets: ['authToken'],
     config: ['accountSid', 'verifyServiceSid', 'defaultCountryCode', 'resendCooldownSeconds', 'maxAttempts', 'testPhone'],
@@ -296,7 +307,7 @@ const startIntegrationRefresh = () => {
 };
 
 module.exports = {
-  PROVIDERS, encrypt, decrypt, mask, getRow, publicView, saveIntegration, markTested,
+  PROVIDERS, encrypt, decrypt, mask, getRow, secretsOf, publicView, saveIntegration, markTested,
   razorpayCredentials, twilioCredentials, bulkSmsCredentials, envBulkSms, applyRuntimeConfig, activeTwilio, activeBulkSms, bulkSmsSource,
   razorpaySource, startIntegrationRefresh, integrationError,
 };

@@ -1,5 +1,9 @@
 import axios from 'axios';
 import { apiBase, STORE_COMPANY } from './company';
+import { tReport } from '../i18n';
+
+/** Window event: the server refused a request because the business's subscription has ended */
+export const SUBSCRIPTION_ENDED = 'store-subscription-ended';
 
 // Store picked in the header's location switcher (admins only; managers are fixed to theirs). Each tab keeps its own
 // pick in sessionStorage ('' for "All locations"); localStorage holds the last pick made in any tab, only as the
@@ -81,10 +85,12 @@ export const noteSignOut = (reason) => {
 };
 
 api.interceptors.response.use(
-  (response) => response.data,
+  // Reports are written by the server: shown in the panel's language
+  (response) => (/\/admin\/reports/.test(response.config?.url || '') ? tReport(response.data) : response.data),
   (error) => {
     const status = error.response?.status;
     const signIn = String(error.config?.url || '').endsWith('/admin/login');
+    if (status === 402) window.dispatchEvent(new Event(SUBSCRIPTION_ENDED)); // context/SubscriptionContext.jsx shows the lock
     if (status === 401 && !signIn) {
       // Only a session that existed can "end"; a 401 with no token is just not signed in yet
       if (localStorage.getItem('admin_token')) noteSignOut('Your session ended. Please sign in again.');

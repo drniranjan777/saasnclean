@@ -79,7 +79,12 @@ class SessionController extends Notifier<Session> {
       await saveCompany(prefs, company);
     }
     await prefs.setString(_key, jsonEncode(user.json));
+    await prefs.remove('owner_locked'); // said of the store signed in to before
     _lastCheck = DateTime.now();
+    // The store's currency and clock, before the first page shows a price
+    try {
+      useCountry(asMap((await ref.read(apiProvider).get('/admin/store-subscription')).map['country']));
+    } catch (_) {/* an older server: India */}
     state = Session(user: user);
   }
 

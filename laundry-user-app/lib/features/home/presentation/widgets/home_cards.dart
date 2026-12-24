@@ -319,7 +319,7 @@ class WalletMemberStrip extends ConsumerWidget {
               child: _MiniCard(
                 icon: const TintIcon(Icons.account_balance_wallet_rounded, size: 40),
                 label: 'Wallet',
-                value: balance == null ? '₹ —' : rupees(balance),
+                value: balance == null ? '${currencySymbol.trim()} —' : rupees(balance),
                 onTap: () => open('/wallet'),
                 trailing: IconButton(
                   tooltip: 'Add money',

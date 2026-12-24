@@ -1,3 +1,4 @@
+const { TIME_ZONE } = require('../config/store-time');
 const { fn, col, Op } = require('sequelize');
 const { Booking, TimeSlot } = require('../models/booking.model');
 const { LocationTimeSlot } = require('../models/location.model');
@@ -16,7 +17,7 @@ const { loadStaffCard } = require('../services/order-card.service');
 
 const STATUSES = Object.values(ORDER_STATUS);
 const label = (status) => (status || '').replace(/_/g, ' ');
-const when = (d) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+const when = (d) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: TIME_ZONE });
 
 const cleanName = (value) => (typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '');
 const cleanText = (value) => (typeof value === 'string' ? value.trim() : '');
@@ -308,7 +309,7 @@ const orderSummary = async (req, res, next) => {
 
 // ===== Edit an order's dates (the order card's pencil) =====
 
-const INDIA_TZ = 'Asia/Kolkata';
+const INDIA_TZ = TIME_ZONE;
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const BEFORE_PICKUP = ['pending', 'confirmed', 'pickup_scheduled']; // an app order not picked up yet
 const FINISHED = ['delivered', 'collected', 'cancelled'];

@@ -9,15 +9,16 @@ const paymentError = (statusCode, message) => {
   return error;
 };
 
-const assertConfigured = () => {
-  if (!paymentConfig.key || !paymentConfig.secret) {
+// creds: another account's { key, secret } (our own, for the business's subscription). Default: the business's.
+const assertConfigured = (creds = paymentConfig) => {
+  if (!creds.key || !creds.secret) {
     throw paymentError(503, 'Online payments are not available right now');
   }
 };
 
-const razorpayRequest = async (method, path, body) => {
-  assertConfigured();
-  const auth = Buffer.from(`${paymentConfig.key}:${paymentConfig.secret}`).toString('base64');
+const razorpayRequest = async (method, path, body, creds = paymentConfig) => {
+  assertConfigured(creds);
+  const auth = Buffer.from(`${creds.key}:${creds.secret}`).toString('base64');
 
   let response;
   try {
@@ -42,30 +43,31 @@ const razorpayRequest = async (method, path, body) => {
  * Create a Razorpay order. `amount` is in rupees; notes are set by the server
  * and returned untouched by Razorpay, so they can be trusted on verification.
  */
-const createOrder = async ({ amount, receipt, notes }) => {
+const createOrder = async ({ amount, receipt, notes, currency = paymentConfig.currency, creds = paymentConfig }) => {
   const order = await razorpayRequest('POST', '/orders', {
     amount: toPaise(amount),
-    currency: paymentConfig.currency,
+    currency,
     receipt: String(receipt).slice(0, 40),
     notes,
-  });
+  }, creds);
   return {
     orderId: order.id,
     amount: order.amount,
     currency: order.currency,
-    key: paymentConfig.key,
+    key: creds.key,
   };
 };
 
-const fetchOrder = (orderId) => razorpayRequest('GET', `/orders/${encodeURIComponent(orderId)}`);
+const fetchOrder = (orderId, creds) => razorpayRequest('GET', `/orders/${encodeURIComponent(orderId)}`, undefined, creds);
+const fetchOrderPayments = async (orderId, creds) => (await razorpayRequest('GET', `/orders/${encodeURIComponent(orderId)}/payments`, undefined, creds)).items || [];
 
 /**
  * Check the signature Razorpay Checkout returns after a successful payment.
  */
-const verifySignature = ({ orderId, paymentId, signature }) => {
-  assertConfigured();
+const verifySignature = ({ orderId, paymentId, signature }, creds = paymentConfig) => {
+  assertConfigured(creds);
   const expected = crypto
-    .createHmac('sha256', paymentConfig.secret)
+    .createHmac('sha256', creds.secret)
     .update(`${orderId}|${paymentId}`)
     .digest('hex');
 
@@ -78,15 +80,15 @@ const verifySignature = ({ orderId, paymentId, signature }) => {
  * Verify a checkout result and return the paid Razorpay order.
  * Throws unless the signature is valid and the order is fully paid.
  */
-const verifyPaidOrder = async ({ razorpayOrderId, razorpayPaymentId, razorpaySignature }) => {
+const verifyPaidOrder = async ({ razorpayOrderId, razorpayPaymentId, razorpaySignature }, creds) => {
   const valid = verifySignature({
     orderId: razorpayOrderId,
     paymentId: razorpayPaymentId,
     signature: razorpaySignature,
-  });
+  }, creds);
   if (!valid) throw paymentError(400, 'Payment verification failed');
 
-  const order = await fetchOrder(razorpayOrderId);
+  const order = await fetchOrder(razorpayOrderId, creds);
   if (order.status !== 'paid' || order.amount_paid < order.amount) {
     throw paymentError(400, 'Payment has not been completed');
   }
@@ -95,4 +97,4 @@ const verifyPaidOrder = async ({ razorpayOrderId, razorpayPaymentId, razorpaySig
 
 const toPaise = (amount) => Math.round(parseFloat(amount) * 100);
 
-module.exports = { createOrder, fetchOrder, verifySignature, verifyPaidOrder, toPaise };
+module.exports = { createOrder, fetchOrder, fetchOrderPayments, verifySignature, verifyPaidOrder, toPaise };

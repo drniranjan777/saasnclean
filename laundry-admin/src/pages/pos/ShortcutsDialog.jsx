@@ -1,3 +1,4 @@
+import { hasUpi } from '../../i18n';
 import { Dialog } from '../../components/OrderWorkflow';
 import { Kbd } from './billParts';
 
@@ -21,7 +22,7 @@ const GROUPS = [
     [['F8'], 'Print the tags'],
   ]],
   ['Payment', [
-    [['Alt + 1 – 4'], 'Cash, UPI, Card, Pay later'],
+    [[hasUpi ? 'Alt + 1 – 4' : 'Alt + 1 – 3'], hasUpi ? 'Cash, UPI, Card, Pay later' : 'Cash, Card, Pay later'],
     [['F9', 'Ctrl + Enter'], 'Pay & print'],
   ]],
   ['After saving', [

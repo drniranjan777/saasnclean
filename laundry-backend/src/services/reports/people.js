@@ -6,6 +6,7 @@
  * the active staff / partners of the store in scope (users.location_id), so someone with nothing to show still
  * appears with zeros.
  */
+const { UTC_OFFSET } = require('../../config/store-time');
 const {
   select, num, money, count, pct, hours, where, NOT_ABANDONED, DUE_AT, CUSTOMER_KEY, capRows,
 } = require('./sql');
@@ -41,7 +42,7 @@ const iso = (v) => (v ? new Date(v).toISOString() : null);
 const historyStart = async () => {
   const [row] = await select(`SELECT ${bucketSql('MIN(e.created_at)', 'day')} AS day FROM booking_events e`);
   return row && row.day
-    ? new Date(`${row.day}T12:00:00+05:30`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: IST })
+    ? new Date(`${row.day}T12:00:00${UTC_OFFSET}`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: IST })
     : null;
 };
 const sum = (rows, key) => rows.reduce((t, r) => t + num(r[key]), 0);

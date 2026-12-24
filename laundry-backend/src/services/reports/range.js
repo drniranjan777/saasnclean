@@ -6,7 +6,7 @@
  * are built in SQL with to_char(col AT TIME ZONE 'Asia/Kolkata', …) and filled in here, so empty days show as 0.
  */
 
-const IST = 'Asia/Kolkata';
+const { TIME_ZONE: IST, UTC_OFFSET } = require('../../config/store-time');
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_DAYS = 1096; // three years
 const DAY_GROUP_LIMIT = 92; // longer ranges than this are grouped by month unless the caller asks for days
@@ -15,17 +15,17 @@ const DAY_GROUP_LIMIT = 92; // longer ranges than this are grouped by month unle
 const istDay = (date = new Date()) => date.toLocaleDateString('en-CA', { timeZone: IST });
 
 /** Start of an India day as a Date */
-const dayStart = (day) => new Date(`${day}T00:00:00+05:30`);
+const dayStart = (day) => new Date(`${day}T00:00:00${UTC_OFFSET}`);
 
 /** Day arithmetic on 'YYYY-MM-DD' (works at India noon, so it never slips a day) */
 const addDays = (day, n) => {
-  const d = new Date(`${day}T12:00:00+05:30`);
+  const d = new Date(`${day}T12:00:00${UTC_OFFSET}`);
   d.setUTCDate(d.getUTCDate() + n);
   return istDay(d);
 };
 
 /** A real calendar day in 'YYYY-MM-DD' form */
-const validDay = (value) => typeof value === 'string' && DAY.test(value) && istDay(new Date(`${value}T12:00:00+05:30`)) === value;
+const validDay = (value) => typeof value === 'string' && DAY.test(value) && istDay(new Date(`${value}T12:00:00${UTC_OFFSET}`)) === value;
 
 const daysBetween = (from, to) => Math.round((dayStart(to) - dayStart(from)) / 86400000) + 1;
 

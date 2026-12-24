@@ -1,3 +1,4 @@
+const { TIME_ZONE } = require('../config/store-time');
 const { Op } = require('sequelize');
 const env = require('../config/env');
 const User = require('../models/user.model');
@@ -66,7 +67,7 @@ const saveOtpSettings = async (req, res, next) => {
     let message = 'Saved';
     if (req.body?.staticOtp !== undefined) {
       message = s.enabled
-        ? `Static OTP ${s.code} is ON for ${s.scope === 'all' ? 'every number' : `${s.phones.length} test number${s.phones.length === 1 ? '' : 's'}`}${s.expiresAt ? `, until ${new Date(s.expiresAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}` : ''}. No SMS is sent to ${s.scope === 'all' ? 'anyone' : 'those numbers'} while it is on.`
+        ? `Static OTP ${s.code} is ON for ${s.scope === 'all' ? 'every number' : `${s.phones.length} test number${s.phones.length === 1 ? '' : 's'}`}${s.expiresAt ? `, until ${new Date(s.expiresAt).toLocaleString('en-IN', { timeZone: TIME_ZONE })}` : ''}. No SMS is sent to ${s.scope === 'all' ? 'anyone' : 'those numbers'} while it is on.`
         : 'Static OTP is OFF. Codes it already issued no longer work.';
     }
     return sendSuccess(res, 200, message, await settingsView());

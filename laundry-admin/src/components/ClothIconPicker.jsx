@@ -1,3 +1,4 @@
+import { tServer } from '../i18n';
 import { useState, useMemo } from 'react';
 import { HiOutlineSearch, HiX } from 'react-icons/hi';
 import { CLOTH_ICONS, ICON_GROUPS, clothIcon } from './clothIcons';
@@ -14,7 +15,7 @@ export default function ClothIconPicker({ value, onChange, autoIcon: AutoIcon, a
 
   const groups = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const matches = CLOTH_ICONS.filter(i => !q || `${i.label} ${i.key} ${i.group}`.toLowerCase().includes(q));
+    const matches = CLOTH_ICONS.filter(i => !q || `${i.label} ${tServer(i.label)} ${i.key} ${i.group}`.toLowerCase().includes(q));
     return ICON_GROUPS.map(g => [g, matches.filter(i => i.group === g)]).filter(([, icons]) => icons.length);
   }, [search]);
 
@@ -27,7 +28,7 @@ export default function ClothIconPicker({ value, onChange, autoIcon: AutoIcon, a
           {Current && <Current className="w-7 h-7" />}
         </div>
         <div className="min-w-0">
-          <p className="text-sm font-medium text-gray-700">{selected ? selected.label : autoLabel}</p>
+          <p className="text-sm font-medium text-gray-700">{selected ? tServer(selected.label) : autoLabel}</p>
           <p className="text-[11px] text-gray-400">{selected ? 'Chosen from the icon library' : 'No icon chosen; shown automatically'}</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
@@ -55,9 +56,9 @@ export default function ClothIconPicker({ value, onChange, autoIcon: AutoIcon, a
             )}
             {groups.map(([group, icons]) => (
               <div key={group}>
-                <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide mb-1.5">{group}</p>
+                <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide mb-1.5">{tServer(group)}</p>
                 <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-8 gap-1.5">
-                  {icons.map(i => <IconButton key={i.key} label={i.label} Icon={i.Icon} active={value === i.key} onClick={() => pick(i.key)} />)}
+                  {icons.map(i => <IconButton key={i.key} label={tServer(i.label)} Icon={i.Icon} active={value === i.key} onClick={() => pick(i.key)} />)}
                 </div>
               </div>
             ))}

@@ -11,7 +11,19 @@ List<Map<String, dynamic>> asList(Object? v) => v is List ? [for (final e in v) 
 int toPaise(Object? v) => (toNum(v) * 100).round();
 double fromPaise(int p) => p / 100;
 
+/// The store's country, as the server says it (session/subscription.dart); India until then.
+String currencySymbol = '₹'; // may end in a space: 'AED '
+String get currencyPrefix => '${currencySymbol.trim()} '; // in front of a field
+String storeOffset = '+05:30';
+bool get inIndiaCountry => currencySymbol == '₹';
+
+void useCountry(Map<String, dynamic> c) {
+  if (str(c['symbol']).isNotEmpty) currencySymbol = str(c['symbol']);
+  if (RegExp(r'^[+-]\d{2}:\d{2}$').hasMatch(str(c['utcOffset']))) storeOffset = str(c['utcOffset']);
+}
+
 String _group(String digits) {
+  if (!inIndiaCountry) return digits.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
   if (digits.length <= 3) return digits;
   final last = digits.substring(digits.length - 3);
   var rest = digits.substring(0, digits.length - 3);
@@ -25,12 +37,15 @@ String _group(String digits) {
 }
 
 /// ₹1,20,580 for whole rupees, ₹141.60 otherwise ([exact]: always two decimals)
-String rupees(Object? value, {bool exact = false}) {
+/// (in the store's currency)
+String rupees(Object? value, {bool exact = false}) => money(value, currencySymbol, exact: exact);
+
+String money(Object? value, String symbol, {bool exact = false}) {
   final p = toPaise(value);
   final a = p.abs();
   final whole = _group('${a ~/ 100}');
   final dec = a % 100;
-  return '${p < 0 ? '−' : ''}₹$whole${exact || dec != 0 ? '.${dec.toString().padLeft(2, '0')}' : ''}';
+  return '${p < 0 ? '−' : ''}$symbol$whole${exact || dec != 0 ? '.${dec.toString().padLeft(2, '0')}' : ''}';
 }
 
 /// ₹1.2L / ₹45K for tight places
@@ -38,9 +53,10 @@ String rupeesShort(Object? value) {
   final n = toNum(value);
   final a = n.abs();
   String f(double x) => x >= 100 || x == x.roundToDouble() ? x.toStringAsFixed(0) : x.toStringAsFixed(1);
-  if (a >= 1e7) return '₹${f(n / 1e7)}Cr';
-  if (a >= 1e5) return '₹${f(n / 1e5)}L';
-  if (a >= 1e4) return '₹${f(n / 1e3)}K';
+  if (inIndiaCountry && a >= 1e7) return '₹${f(n / 1e7)}Cr';
+  if (inIndiaCountry && a >= 1e5) return '₹${f(n / 1e5)}L';
+  if (a >= 1e6) return '$currencySymbol${f(n / 1e6)}M';
+  if (a >= 1e4) return '$currencySymbol${f(n / 1e3)}K';
   return rupees(n.round());
 }
 
@@ -54,16 +70,20 @@ String humanize(Object? v) {
   return s.isEmpty ? '' : s[0].toUpperCase() + s.substring(1);
 }
 
-// ---- Dates. The store works in India time whatever the phone is set to; days are "YYYY-MM-DD" text. ----
-const _ist = Duration(hours: 5, minutes: 30);
+// ---- Dates. The store works in its country's time whatever the phone is set to; days are "YYYY-MM-DD" text. ----
+Duration get _offset {
+  final m = Duration(hours: int.parse(storeOffset.substring(1, 3)), minutes: int.parse(storeOffset.substring(4)));
+  return storeOffset.startsWith('-') ? -m : m;
+}
+
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 String _pad2(int n) => n.toString().padLeft(2, '0');
 
 DateTime? parseDate(Object? v) => v == null || '$v'.isEmpty ? null : DateTime.tryParse('$v');
 
-/// The India wall-clock of a moment (fields only; don't convert it further)
-DateTime inIndia(DateTime d) => d.toUtc().add(_ist);
+/// The store's wall-clock of a moment (fields only; don't convert it further)
+DateTime inIndia(DateTime d) => d.toUtc().add(_offset);
 String dayOf(DateTime d) => '${d.year}-${_pad2(d.month)}-${_pad2(d.day)}';
 String istToday([DateTime? now]) => dayOf(inIndia(now ?? DateTime.now()));
 String istNowTime([DateTime? now]) {

@@ -1,3 +1,4 @@
+import { tServer, hasUpi } from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -366,7 +367,7 @@ export default function GarmentBillingPage() {
             </dl>
             {(invoice?.payments || []).length > 0 && (
               <div className="text-xs text-gray-500 space-y-0.5 mb-3 border-t pt-2">
-                {invoice.payments.map(p => <p key={p.id}>{new Date(p.at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })} · {p.kind === 'refund' ? 'Refund' : label(p.method)} {rupee(p.amount)} · {label(p.source)}{p.reference ? ` · ${p.reference}` : ''}</p>)}
+                {invoice.payments.map(p => <p key={p.id}>{new Date(p.at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })} · {p.kind === 'refund' ? 'Refund' : label(p.method)} {rupee(p.amount)} · {label(p.source)}{p.reference ? ` · ${tServer(p.reference)}` : ''}</p>)}
               </div>
             )}
             {payment.balanceDue > 0 && booking.status !== 'cancelled' && (
@@ -374,7 +375,7 @@ export default function GarmentBillingPage() {
                 <div className="flex gap-2">
                   <input type="number" min="0" step="0.01" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} placeholder={String(payment.balanceDue)} className="w-28 border rounded-lg px-2 py-1.5 text-sm" />
                   <select value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })} className="flex-1 border rounded-lg px-2 py-1.5 text-sm">
-                    <option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank">Bank transfer</option>
+                    <option value="cash">Cash</option>{hasUpi && <option value="upi">UPI</option>}<option value="card">Card</option><option value="bank">Bank transfer</option>
                   </select>
                 </div>
                 {pay.method !== 'cash' && <input value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} placeholder="Transaction reference (required)" className="w-full border rounded-lg px-2 py-1.5 text-sm" />}
@@ -418,7 +419,7 @@ function GarmentRow({ g, services, stages, locked, canEdit, busy, selected, onTo
       onBlur={(e) => onPrice(g, field, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
       className="w-full border rounded px-1.5 py-1 text-right disabled:bg-gray-50" aria-label={`${g.tagNumber} ${field}`} />
   );
-  const details = [g.color, g.brand, g.size, g.fabric, g.condition, g.remarks].filter(Boolean).join(' · ');
+  const details = [tServer(g.color), g.brand, g.size, g.fabric, g.condition, g.remarks].filter(Boolean).join(' · ');
   return (
     <>
       <tr className={selected ? 'bg-primary/5' : ''}>
@@ -495,7 +496,7 @@ function GarmentHistory({ tag, onClose }) {
             {data.events.map(e => (
               <li key={e.id} className="border-l-2 border-primary/40 pl-3">
                 <p className="font-medium text-gray-700">{describe(e)}</p>
-                <p className="text-xs text-gray-400">{new Date(e.created_at || e.createdAt).toLocaleString('en-IN')}{e.actor?.name ? ` · ${e.actor.name}` : ''}{e.note ? ` · ${e.note}` : ''}</p>
+                <p className="text-xs text-gray-400">{new Date(e.created_at || e.createdAt).toLocaleString('en-IN')}{e.actor?.name ? ` · ${e.actor.name}` : ''}{e.note ? ` · ${tServer(e.note)}` : ''}</p>
               </li>
             ))}
           </ol>

@@ -3,14 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/config/env.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/ui_kit.dart';
-import '../../auth/application/session_controller.dart';
-import '../../checkout/data/razorpay_checkout.dart';
+import '../../checkout/data/online_payment.dart';
 import '../data/wallet_repository.dart';
 import '../../../core/theme/brand_text.dart';
 
@@ -67,20 +65,29 @@ class _AddMoneyScreenState extends ConsumerState<AddMoneyScreen> {
     final choice = _choice(packages);
     if (choice == null) {
       final a = _customAmount;
-      return _toast(a != null && a > _maxAmount ? 'You can add up to ${rupees(_maxAmount)} at a time' : 'Enter an amount of at least ₹1');
+      return _toast(a != null && a > _maxAmount ? 'You can add up to ${rupees(_maxAmount)} at a time' : 'Enter an amount of at least ${rupees(1)}');
     }
     FocusScope.of(context).unfocus();
     setState(() => _paying = true);
     final repo = ref.read(walletRepositoryProvider);
     try {
       final order = await repo.createRecharge(amount: _packageId == null ? choice.$1 : null, packageId: _packageId);
-      final user = ref.read(sessionProvider).user;
-      final paid = await RazorpayCheckout().pay(order.payment,
-          description: 'Add ${rupees(order.amountToCredit)} to wallet', name: user?.name, phone: user?.phone, email: user?.email);
-      final result = await repo.addMoney(orderId: paid.orderId, paymentId: paid.paymentId, signature: paid.signature);
+      if (!mounted) return;
+      AddMoneyResult? result;
+      await payOnline(context, ref, order.payment,
+          description: 'Add ${rupees(order.amountToCredit)} to wallet',
+          verify: (r) async => result = await repo.addMoney(orderId: r.orderId, paymentId: r.paymentId, signature: r.signature));
+      // Paid on the gateway's own page: the server has already added the money
+      final done = result ??
+          AddMoneyResult(
+            amountPaid: order.amountToPay,
+            amountCredited: order.amountToCredit,
+            bonus: (order.amountToCredit - order.amountToPay).clamp(0, double.infinity).toDouble(),
+            newBalance: (await repo.summary()).balance,
+          );
       refreshWallet(ref);
       if (!mounted) return;
-      await showModalBottomSheet<void>(context: context, isDismissible: false, builder: (_) => _AddedSheet(result: result));
+      await showModalBottomSheet<void>(context: context, isDismissible: false, builder: (_) => _AddedSheet(result: done));
       if (mounted) context.pop(true);
     } on ApiException catch (e) {
       _toast(e.message);
@@ -95,7 +102,8 @@ class _AddMoneyScreenState extends ConsumerState<AddMoneyScreen> {
     final packages = ref.watch(walletPackagesProvider).value ?? const <WalletPackage>[];
     final balance = ref.watch(walletBalanceProvider).value;
     final choice = _choice(packages);
-    final supported = RazorpayCheckout.isSupported;
+    final problem = ref.watch(onlinePaymentProblemProvider);
+    final supported = problem == null;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Add money')),
@@ -122,7 +130,7 @@ class _AddMoneyScreenState extends ConsumerState<AddMoneyScreen> {
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
             style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
             decoration: InputDecoration(
-              prefixText: '₹ ',
+              prefixText: '${currencySymbol.trim()} ',
               prefixStyle: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700, color: AppColors.text),
               hintText: '0',
             ),
@@ -169,7 +177,7 @@ class _AddMoneyScreenState extends ConsumerState<AddMoneyScreen> {
             const Icon(Icons.lock_outline, size: 16, color: AppColors.textMuted),
             const SizedBox(width: 6),
             Expanded(
-              child: Text('Secure payment by Razorpay: UPI, cards, net banking. Wallet money never expires and is used for orders and memberships.',
+              child: Text('Secure online payment. Wallet money never expires and is used for orders and memberships.',
                   style: text.bodySmall?.copyWith(color: AppColors.textMuted)),
             ),
           ]),
@@ -193,7 +201,7 @@ class _AddMoneyScreenState extends ConsumerState<AddMoneyScreen> {
             if (!supported)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: Text('Adding money works in ${Env.appName} app on your phone.', style: text.bodySmall?.copyWith(color: AppColors.textMuted)),
+                child: Text('Adding money: $problem', style: text.bodySmall?.copyWith(color: AppColors.textMuted)),
               ),
             PrimaryButton(
               label: choice == null ? 'Add money' : 'Pay ${rupees(choice.$1)}',

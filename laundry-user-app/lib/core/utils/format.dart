@@ -1,7 +1,11 @@
 import '../config/env.dart';
 
-/// ₹120 for whole amounts, ₹99.50 otherwise.
-String rupees(num value) => value == value.roundToDouble() ? '₹${value.toInt()}' : '₹${value.toStringAsFixed(2)}';
+/// The store's currency, as /onboarding/app-config says on the splash screen: '₹', 'AED ', '$'…
+String currencySymbol = '₹';
+bool get inIndia => currencySymbol == '₹';
+
+/// ₹120 for whole amounts, ₹99.50 otherwise (in the store's currency).
+String rupees(num value) => value == value.roundToDouble() ? '$currencySymbol${value.toInt()}' : '$currencySymbol${value.toStringAsFixed(2)}';
 
 /// Backend numbers arrive as strings ("120.00") or numbers.
 double toDouble(Object? value) => value is num ? value.toDouble() : double.tryParse('${value ?? ''}') ?? 0;

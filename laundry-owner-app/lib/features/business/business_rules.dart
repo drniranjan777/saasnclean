@@ -10,7 +10,7 @@ int _whole(String s) => _number(s).toInt();
 // ---- Wallet credits ----
 /// What stops a credit or debit, or null. [balance] is only needed (and checked) when taking money back.
 String? walletProblem({required String amount, required String reason, bool debit = false, double? balance}) {
-  if (toPaise(amount) <= 0) return 'Enter an amount above ₹0';
+  if (toPaise(amount) <= 0) return 'Enter an amount above ${currencySymbol}0';
   if (reason.trim().isEmpty) return 'Enter a reason';
   if (debit && balance != null && toPaise(amount) > toPaise(balance)) return 'The wallet only has ${rupees(balance)}';
   return null;
@@ -49,7 +49,7 @@ String planPeriod(Map<String, dynamic> plan) => switch (str(plan['durationType']
 
 String? planProblem({required String name, required String price, required String durationType, required String days, required String discount}) {
   if (name.trim().isEmpty) return 'Enter a plan name';
-  if (toPaise(price) <= 0) return 'Enter a price above ₹0';
+  if (toPaise(price) <= 0) return 'Enter a price above ${currencySymbol}0';
   if (durationType == 'days' && _whole(days) < 1) return 'Enter how many days the plan lasts';
   if (_number(discount) > 100) return "The discount can't be more than 100%";
   return null;
@@ -119,7 +119,7 @@ Map<String, dynamic> promoBody(Map<String, String> f, {required bool newUsersOnl
 }
 
 /// The last second of a day in India, as the API takes moments
-String endOfDay(String day) => DateTime.parse('${day}T23:59:59+05:30').toUtc().toIso8601String();
+String endOfDay(String day) => DateTime.parse('${day}T23:59:59$storeOffset').toUtc().toIso8601String();
 
 // ---- Serviceable pincodes ----
 String? pincodeProblem({required String pincode, required String city, required String storeId, required String days, required String minOrder}) {
@@ -127,7 +127,7 @@ String? pincodeProblem({required String pincode, required String city, required 
   if (city.trim().isEmpty) return 'Enter the city';
   if (storeId.isEmpty) return 'Choose the store that serves this pincode';
   if (days.isNotEmpty && _whole(days) < 1) return 'Delivery takes at least 1 day';
-  if (minOrder.isNotEmpty && _number(minOrder) <= 0) return 'The minimum order must be above ₹0';
+  if (minOrder.isNotEmpty && _number(minOrder) <= 0) return 'The minimum order must be above ${currencySymbol}0';
   return null;
 }
 

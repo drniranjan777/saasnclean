@@ -1,5 +1,6 @@
 // Reports: how a figure is shown, by the `format` the API gives it (see the report contract in
 // laundry-backend/docs/ENHANCEMENT-DELIVERABLES.md §25). Every date and time is India time.
+import { ltr, isArabic } from '../../i18n';
 import { rupee } from '../../utils/billing';
 import { statusLabel } from '../../utils/orderStatus';
 import { formatPhone } from '../orders/helpers';
@@ -20,7 +21,7 @@ const oneDecimal = (n) => (Math.round(n * 10) / 10).toLocaleString('en-IN', { ma
 
 /** ₹1,23,456.00 */
 /** ₹1,234.50; a minus sits before the ₹ (−₹2,500.00), not inside it */
-export const fmtMoney = (v) => { const n = asNumber(v); return n < 0 ? `-${rupee(-n)}` : rupee(n); };
+export const fmtMoney = (v) => { const n = asNumber(v); return n < 0 ? ltr(`-${rupee(-n)}`) : rupee(n); };
 /** 1,23,456 */
 export const fmtCount = (v) => asNumber(v).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 /** 82.5% */
@@ -58,6 +59,7 @@ const TIME = new Intl.DateTimeFormat('en-US', { timeZone: IST, hour: 'numeric', 
 export const fmtTime = (v) => {
   const d = asDate(v);
   if (!valid(d)) return String(v);
+  if (isArabic) return d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: IST });
   const p = Object.fromEntries(TIME.formatToParts(d).map(x => [x.type, x.value]));
   return `${p.hour}:${p.minute} ${String(p.dayPeriod || '').toUpperCase()}`.trim();
 };

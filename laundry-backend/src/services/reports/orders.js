@@ -7,6 +7,7 @@
  * Shapes follow the report contract (docs/ENHANCEMENT-DELIVERABLES.md §25). Every period filter uses India days
  * through where()/bucketSql(); the only SQL pieces built in code are fixed fragments, never user input.
  */
+const { UTC_OFFSET } = require('../../config/store-time');
 const { bucketSql, fillSeries, IST } = require('./range');
 const {
   select, money, count, pct, hours, where, NOT_ABANDONED, DUE_AT, CANCEL_AT, capRows,
@@ -51,7 +52,7 @@ const short = (text, max = 40) => (text.length > max ? `${text.slice(0, max - 1)
 const col = (key, label, format) => ({ key, label, format });
 const kpi = (key, label, value, format, extra = {}) => ({ key, label, value, format, ...extra });
 const periodLabel = (group) => (group === 'month' ? 'Month' : 'Day');
-const prettyDay = (day) => new Date(`${day}T12:00:00+05:30`)
+const prettyDay = (day) => new Date(`${day}T12:00:00${UTC_OFFSET}`)
   .toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: IST });
 
 /** Sums the numeric columns of rows into a totals row whose first column reads 'Total' (null for an empty table) */

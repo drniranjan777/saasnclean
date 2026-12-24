@@ -31,6 +31,9 @@ app.use(cors({
 // Razorpay webhooks: the signature is computed over the raw body, so this route reads it before the JSON parser
 app.post('/api/v1/payments/razorpay/webhook', express.raw({ type: '*/*', limit: '1mb' }), require('./controllers/webhook.controller').razorpayWebhook);
 
+// Our own Razorpay account: the business's subscription
+app.post('/api/v1/payments/platform/webhook', express.raw({ type: '*/*', limit: '1mb' }), require('./controllers/store-account.controller').webhook);
+
 // Body parsers
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
@@ -50,7 +53,7 @@ app.get('/health', (req, res) => {
 });
 
 // API routes
-app.use('/api/v1', routes);
+app.use('/api/v1', require('./middlewares/store-currency.middleware').storeCurrency, routes);
 
 // 404 handler
 app.use(notFoundHandler);

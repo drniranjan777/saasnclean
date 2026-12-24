@@ -52,7 +52,7 @@ class PriceBox extends StatelessWidget {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'))],
             style: context.text.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
-            decoration: InputDecoration(prefixText: '₹ ', hintText: str(usual).isEmpty ? null : plainPrice(usual), fillColor: enabled ? Colors.white : AppColors.bg),
+            decoration: InputDecoration(prefixText: currencyPrefix, hintText: str(usual).isEmpty ? null : plainPrice(usual), fillColor: enabled ? Colors.white : AppColors.bg),
           ),
         ),
       );

@@ -18,9 +18,16 @@ describe('new-client.js', () => {
 
   test.each([
     ['name', undefined], ['code', 'a b'], ['api', 'http://fresh.example.com'], ['api', 'https://fresh.example.com/api/v1'], ['panel', 'panel'],
-    ['port', '80'], ['owner', 'nobody'], ['super', 'owner@FRESH.example'], ['phone', '12345'], ['db-name', 'x"; DROP'], ['tag', 'too long'],
+    ['port', '80'], ['owner', 'nobody'], ['super', 'owner@FRESH.example'], ['phone', '12345'], ['db-name', 'x"; DROP'], ['tag', 'too long'], ['country', 'XX'],
   ])('refuses a wrong --%s (%s)', (key, value) => {
     expect(() => settingsFor({ ...good, [key]: value }, 'pw')).toThrow(`--${key === 'super' ? 'owner' : key}`);
+  });
+
+  test('a client in the UAE keeps its own country and phone number', () => {
+    expect(settingsFor(good, 'pw').STORE_COUNTRY).toBe('IN');
+    expect(settingsFor({ ...good, country: 'ae', phone: '+971 50 123 4567' }, 'pw')).toMatchObject({ STORE_COUNTRY: 'AE', SUPPORT_PHONE: '+971501234567' });
+    expect(() => settingsFor({ ...good, country: 'AE' }, 'pw')).not.toThrow(); // +91… is a full number too
+    expect(() => settingsFor({ ...good, country: 'AE', phone: '0501234567' }, 'pw')).toThrow('--phone');
   });
 
   test('refuses unknown and empty flags', () => {

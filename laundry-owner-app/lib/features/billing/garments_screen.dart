@@ -156,7 +156,7 @@ class _GarmentsScreenState extends ConsumerState<GarmentsScreen> {
         if (item == null) AppField(label: 'Or a custom garment', hint: 'e.g. Silk saree', maxLength: 120, onChanged: (v) => name = v),
         AppDropdown<String>(label: 'Service', value: service, options: services, onChanged: (v) => set(() => service = v ?? '')),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(child: AppField(label: 'Price each', kind: FieldKind.number, prefix: '₹ ', hint: item == null ? '0' : 'Store price', onChanged: (v) => price = v)),
+          Expanded(child: AppField(label: 'Price each', kind: FieldKind.number, prefix: currencyPrefix, hint: item == null ? '0' : 'Store price', onChanged: (v) => price = v)),
           const SizedBox(width: 12),
           Stepper2(value: qty, min: 1, max: 50, onChanged: (v) => set(() => qty = v)),
         ]),
@@ -183,7 +183,7 @@ class _GarmentsScreenState extends ConsumerState<GarmentsScreen> {
       action: 'Record payment',
       problem: () => toPaise(amount) <= 0 ? 'Enter an amount.' : (method != 'cash' && reference.trim().isEmpty ? 'Enter the transaction reference.' : null),
       fields: (c, set) => [
-        AppField(label: 'Amount', initial: amount, kind: FieldKind.number, prefix: '₹ ', onChanged: (v) => amount = v),
+        AppField(label: 'Amount', initial: amount, kind: FieldKind.number, prefix: currencyPrefix, onChanged: (v) => amount = v),
         Labeled('Paid by', Segmented<String>(value: method, options: const {'cash': 'Cash', 'upi': 'UPI', 'card': 'Card', 'bank': 'Bank'}, onChanged: (v) => set(() => method = v))),
         if (method != 'cash') AppField(label: 'Transaction reference', initial: reference, maxLength: 60, helper: 'At least 4 characters.', onChanged: (v) => reference = v),
       ],
@@ -343,7 +343,7 @@ class _GarmentsScreenState extends ConsumerState<GarmentsScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(children: [
                   Expanded(child: Text('Order discount', style: t.bodyMedium?.copyWith(color: AppColors.muted))),
-                  SizedBox(width: 120, child: AppField(label: '', controller: _discount, kind: FieldKind.number, prefix: '₹ ', hint: '0')),
+                  SizedBox(width: 120, child: AppField(label: '', controller: _discount, kind: FieldKind.number, prefix: currencyPrefix, hint: '0')),
                 ]),
               )
             else if (toNum(b['discount']) > 0)

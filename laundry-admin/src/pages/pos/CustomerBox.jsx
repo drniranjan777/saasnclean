@@ -1,3 +1,4 @@
+import { ltr } from '../../i18n';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { TbSearch, TbUserPlus } from 'react-icons/tb';
 import api from '../../api/axios';
@@ -16,8 +17,8 @@ const allDigits = (text) => {
 /** What may stay in the phone box: digits, at most 10; a pasted +91… or 0… number loses its prefix */
 export const phoneDigits = (text) => allDigits(text).slice(0, 10);
 const complete = (c) => Boolean(c.name.trim()) && /^\d{10}$/.test(c.phone);
-const spaced = (phone) => `+91 ${phone.slice(0, 5)} ${phone.slice(5)}`;
-const masked = (phone) => `+91 ••••• ${phone.slice(5)}`;
+const spaced = (phone) => ltr(`+91 ${phone.slice(0, 5)} ${phone.slice(5)}`);
+const masked = (phone) => ltr(`+91 ••••• ${phone.slice(5)}`);
 
 /**
  * Whose bill it is. Without a customer: a search box over app customers and earlier walk-ins; a new number or name

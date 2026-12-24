@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const walletController = require('../controllers/wallet.controller');
 const { authenticate } = require('../middlewares/auth.middleware');
+const { storeOpen } = require('../middlewares/store-open.middleware');
 const { authorize } = require('../middlewares/role.middleware');
 const { body, query } = require('express-validator');
 const { validate } = require('../middlewares/validation.middleware');
@@ -13,7 +14,7 @@ router.get('/', walletController.getWallet);
 router.get('/transactions', walletController.getTransactions);
 router.get('/packages', walletController.getPackages);
 
-router.post('/create-order', [
+router.post('/create-order', storeOpen, [
   body('amount').if(body('packageId').not().exists()).isFloat({ min: 1 }).withMessage('Amount must be at least ₹1'),
   body('packageId').optional().isUUID().withMessage('Invalid package ID'),
 ], validate, walletController.createRechargeOrder);

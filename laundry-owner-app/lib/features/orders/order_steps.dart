@@ -254,7 +254,7 @@ Future<bool> _deliver(BuildContext context, WidgetRef ref, Order o) {
       if (due > 0) SwitchRow(title: 'Cash received ${rupees(due)}', subtitle: 'Turn on when the customer paid now', value: cash, onChanged: (v) => set(() => cash = v)),
     ],
     onSave: () async {
-      final at = touched ? DateTime.parse('${day}T$time:00+05:30') : DateTime.now();
+      final at = touched ? DateTime.parse('${day}T$time:00$storeOffset') : DateTime.now();
       final r = await ref.read(apiProvider).post('/admin/bookings/${o['id']}/deliver', {
         'receiverName': receiver.trim(),
         'deliveredAt': at.toUtc().toIso8601String(),

@@ -5,10 +5,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app.dart';
 import 'core/session/company.dart';
 import 'core/session/session.dart';
+import 'core/session/subscription.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
+  restoreCountry(savedCountry(prefs));
   if (savedCompany(prefs) case final c?) useCompany(c);
   runApp(ProviderScope(
     overrides: [prefsProvider.overrideWithValue(prefs)],

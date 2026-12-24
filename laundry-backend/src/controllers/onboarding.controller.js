@@ -1,4 +1,6 @@
 const { sendSuccess } = require('../utils/response');
+const storeAccount = require('../services/store-account.service');
+const checkout = require('../services/gateway-checkout.service');
 const OnboardingSlide = require('../models/onboarding.model');
 
 /**
@@ -17,6 +19,11 @@ const getSlides = async (req, res, next) => {
   } catch (error) {
     next(error);
   }
+};
+
+const storeConfig = async () => {
+  const { code, currency, symbol } = storeAccount.countryView(await storeAccount.readAccount());
+  return { country: code, currency, currencySymbol: symbol, payment: await checkout.publicGateway() };
 };
 
 /**
@@ -39,6 +46,8 @@ const getAppConfig = async (req, res, next) => {
       supportEmail: own(process.env.SUPPORT_EMAIL, 'support@tallygen.com'),
       termsUrl: own(process.env.TERMS_URL, 'https://istreecare.com/terms'),
       privacyUrl: own(process.env.PRIVACY_URL, 'https://istreecare.com/privacy'),
+      // Prices and online payment follow the business's country and the gateway its owner connected
+      ...await storeConfig(),
     };
 
     return sendSuccess(res, 200, 'App config fetched', config);

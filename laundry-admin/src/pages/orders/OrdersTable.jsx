@@ -1,3 +1,4 @@
+import { ltr } from '../../i18n';
 import { statusLabel, statusBadge, rupees, formatDate, paymentPill } from '../../utils/orderStatus';
 import { formatPhone, pieceCount, timeAgo, isUnbilled, initials, avatarTone } from './helpers';
 import { ActionButton, orderActions } from './OrderCard';
@@ -53,7 +54,7 @@ export default function OrdersTable({ bookings, now, isAdmin, role, isManager, s
               return (
                 <tr key={b.id} className={`hover:bg-slate-50/70 ${busy ? 'opacity-60' : ''}`} aria-busy={busy || undefined}>
                   <td className="px-3 xl:px-4 py-3">
-                    <button type="button" onClick={() => onDetails(b)} className="font-bold text-secondary hover:underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">#{b.orderNumber}</button>
+                    <button type="button" onClick={() => onDetails(b)} className="font-bold text-secondary hover:underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">{ltr(`#${b.orderNumber}`)}</button>
                   </td>
                   <td className="px-3 xl:px-4 py-3">
                     <button type="button" onClick={() => onDetails(b)} className="flex items-center gap-2.5 text-left rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 group">

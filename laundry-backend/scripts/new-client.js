@@ -7,6 +7,8 @@
  *     --phone 9812345678 --email help@freshwash.com
  *
  * Optional: --db-host localhost --db-port 5432 --db-user postgres --db-name laundry_freshwash --tag FW --tagline "…"
+ *           --country AE (IN unless given: decides the currency, the payment gateways offered and Arabic)
+ * The new client starts on a 7-day trial; set the Monthly and Yearly prices in the Super Admin.
  * The database password is asked for, or read from the DB_PASSWORD environment variable.
  *
  * It never touches an existing .env or a database that already has tables. If it stops half way, correct the
@@ -20,8 +22,10 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 const ENV_FILE = path.join(ROOT, '.env');
-const FLAGS = ['code', 'name', 'api', 'panel', 'port', 'owner', 'super', 'phone', 'email', 'tag', 'tagline', 'db-host', 'db-port', 'db-user', 'db-name'];
+const FLAGS = ['code', 'name', 'api', 'panel', 'port', 'owner', 'super', 'phone', 'email', 'tag', 'tagline', 'country', 'db-host', 'db-port', 'db-user', 'db-name'];
 const LOCAL = /^(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+)$/;
+
+const { COUNTRIES } = require('../src/config/countries');
 
 class Problem extends Error {}
 
@@ -56,8 +60,14 @@ const settingsFor = (a, dbPassword) => {
   if (!/^[A-Z0-9]{3,20}$/.test(code)) throw new Problem('--code is 3 to 20 letters and digits');
   for (const k of ['owner', 'super', 'email']) if (!/^[^\s@'"\\]+@[^\s@'"\\]+\.[^\s@'"\\]+$/.test(a[k])) throw new Problem(`--${k} is not a valid email`);
   if (a.owner.toLowerCase() === a.super.toLowerCase()) throw new Problem('--owner and --super must be different emails');
-  const phone = a.phone.replace(/[\s-]/g, '').replace(/^\+?91(?=\d{10}$)/, '');
-  if (!/^[6-9]\d{9}$/.test(phone)) throw new Problem('--phone is a 10-digit mobile number');
+  const country = (a.country || 'IN').toUpperCase();
+  if (!COUNTRIES[country]) throw new Problem(`--country is one of: ${Object.keys(COUNTRIES).join(', ')}`);
+  let phone = a.phone.replace(/[\s()-]/g, '');
+  if (country === 'IN') {
+    phone = phone.replace(/^\+?91(?=\d{10}$)/, '');
+    if (!/^[6-9]\d{9}$/.test(phone)) throw new Problem('--phone is a 10-digit mobile number');
+    phone = `+91${phone}`;
+  } else if (!/^\+[1-9]\d{7,14}$/.test(phone)) throw new Problem('--phone is the full number with + and the country code');
   const port = Number(a.port);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Problem('--port is a number from 1024 to 65535');
   const dbName = a['db-name'] || `laundry_${code.toLowerCase()}`;
@@ -72,7 +82,7 @@ const settingsFor = (a, dbPassword) => {
     JWT_SECRET: hex(48), JWT_EXPIRES_IN: '7d', JWT_REFRESH_SECRET: hex(48), JWT_REFRESH_EXPIRES_IN: '30d', SETTINGS_ENCRYPTION_KEY: hex(32),
     ADMIN_EMAIL: a.owner.toLowerCase(), ADMIN_PASSWORD: hex(8), SUPERADMIN_EMAIL: a.super.toLowerCase(), SUPERADMIN_PASSWORD: hex(12),
     APP_NAME: a.name, APP_TAGLINE: a.tagline || 'Laundry, picked up and delivered', TAG_BRAND: tag,
-    SUPPORT_PHONE: `+91${phone}`, SUPPORT_EMAIL: a.email,
+    SUPPORT_PHONE: phone, STORE_COUNTRY: country, SUPPORT_EMAIL: a.email,
     SMS_HOURLY_LIMIT: '300', SMS_DAILY_LIMIT: '2000',
   };
 };
@@ -153,6 +163,7 @@ const main = async () => {
   step("Owner's sign-in", ['scripts/create-admin.js'], env);
   step('Super Admin', ['scripts/create-superadmin.js'], env);
   step('Starting data', ['scripts/starter-data.js'], env);
+  step('Country and 7-day trial', ['scripts/start-trial.js'], env);
 
   const code = args.code?.toUpperCase() || '<CODE>';
   console.log(`
@@ -162,9 +173,10 @@ Next:
  1. Start it with your process manager: node server.js   (port ${env.PORT})
  2. Point ${env.PUBLIC_BASE_URL} at that port in nginx, with https
  3. In laundry-directory:  node client.js add ${code} "${env.APP_NAME}" ${env.PUBLIC_BASE_URL}/api/v1
- 4. Super Admin: set the SMS provider. Until then customers get no OTP
+ 4. Super Admin: set the SMS provider (until then customers get no OTP); under Store subscription set the Monthly and
+    Yearly prices and your Razorpay keys, so the owner can renew. The 7-day trial has started
  5. Owner, in the panel or the owner app: check the sample PRICES, add the pincodes served, the store's address,
-    GST, the app pages (terms, privacy, about) and the Razorpay keys`);
+    GST, the app pages (terms, privacy, about) and the payment gateway keys`);
 };
 
 if (require.main === module) {

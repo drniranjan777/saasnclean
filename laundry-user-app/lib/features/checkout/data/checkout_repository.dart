@@ -84,30 +84,36 @@ class PlacedOrder {
   }
 }
 
+/// A payment to make: a Razorpay order ([key]), or a page of another gateway ([checkoutId], [checkoutUrl]).
 class RazorpayOrder {
-  const RazorpayOrder({required this.orderId, required this.amountPaise, required this.currency, required this.key});
+  const RazorpayOrder({required this.orderId, required this.amountPaise, required this.currency, required this.key, this.checkoutId, this.checkoutUrl});
 
   final String orderId;
   final int amountPaise;
   final String currency;
   final String key;
+  final String? checkoutId;
+  final String? checkoutUrl;
 
   factory RazorpayOrder.fromJson(Map<String, dynamic> json) => RazorpayOrder(
         orderId: json['orderId'] as String,
         amountPaise: (json['amount'] as num).toInt(),
         currency: json['currency'] as String? ?? 'INR',
         key: json['key'] as String? ?? '',
+        checkoutId: json['checkoutId'] as String?,
+        checkoutUrl: json['checkoutUrl'] as String?,
       );
 }
 
 enum PaymentMethod {
   cod('cod', 'Cash on delivery', 'Pay the delivery partner when your clothes come back'),
   wallet('wallet', 'Wallet', 'Paid now from your wallet balance'),
-  online('upi', 'UPI / Card', 'Pay now with Razorpay');
+  online('upi', 'UPI / Card', 'Pay now online');
 
-  const PaymentMethod(this.api, this.label, this.hint);
+  const PaymentMethod(this.api, this._label, this.hint);
   final String api;
-  final String label;
+  final String _label;
+  String get label => this == online && !inIndia ? 'Card' : _label;
   final String hint;
 }
 
@@ -167,6 +173,10 @@ class CheckoutRepository {
             if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
             'disclaimerAccepted': disclaimerAccepted,
           }))));
+
+  /// open | paid | failed | expired | review
+  Future<String> checkoutStatus(String checkoutId) => _call(() async =>
+      unwrap<Map<String, dynamic>>(await _dio.get<dynamic>('/payments/checkout/$checkoutId'))['status'] as String? ?? 'open');
 
   Future<void> verifyPayment(String bookingId, {required String orderId, required String paymentId, required String signature}) =>
       _call(() => _dio.post<dynamic>('/bookings/$bookingId/verify-payment', data: {

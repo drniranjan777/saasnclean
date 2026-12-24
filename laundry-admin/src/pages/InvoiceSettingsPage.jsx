@@ -1,3 +1,4 @@
+import { ltr, tServer } from '../i18n';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -335,9 +336,9 @@ function MissingInvoices({ isAdmin }) {
         <div className="max-h-72 overflow-y-auto divide-y text-sm">
           {data.orders.map(o => (
             <div key={o.id} className="flex flex-wrap items-center gap-2 py-2">
-              <Link to={`/billing/${o.id}`} className="font-medium text-secondary">#{o.orderNumber}</Link>
+              <Link to={`/billing/${o.id}`} className="font-medium text-secondary">{ltr(`#${o.orderNumber}`)}</Link>
               <span className="text-gray-500">{o.customerName || '—'} · {label(o.orderSource || o.orderType)} · {rupee(o.total)}</span>
-              {o.blocker ? <span className="text-xs text-amber-700 ml-auto">{o.blocker}</span>
+              {o.blocker ? <span className="text-xs text-amber-700 ml-auto">{tServer(o.blocker)}</span>
                 : <button onClick={() => generate(o.id)} className="ml-auto px-2 py-1 border rounded text-xs">Generate</button>}
             </div>
           ))}

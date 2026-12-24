@@ -1,3 +1,4 @@
+import { tServer } from '../i18n';
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { HiOutlinePlus, HiOutlinePencil, HiOutlineTrash, HiOutlineCurrencyRupee, HiOutlineStar } from 'react-icons/hi';
@@ -75,7 +76,7 @@ export default function ServicesPage() {
             <button onClick={() => openPrices(s)} className="inline-flex items-center gap-1 px-3 py-1.5 border rounded-lg text-sm"><HiOutlineCurrencyRupee className="w-4 h-4" />Prices</button>
             {!s.isDefault && s.isActive && <button onClick={() => makeDefault(s)} title="Make default" className="p-2 text-gray-400 hover:text-secondary"><HiOutlineStar className="w-4 h-4" /></button>}
             <button onClick={() => setForm({ ...s, description: s.description || '' })} title="Edit" className="p-2 text-gray-400 hover:text-secondary"><HiOutlinePencil className="w-4 h-4" /></button>
-            {!s.isDefault && <button onClick={() => remove(s)} title="Delete" className="p-2 text-gray-400 hover:text-red-600"><HiOutlineTrash className="w-4 h-4" /></button>}
+            {!s.isDefault && <button onClick={() => remove(s)} title={tServer('Delete')} className="p-2 text-gray-400 hover:text-red-600"><HiOutlineTrash className="w-4 h-4" /></button>}
           </div>
         ))}
         {services.length === 0 && <p className="p-6 text-center text-sm text-gray-400">No services yet.</p>}

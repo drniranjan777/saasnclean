@@ -28,7 +28,7 @@ class ChargesTab extends ConsumerWidget {
           if (!owner) const ReadOnlyNote(),
           Text('Smaller orders pay for pickup and delivery; larger ones get it free. Members with free delivery never pay it.',
               style: context.text.bodySmall?.copyWith(color: AppColors.muted)),
-          if (rules.isEmpty) const EmptyState(icon: Icons.currency_rupee_rounded, title: 'No rules', message: 'Free from ₹250, otherwise ₹50, applies until you add one.'),
+          if (rules.isEmpty) EmptyState(icon: Icons.currency_rupee_rounded, title: 'No rules', message: 'Free from ${currencySymbol}250, otherwise ${currencySymbol}50, applies until you add one.'),
           for (final r in rules) _RuleCard(r, owner: owner),
           if (owner) FilledButton.icon(onPressed: () => _editRule(context, ref), icon: const Icon(Icons.add_rounded, size: 20), label: const Text('Add charge rule')),
           SectionCard(title: 'Applying today', subtitle: "What each store's customers pay, with examples.", icon: Icons.today_rounded, children: [
@@ -126,18 +126,18 @@ Future<void> _editRule(BuildContext context, WidgetRef ref, [Map<String, dynamic
     action: 'Save rule',
     problem: () {
       if (name.trim().isEmpty) return 'Give the rule a name';
-      if ([free, delivery, pickup].any((v) => double.tryParse(v) == null || toNum(v) > 100000)) return 'Amounts must be from ₹0 to ₹1,00,000';
+      if ([free, delivery, pickup].any((v) => double.tryParse(v) == null || toNum(v) > 100000)) return 'Amounts must be from ${currencySymbol}0 to ${currencySymbol}1,00,000';
       if (from.isNotEmpty && to.isNotEmpty && to.compareTo(from) < 0) return 'The end date must be after the start date';
       return null;
     },
     fields: (c, set) => [
       AppField(label: 'Name *', initial: name, maxLength: 80, hint: 'e.g. Festive season', onChanged: (v) => name = v),
       AppDropdown<String>(label: 'Applies to', value: store, options: {'': 'Default (stores without a rule)', ...stores}, onChanged: (v) => set(() => store = v ?? '')),
-      AppField(label: 'Free pickup & delivery from', initial: free, prefix: '₹ ', kind: FieldKind.number, onChanged: (v) => set(() => free = v)),
+      AppField(label: 'Free pickup & delivery from', initial: free, prefix: currencyPrefix, kind: FieldKind.number, onChanged: (v) => set(() => free = v)),
       AppField(label: '…and at least this many pieces (optional)', initial: min, hint: 'No minimum', kind: FieldKind.integer, maxLength: 4, onChanged: (v) => set(() => min = v)),
       FieldRow([
-        AppField(label: 'Delivery charge', initial: delivery, prefix: '₹ ', kind: FieldKind.number, onChanged: (v) => set(() => delivery = v)),
-        AppField(label: 'Pickup charge', initial: pickup, prefix: '₹ ', kind: FieldKind.number, onChanged: (v) => set(() => pickup = v)),
+        AppField(label: 'Delivery charge', initial: delivery, prefix: currencyPrefix, kind: FieldKind.number, onChanged: (v) => set(() => delivery = v)),
+        AppField(label: 'Pickup charge', initial: pickup, prefix: currencyPrefix, kind: FieldKind.number, onChanged: (v) => set(() => pickup = v)),
       ]),
       FieldRow([
         DateField(label: 'From', value: from, clearable: true, hint: 'Already on', onChanged: (v) => set(() => from = v)),

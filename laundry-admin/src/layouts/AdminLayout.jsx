@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { Outlet, NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useStoreSession } from '../hooks/useStoreSession';
@@ -7,10 +7,13 @@ import {
   HiOutlineLocationMarker, HiOutlineDocumentText, HiOutlineLogout, HiOutlineMenu, HiOutlineX, HiOutlineCollection,
   HiOutlineIdentification, HiOutlineCurrencyRupee, HiOutlineCog, HiOutlineOfficeBuilding,
   HiOutlineCalendar, HiOutlinePrinter, HiOutlineSparkles, HiOutlineChevronDown, HiOutlineCheck,
-  HiOutlineChartBar,
+  HiOutlineChartBar, HiOutlineBadgeCheck, HiOutlineDesktopComputer, HiOutlineTranslate,
 } from 'react-icons/hi';
 import { HiOutlineBuildingStorefront } from 'react-icons/hi2';
 import { LocationProvider, useLocations } from '../context/LocationContext';
+import { SubscriptionBanner, SubscriptionProvider, useSubscription } from '../context/SubscriptionContext';
+import { isArabic, setLanguage } from '../i18n';
+import { canInstall, install, watchInstall } from '../pwa';
 import NotificationBell, { SoundToggleButton } from '../components/NotificationBell';
 import { NewOrdersProvider, useNewOrders } from '../context/NewOrdersContext';
 import { can, roleLabel } from '../utils/roles';
@@ -56,6 +59,7 @@ const MORE_GROUPS = [
   { title: 'Settings', items: [
     { path: '/gst-settings', label: 'GST', icon: HiOutlineCog, cap: 'settings' },
     { path: '/online-payments', label: 'Online payments', icon: HiOutlineCreditCard, cap: 'settings' },
+    { path: '/subscription', label: 'Your subscription', icon: HiOutlineBadgeCheck, cap: 'settings' },
     { path: '/content', label: 'Content & FAQ', icon: HiOutlineDocumentText, cap: 'settings' },
     { path: '/invoice-settings', label: 'Invoice & printing', icon: HiOutlinePrinter, cap: 'invoiceSettings' },
   ]},
@@ -155,12 +159,15 @@ export default function AdminLayout() {
   // New-order alerts (bell, toast, ring) are for the people who accept app orders: Workshop Staff don't get them,
   // and their panel never polls for them
   const alerts = can(auth.user?.role, 'orders.accept');
+  // Once the business's subscription has ended, a lock screen takes the place of everything inside
   return (
-    <LocationProvider user={auth.user}>
-      <NewOrdersProvider enabled={alerts}>
-        <LayoutShell auth={auth} alerts={alerts} />
-      </NewOrdersProvider>
-    </LocationProvider>
+    <SubscriptionProvider user={auth.user} onLogout={auth.logout}>
+      <LocationProvider user={auth.user}>
+        <NewOrdersProvider enabled={alerts}>
+          <LayoutShell auth={auth} alerts={alerts} />
+        </NewOrdersProvider>
+      </LocationProvider>
+    </SubscriptionProvider>
   );
 }
 
@@ -309,6 +316,8 @@ function AccountMenu({ user, onLogout }) {
   const menu = useDropdown();
   const uid = useId();
   const { current, isManager, selectedId } = useLocations();
+  const installable = useSyncExternalStore(watchInstall, canInstall);
+  const arabic = useSubscription().sub?.country?.arabic || isArabic;
   const store = isManager ? (current?.name || user?.location?.name || 'My store') : selectedId ? (current?.name || 'Selected store') : 'All stores';
   const name = user?.name || 'Signed in';
 
@@ -345,6 +354,18 @@ function AccountMenu({ user, onLogout }) {
               </span>
             </div>
           </div>
+          {arabic && (
+            <button type="button" onClick={() => setLanguage(isArabic ? 'en' : 'ar')} lang={isArabic ? 'en' : 'ar'}
+              className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:bg-slate-50">
+              <HiOutlineTranslate className="w-[18px] h-[18px] text-slate-500" aria-hidden="true" />{isArabic ? /* i18n-ignore */ 'English' : /* i18n-ignore */ 'العربية'}
+            </button>
+          )}
+          {installable && (
+            <button type="button" onClick={() => { menu.setOpen(false); install(); }}
+              className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:bg-slate-50">
+              <HiOutlineDesktopComputer className="w-[18px] h-[18px] text-slate-500" aria-hidden="true" />Install the app on this computer
+            </button>
+          )}
           <button
             type="button"
             onClick={onLogout}
@@ -492,6 +513,8 @@ function LayoutShell({ auth, alerts }) {
           </div>
         </div>
       </header>
+
+      <SubscriptionBanner role={role} />
 
       {mobileOpen && <MobileNav links={links} groups={groups} newOrders={newOrders} onClose={closeMobile} menuButtonRef={menuButtonRef} />}
 

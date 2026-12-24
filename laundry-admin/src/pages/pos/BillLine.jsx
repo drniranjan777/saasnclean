@@ -60,7 +60,7 @@ function LineMenu({ garment, services, priceOf, onPick }) {
               {item('discount', 'Discount on this garment…', TbTag)}
               {services.length > 0 && (
                 <button type="button" role="menuitem" tabIndex={-1} data-sub="services" aria-haspopup="menu" onClick={() => setPage('services')} className={row()}>
-                  <TbWashMachine className="w-[18px] h-[18px] flex-shrink-0 opacity-75" aria-hidden="true" /><span className="flex-1">Change service</span><TbChevronRight className="w-4 h-4" aria-hidden="true" />
+                  <TbWashMachine className="w-[18px] h-[18px] flex-shrink-0 opacity-75" aria-hidden="true" /><span className="flex-1">Change service</span><TbChevronRight className="rtl:-scale-x-100 w-4 h-4" aria-hidden="true" />
                 </button>
               )}
               {item('tag', garment.printedSeq ? 'Print this tag again' : 'Print this tag', TbPrinter)}
@@ -70,7 +70,7 @@ function LineMenu({ garment, services, priceOf, onPick }) {
           ) : (
             <>
               <button type="button" role="menuitem" tabIndex={-1} onClick={() => setPage('main')} className={`${row()} font-semibold`}>
-                <TbChevronLeft className="w-[18px] h-[18px]" aria-hidden="true" />Change service
+                <TbChevronLeft className="rtl:-scale-x-100 w-[18px] h-[18px]" aria-hidden="true" />Change service
               </button>
               <div role="separator" className="my-1 border-t border-slate-100" />
               {services.map((s) => {

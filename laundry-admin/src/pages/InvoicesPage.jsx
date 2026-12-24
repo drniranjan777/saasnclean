@@ -1,3 +1,4 @@
+import { ltr } from '../i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -239,7 +240,7 @@ export default function InvoicesPage() {
                         {showStore && i.storeName && <span className="lg:hidden block text-xs text-slate-500 truncate max-w-[8rem]" title={i.storeName}>{i.storeName}</span>}
                       </td>
                       <td className="px-2.5 lg:px-3 xl:px-4 py-2.5 whitespace-nowrap">
-                        {orderNumber(i, `#${i.orderNumber}`)}
+                        {orderNumber(i, ltr(`#${i.orderNumber}`))}
                         <span className="block text-xs text-slate-500">{orderType(i)}</span>
                       </td>
                       {showStore && <td className="px-2.5 lg:px-3 xl:px-4 py-2.5 text-slate-600 hidden lg:table-cell">{i.storeName || '—'}</td>}
@@ -289,12 +290,12 @@ export default function InvoicesPage() {
               <div className="flex items-center gap-2">
                 <button type="button" onClick={() => update({ page: page - 1 > 1 ? page - 1 : '' })} disabled={page <= 1}
                   className={`flex items-center gap-1 px-3 py-1.5 text-sm border border-slate-200 rounded-lg bg-white disabled:opacity-40 hover:bg-slate-50 ${FOCUS}`}>
-                  <TbChevronLeft className="w-4 h-4" aria-hidden="true" />Previous
+                  <TbChevronLeft className="rtl:-scale-x-100 w-4 h-4" aria-hidden="true" />Previous
                 </button>
                 <span className="text-sm text-slate-500">Page {Math.min(page, totalPages)} of {totalPages}</span>
                 <button type="button" onClick={() => update({ page: page + 1 })} disabled={page >= totalPages}
                   className={`flex items-center gap-1 px-3 py-1.5 text-sm border border-slate-200 rounded-lg bg-white disabled:opacity-40 hover:bg-slate-50 ${FOCUS}`}>
-                  Next<TbChevronRight className="w-4 h-4" aria-hidden="true" />
+                  Next<TbChevronRight className="rtl:-scale-x-100 w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
             )}

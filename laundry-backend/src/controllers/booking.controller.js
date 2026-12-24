@@ -14,6 +14,8 @@ const { findLocationByPincode, getPriceOverrides, priceAt } = require('../servic
 const { isUuid, canAccessLocation } = require('../utils/location-scope');
 const { Location } = require('../models/location.model');
 const paymentService = require('../services/payment.service');
+const checkout = require('../services/gateway-checkout.service');
+const { baseUrl } = require('../utils/base-url');
 const { failureSummaries, recordStaffEvent, customerTimeline } = require('./booking-event.controller');
 const { memberBenefits, memberDiscountOn } = require('../services/subscription.service');
 const { staffOrderFilters, searchTerm, likeText } = require('../utils/booking-filters');
@@ -250,12 +252,15 @@ const confirmBooking = async (req, res, next) => {
       await markPromoUsed(req.user.id, appliedPromoId, t);
     }
 
-    // Create the Razorpay order before committing so a gateway failure rolls the booking back
+    // Start the payment (a Razorpay order, or the gateway's page) before committing so a gateway failure rolls the booking back
     let payment = null;
     if (needsOnlinePayment) {
-      payment = await paymentService.createOrder({
+      payment = await checkout.startPayment({
         amount: total,
         receipt: booking.orderNumber,
+        description: `Order ${booking.orderNumber}`,
+        baseUrl: baseUrl(req),
+        transaction: t,
         notes: { purpose: 'booking', bookingId: booking.id, userId: req.user.id },
       });
     }
@@ -284,7 +289,8 @@ const confirmBooking = async (req, res, next) => {
         estimatedDeliveryDate: booking.estimatedDeliveryDate,
         invoiceNumber: invoice?.invoiceNumber || null,
       },
-      // Present for card/UPI: open Razorpay Checkout with this, then call /bookings/:id/verify-payment
+      // Present for card/UPI: with gateway 'razorpay' open Razorpay Checkout, then call
+      // /bookings/:id/verify-payment; else open checkoutUrl, then ask /payments/checkout/:checkoutId
       payment,
     });
   } catch (error) {

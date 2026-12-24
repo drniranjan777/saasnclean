@@ -16,6 +16,16 @@ export const SPEC = {
     config: [['keyId', 'Key ID', 'rzp_test_…'], ['currency', 'Currency', 'INR']],
     secrets: [['keySecret', 'Key Secret'], ['webhookSecret', 'Webhook Secret']],
   },
+  // Our own account for the store's subscription (Super Admin → Store subscription)
+  platform_razorpay: {
+    title: 'Your Razorpay account (subscription payments)',
+    config: [['keyId', 'Key ID', 'rzp_test_…']],
+    secrets: [['keySecret', 'Key Secret'], ['webhookSecret', 'Webhook Secret']],
+  },
+  stripe: { title: 'Stripe payments', config: [], secrets: [['secretKey', 'Secret key (sk_…)']] },
+  paypal: { title: 'PayPal payments', config: [['clientId', 'Client ID', '']], secrets: [['clientSecret', 'Secret']] },
+  paytabs: { title: 'PayTabs payments', config: [['profileId', 'Profile ID', '12345']], secrets: [['serverKey', 'Server Key']] },
+  telr: { title: 'Telr payments', config: [['storeId', 'Store ID', '12345']], secrets: [['authKey', 'Authentication Key'], ['apiKey', 'API Key']] },
   twilio: {
     title: 'Twilio Verify (OTP)',
     config: [
@@ -34,6 +44,15 @@ export const SPEC = {
     secrets: [['authKey', 'Auth key (Authentication Token Key)']],
   },
 };
+
+/** Where the owner finds the keys */
+export const GATEWAY_HELP = {
+  stripe: 'Stripe Dashboard → Developers → API keys → Secret key. Your account needs to accept payments in your currency.',
+  paypal: 'developer.paypal.com → Apps & Credentials → your app: Client ID and Secret. The Sandbox app is for Test, the Live app for Live.',
+  paytabs: 'PayTabs Dashboard → Developers → Key management: Profile ID and the Server Key.',
+  telr: 'Telr Merchant Administration → Integrations: Store ID, the Hosted Payment Page authentication key and the API key. If Telr asks for the server address, allow this server.',
+};
+const GATEWAYS = ['razorpay', 'platform_razorpay', ...Object.keys(GATEWAY_HELP)];
 
 // Providers whose test sends an OTP to the test number and checks the code
 export const OTP_PROVIDERS = ['twilio', 'bulksms'];
@@ -113,7 +132,7 @@ export default function IntegrationCard({ provider, view, onSaved, extra, client
   };
   const switchEnv = async (target) => {
     if (target === 'live') {
-      if (!view.verified?.test) { toast.error('Verify test mode first (Save, then test it on the Test tab).'); return; }
+      if (!view.verified?.test && !GATEWAY_HELP[provider]) { toast.error('Verify test mode first (Save, then test it on the Test tab).'); return; }
       if (!window.confirm('Switch to LIVE? Real payments / real OTP messages will be used. The live connection is tested first and live mode is only switched on if it passes.')) return;
       return test(OTP_PROVIDERS.includes(provider) ? { environment: 'live', action: code ? 'check' : 'connection', code: code || undefined, enable: true } : { environment: 'live', enable: true });
     }
@@ -168,7 +187,7 @@ export default function IntegrationCard({ provider, view, onSaved, extra, client
 
       <div className="flex flex-wrap items-center gap-2 mt-5 pt-4 border-t">
         <button disabled={busy} onClick={save} className="px-4 py-2 bg-secondary text-white rounded-lg text-sm font-medium disabled:opacity-50">Save</button>
-        {provider === 'razorpay' && <button disabled={busy} onClick={() => test()} className="px-4 py-2 border rounded-lg text-sm inline-flex items-center gap-1"><HiOutlineShieldCheck className="w-4 h-4" />Test {env} connection</button>}
+        {GATEWAYS.includes(provider) && <button disabled={busy} onClick={() => test()} className="px-4 py-2 border rounded-lg text-sm inline-flex items-center gap-1"><HiOutlineShieldCheck className="w-4 h-4" />Test {env} connection</button>}
         {OTP_PROVIDERS.includes(provider) && (
           <>
             <button disabled={busy} onClick={() => test({ action: 'connection' })} className="px-3 py-2 border rounded-lg text-sm">{provider === 'bulksms' ? `Check ${env} key & balance` : `Check ${env} account`}</button>

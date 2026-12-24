@@ -152,9 +152,9 @@ class _GstFormState extends ConsumerState<_GstForm> {
     final other = gstOn(bill, rate, inclusive: !_inclusive);
     String r(int p) => rupees(fromPaise(p), exact: p % 100 != 0);
     final half = (rate / 2).toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '');
-    return SectionCard(title: 'Example: a ₹1,000 bill', icon: Icons.calculate_outlined, children: [
+    return SectionCard(title: 'Example: a ${currencySymbol}1,000 bill', icon: Icons.calculate_outlined, children: [
       if (rate == 0)
-        Text('No tax. The customer pays ₹1,000.', style: context.text.bodyMedium?.copyWith(color: AppColors.muted))
+        Text('No tax. The customer pays ${currencySymbol}1,000.', style: context.text.bodyMedium?.copyWith(color: AppColors.muted))
       else ...[
         KeyValue(_inclusive ? 'Price before GST' : 'Subtotal', r(g.taxable)),
         KeyValue('CGST ($half%)', r(g.cgst)),

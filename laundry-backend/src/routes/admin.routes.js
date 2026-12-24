@@ -20,6 +20,7 @@ const { validate } = require('../middlewares/validation.middleware');
 const { STORE_ROLES, ALL_STORE, FRONT, MGMT } = require('../utils/roles');
 const staff = require('../controllers/staff.controller');
 const reportController = require('../controllers/report.controller');
+const storeAccount = require('../controllers/store-account.controller');
 
 // Public - Admin login
 router.post('/login', [
@@ -40,6 +41,11 @@ const mgmt = authorize(...MGMT);
 
 // The signed-in user as they are now (the panel re-reads its saved copy: level and store changes on the Team page)
 router.get('/me', all, adminController.getMe);
+// The business's subscription with us: everyone sees its state (these stay open after it ends), the owner renews it
+router.get('/store-subscription', all, storeAccount.getMine);
+router.post('/store-subscription/order', authorize('admin'), storeAccount.createOrder);
+router.post('/store-subscription/verify', authorize('admin'), storeAccount.verify);
+router.post('/store-subscription/check', authorize('admin'), storeAccount.check);
 router.get('/dashboard', mgmt, adminController.getDashboardStats);
 router.get('/users', front, adminController.getAllUsers); // customer lookup for POS
 router.get('/gst', front, gstController.getGstSettings);
@@ -148,12 +154,12 @@ router.post('/invoice-settings/upload', settings.uploadBrandImage);
 router.post('/invoices/backfill', billing.backfillInvoices);
 router.post('/bookings/:id/refund-credit', billing.refundCredit);
 
-// Payment gateway: the owner connects the business's own Razorpay account. The provider is fixed here, whatever the
-// request says: SMS / OTP providers (Twilio, YourBulkSMS) and OTP & SMS are Super Admin only (superadmin.routes.js).
-const razorpayOnly = (req, res, next) => { req.params.provider = 'razorpay'; next(); };
+// Payment gateway: the owner connects the business's own account with a gateway of their country, and only those
+// (ownGateway): our own Razorpay account and SMS / OTP providers (Twilio, YourBulkSMS) and OTP & SMS are Super Admin only (superadmin.routes.js).
 router.get('/payment-gateway', settings.getPaymentGateway);
-router.put('/payment-gateway', razorpayOnly, settings.saveIntegration);
-router.post('/payment-gateway/test', razorpayOnly, settings.testIntegration);
+router.put('/payment-gateway/:provider?', settings.ownGateway, settings.saveIntegration);
+router.post('/payment-gateway/test', settings.ownGateway, settings.testIntegration); // Razorpay (older owner apps)
+router.post('/payment-gateway/:provider/test', settings.ownGateway, settings.testIntegration);
 
 // Store staff accounts (Team page): branch managers, counter staff and workshop staff of every store
 router.get('/staff', staff.listStaff);

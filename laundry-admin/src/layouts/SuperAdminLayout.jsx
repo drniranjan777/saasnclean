@@ -1,16 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { HiOutlineChartBar, HiOutlineChatAlt2, HiOutlineCreditCard, HiOutlineKey, HiOutlineLogout, HiOutlineMenu, HiOutlineShieldCheck, HiOutlineUserGroup, HiOutlineX } from 'react-icons/hi';
+import { HiOutlineChartBar, HiOutlineChatAlt2, HiOutlineCreditCard, HiOutlineKey, HiOutlineLogout, HiOutlineMenu, HiOutlineOfficeBuilding, HiOutlineShieldCheck, HiOutlineUserGroup, HiOutlineX } from 'react-icons/hi';
+import superApi from '../api/superadmin';
+import { learnCountry } from '../i18n';
 import { useSuperAuth } from '../hooks/useSuperAuth';
 import { readCompany, SUPER_COMPANY, usesCompanyCode } from '../api/company';
 import StaticOtpBanner from '../components/StaticOtpBanner';
 import logoWordmark from '../assets/brand/logo_wordmark.png';
 
 const NAV = [
+  { title: 'This store', items: [
+    { path: '/superadmin/store', label: 'Store subscription', icon: HiOutlineOfficeBuilding },
+  ] },
   { title: 'Reports', items: [
     { path: '/superadmin/reports', label: 'Reports', icon: HiOutlineChartBar },
   ] },
-  { title: 'Subscriptions', items: [
+  { title: 'Customer plans', items: [
     { path: '/superadmin/subscriptions', label: 'Customer Subscriptions', icon: HiOutlineUserGroup },
     { path: '/superadmin/plans', label: 'Subscription Plans', icon: HiOutlineCreditCard },
   ] },
@@ -25,6 +30,8 @@ export default function SuperAdminLayout() {
   const { token, user, logout } = useSuperAuth();
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
+  // Prices in this panel follow the store's country
+  useEffect(() => { if (token) superApi.get('/store-account').then((r) => learnCountry(r.data.country)).catch(() => {}); }, [token]);
   if (!token) return <Navigate to="/superadmin/login" replace />;
   const handleLogout = () => { logout(); navigate('/superadmin/login', { replace: true }); };
 

@@ -2,6 +2,8 @@ const { Wallet, WalletPackage, WalletTransaction } = require('../models/wallet.m
 const { sendSuccess, sendError } = require('../utils/response');
 const { sequelize } = require('../config/db');
 const paymentService = require('../services/payment.service');
+const checkout = require('../services/gateway-checkout.service');
+const { baseUrl } = require('../utils/base-url');
 
 /**
  * GET /api/v1/wallet
@@ -101,9 +103,11 @@ const createRechargeOrder = async (req, res, next) => {
     }
 
     // Notes are set here by the server and can be trusted when the payment is verified
-    const payment = await paymentService.createOrder({
+    const payment = await checkout.startPayment({
       amount: payAmount,
       receipt: `wallet-${Date.now()}`,
+      description: 'Wallet recharge',
+      baseUrl: baseUrl(req),
       notes: {
         purpose: 'wallet_recharge',
         userId: req.user.id,
@@ -121,6 +125,62 @@ const createRechargeOrder = async (req, res, next) => {
   } catch (error) {
     next(error);
   }
+};
+
+/**
+ * Put a paid recharge in the wallet, in the caller's transaction: once per gateway payment id.
+ * Returns { repeated } or { transaction, bonusAmount, newBalance }.
+ */
+const creditRecharge = async ({ userId, payAmount, creditAmount, packageId, paymentId, paymentMethod }, t) => {
+  const bonusAmount = Math.round((creditAmount - payAmount) * 100) / 100;
+  // Get or create wallet, then lock it so the same payment can't be credited twice
+  await Wallet.findOrCreate({ where: { userId: userId }, defaults: { userId: userId }, transaction: t });
+  const wallet = await Wallet.findOne({ where: { userId: userId }, lock: t.LOCK.UPDATE, transaction: t });
+
+  const alreadyCredited = await WalletTransaction.findOne({
+    where: { paymentTransactionId: paymentId },
+    transaction: t,
+  });
+  if (alreadyCredited) return { repeated: true };
+
+  // Update wallet balance
+  const balanceAfterPayment = parseFloat(wallet.balance) + payAmount;
+  const newBalance = balanceAfterPayment + bonusAmount;
+  wallet.balance = newBalance;
+  wallet.totalCredited = parseFloat(wallet.totalCredited) + creditAmount;
+  await wallet.save({ transaction: t });
+
+  // Record the paid amount and the bonus separately so the history adds up to the balance
+  const transaction = await WalletTransaction.create({
+    walletId: wallet.id,
+    userId: userId,
+    type: 'credit',
+    amount: payAmount,
+    balanceAfter: balanceAfterPayment,
+    description: packageId
+      ? `Package: Pay ₹${payAmount}, Get ₹${creditAmount}`
+      : `Wallet recharge of ₹${payAmount}`,
+    referenceType: 'recharge',
+    referenceId: packageId,
+    paymentMethod,
+    paymentTransactionId: paymentId,
+  }, { transaction: t });
+
+  if (bonusAmount > 0) {
+    await WalletTransaction.create({
+      walletId: wallet.id,
+      userId: userId,
+      type: 'credit',
+      amount: bonusAmount,
+      balanceAfter: newBalance,
+      description: `Bonus credit for package recharge`,
+      referenceType: 'package_bonus',
+      referenceId: packageId,
+      paymentMethod: null,
+      paymentTransactionId: null,
+    }, { transaction: t });
+  }
+  return { transaction, bonusAmount, newBalance };
 };
 
 /**
@@ -145,58 +205,13 @@ const addMoney = async (req, res, next) => {
       await t.rollback();
       return sendError(res, 400, 'Paid amount does not match the recharge order');
     }
-    const bonusAmount = Math.round((creditAmount - payAmount) * 100) / 100;
-    const packageId = notes.packageId || null;
 
-    // Get or create wallet, then lock it so the same payment can't be credited twice
-    await Wallet.findOrCreate({ where: { userId: req.user.id }, defaults: { userId: req.user.id }, transaction: t });
-    const wallet = await Wallet.findOne({ where: { userId: req.user.id }, lock: t.LOCK.UPDATE, transaction: t });
-
-    const alreadyCredited = await WalletTransaction.findOne({
-      where: { paymentTransactionId: razorpayPaymentId },
-      transaction: t,
-    });
-    if (alreadyCredited) {
+    const { repeated, transaction, bonusAmount, newBalance } = await creditRecharge({
+      userId: req.user.id, payAmount, creditAmount, packageId: notes.packageId || null, paymentId: razorpayPaymentId, paymentMethod: paymentMethod || 'card',
+    }, t);
+    if (repeated) {
       await t.rollback();
       return sendError(res, 409, 'This payment has already been added to your wallet');
-    }
-
-    // Update wallet balance
-    const balanceAfterPayment = parseFloat(wallet.balance) + payAmount;
-    const newBalance = balanceAfterPayment + bonusAmount;
-    wallet.balance = newBalance;
-    wallet.totalCredited = parseFloat(wallet.totalCredited) + creditAmount;
-    await wallet.save({ transaction: t });
-
-    // Record the paid amount and the bonus separately so the history adds up to the balance
-    const transaction = await WalletTransaction.create({
-      walletId: wallet.id,
-      userId: req.user.id,
-      type: 'credit',
-      amount: payAmount,
-      balanceAfter: balanceAfterPayment,
-      description: packageId
-        ? `Package: Pay ₹${payAmount}, Get ₹${creditAmount}`
-        : `Wallet recharge of ₹${payAmount}`,
-      referenceType: 'recharge',
-      referenceId: packageId,
-      paymentMethod: paymentMethod || 'card',
-      paymentTransactionId: razorpayPaymentId,
-    }, { transaction: t });
-
-    if (bonusAmount > 0) {
-      await WalletTransaction.create({
-        walletId: wallet.id,
-        userId: req.user.id,
-        type: 'credit',
-        amount: bonusAmount,
-        balanceAfter: newBalance,
-        description: `Bonus credit for package recharge`,
-        referenceType: 'package_bonus',
-        referenceId: packageId,
-        paymentMethod: null,
-        paymentTransactionId: null,
-      }, { transaction: t });
     }
 
     await t.commit();
@@ -275,4 +290,4 @@ const refundToWallet = async (userId, amount, orderId, transaction, description 
   return newBalance;
 };
 
-module.exports = { getWallet, getTransactions, getPackages, createRechargeOrder, addMoney, debitWallet, refundToWallet };
+module.exports = { getWallet, getTransactions, getPackages, createRechargeOrder, addMoney, creditRecharge, debitWallet, refundToWallet };

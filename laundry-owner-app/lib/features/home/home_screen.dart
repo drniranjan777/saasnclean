@@ -6,6 +6,7 @@ import '../../core/api/api.dart';
 import '../../core/router/routes.dart';
 import '../../core/session/session.dart';
 import '../../core/session/store_scope.dart';
+import '../../core/session/subscription.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
 import '../../core/utils/roles.dart';
@@ -16,6 +17,7 @@ import '../orders/order_data.dart';
 import '../orders/order_logic.dart';
 import '../reports/report_charts.dart';
 import '../shell/store_switch.dart';
+import '../subscription/subscription_screen.dart';
 
 FutureProvider<Map<String, dynamic>> _figures(String path) => FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
       ref.watch(storeScopeProvider);
@@ -67,6 +69,7 @@ class HomeScreen extends ConsumerWidget {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 18, 16, 100),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 14, children: [
+                    if (SubscriptionWarning.shows(ref.watch(subscriptionProvider), owner: role == 'admin')) SubscriptionWarning(onRenew: () => context.push(Routes.subscription)),
                     if (waiting.total > 0) ...[
                       SectionTitle(
                         waiting.total == 1 ? '1 new order' : '${waiting.total} new orders',

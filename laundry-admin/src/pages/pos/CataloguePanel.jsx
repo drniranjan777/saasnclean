@@ -1,3 +1,4 @@
+import { countOf as pieces, isArabic } from '../../i18n';
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import {
   TbAlertTriangle, TbChevronLeft, TbChevronRight, TbHanger, TbIroning2, TbKeyboard, TbNeedleThread,
@@ -24,7 +25,6 @@ const field = 'h-10 px-3 rounded-lg border border-[#D9E1EC] bg-white text-sm tex
 const GRID = 'grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 min-[1840px]:grid-cols-6 gap-2.5';
 
 const isTyping = (el) => Boolean(el) && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable);
-const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 // The fold and dry-clean words win over wash and iron: "Wash & Fold" is a stack, "Wash & Iron" a washing machine
 const SERVICE_ICONS = [
@@ -49,14 +49,15 @@ const nameKey = (name) => String(name || '').toLowerCase().replace(/[\s-]+/g, ''
  */
 function Scroller({ children, active, className = '', innerClass = '', ...inner }) {
   const ref = useRef(null);
-  const [more, setMore] = useState({ left: false, right: false });
+  const [more, setMore] = useState({ start: false, end: false });
 
   const measure = useCallback(() => {
     const el = ref.current;
     if (!el) return;
-    const left = el.scrollLeft > 4;
-    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
-    setMore(was => (was.left === left && was.right === right ? was : { left, right }));
+    const at = Math.abs(el.scrollLeft); // below zero when the page runs right to left
+    const start = at > 4;
+    const end = at + el.clientWidth < el.scrollWidth - 4;
+    setMore(was => (was.start === start && was.end === end ? was : { start, end }));
   }, []);
 
   // After every render: what is in the row may have changed (setMore keeps its value when nothing did)
@@ -85,20 +86,20 @@ function Scroller({ children, active, className = '', innerClass = '', ...inner 
       type="button"
       tabIndex={-1}
       aria-hidden="true"
-      onClick={() => ref.current?.scrollBy({ left: (side === 'left' ? -0.7 : 0.7) * ref.current.clientWidth, behavior: 'smooth' })}
-      className={`absolute inset-y-0 z-10 w-9 flex items-center text-slate-600 hover:text-primary ${side === 'left'
-        ? 'left-0 justify-start bg-gradient-to-r from-white via-white/90 to-transparent'
-        : 'right-0 justify-end bg-gradient-to-l from-white via-white/90 to-transparent'}`}
+      onClick={() => ref.current?.scrollBy({ left: (side === 'start' ? -0.7 : 0.7) * (isArabic ? -1 : 1) * ref.current.clientWidth, behavior: 'smooth' })}
+      className={`absolute inset-y-0 z-10 w-9 flex items-center text-slate-600 hover:text-primary ${side === 'start'
+        ? 'left-0 justify-start bg-gradient-to-r rtl:bg-gradient-to-l from-white via-white/90 to-transparent'
+        : 'right-0 justify-end bg-gradient-to-l rtl:bg-gradient-to-r from-white via-white/90 to-transparent'}`}
     >
-      {side === 'left' ? <TbChevronLeft className="w-5 h-5" /> : <TbChevronRight className="w-5 h-5" />}
+      {side === 'start' ? <TbChevronLeft className="w-5 h-5 rtl:-scale-x-100" /> : <TbChevronRight className="w-5 h-5 rtl:-scale-x-100" />}
     </button>
   );
 
   return (
     <div className={`relative min-w-0 ${className}`}>
       <div ref={ref} onScroll={measure} className={`flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${innerClass}`} {...inner}>{children}</div>
-      {arrow('left')}
-      {arrow('right')}
+      {arrow('start')}
+      {arrow('end')}
     </div>
   );
 }
@@ -620,7 +621,7 @@ const CataloguePanel = forwardRef(function CataloguePanel({
         className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto overscroll-contain px-4 lg:pr-1.5 pt-3 pb-4 [scrollbar-width:thin] lg:[scrollbar-gutter:stable]"
       >
         {query && visible.length > 0 && (
-          <p role="status" className="mb-2 text-[13px] text-slate-600">{plural(visible.length, 'item')} for “{query}”. Enter adds the first.</p>
+          <p role="status" className="mb-2 text-[13px] text-slate-600">{pieces(visible.length, 'item')} for “{query}”. Enter adds the first.</p>
         )}
         {empty && (
           <div role="status" className="mb-3 px-4 py-5 text-center">

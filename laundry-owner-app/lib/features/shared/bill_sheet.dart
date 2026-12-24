@@ -47,12 +47,12 @@ class _BillSheetState extends ConsumerState<_BillSheet> {
       problem: () => name.trim().isEmpty || price.isEmpty || (int.tryParse(qty) ?? 0) < 1
           ? 'A custom item needs a name, a price and a quantity'
           : toNum(price) > 100000 || int.parse(qty) > 1000
-              ? 'The price can be at most ₹1,00,000 and the quantity 1000'
+              ? 'The price can be at most ${currencySymbol}1,00,000 and the quantity 1000'
               : null,
       fields: (c, set) => [
         AppField(label: 'Name', hint: 'e.g. Curtain (large)', maxLength: 120, onChanged: (v) => name = v),
         FieldRow([
-          AppField(label: 'Price each', prefix: '₹ ', kind: FieldKind.number, onChanged: (v) => price = v),
+          AppField(label: 'Price each', prefix: currencyPrefix, kind: FieldKind.number, onChanged: (v) => price = v),
           AppField(label: 'Quantity', initial: qty, kind: FieldKind.integer, maxLength: 4, onChanged: (v) => qty = v),
         ]),
       ],

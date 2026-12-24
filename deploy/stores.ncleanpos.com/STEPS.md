@@ -35,6 +35,10 @@ sudo certbot --nginx -d stores.ncleanpos.com
 
 `nginx -t` में error आए तो आगे न बढ़ें.
 
+**अगर site पहले से live है:** पूरी file न बदलें, वरना certbot की https वाली lines हट जाएँगी. सिर्फ़
+`location = /manifest.webmanifest { … }` वाला हिस्सा server वाली file में जोड़ें, फिर `nginx -t` और `reload`.
+`panel` folder की पुरानी files हटाकर नई डालें.
+
 ## 3. NClean का backend
 
 पहले backup लें: database (`pg_dump`), `.env` और `uploads`.
@@ -58,11 +62,26 @@ sudo certbot --nginx -d stores.ncleanpos.com
 
 `https://nclean.tallygen.com` वाला पुराना panel भी चलता रहेगा.
 
-## 4. जाँच
+`npm run migrate` से मौजूदा stores पर subscription **बंद** रहता है: कोई store अपने-आप lock नहीं होगा.
+
+## 4. Subscription चालू करना
+
+`https://stores.ncleanpos.com/superadmin/login` से login करके **Store subscription** खोलें:
+
+1. Monthly और Yearly plan का दाम भरें और save करें.
+2. **Your Razorpay account** में अपनी (हमारी कंपनी की) Razorpay keys डालें. वहीं लिखा Webhook URL अपने Razorpay
+   dashboard में जोड़ें, events: `payment.captured`, `order.paid`.
+3. दोनों हो जाएँ, तभी **7 दिन का trial** शुरू करें या आखिरी तारीख भरें. बिना keys के मालिक renew नहीं कर पाएगा.
+4. INR के अलावा किसी currency (जैसे AED) में पैसे लेने हों तो Razorpay से International Payments चालू करवाएँ.
+
+नए clients (`new-client.js`) का trial अपने-आप शुरू होता है. UAE का client बनाते समय `--country AE` ज़रूर लिखें.
+
+## 5. जाँच
 
 1. `https://stores.ncleanpos.com/clients/NCLEAN` खोलें: NClean का नाम और address दिखे.
 2. `https://stores.ncleanpos.com` पर Company Code `NCLEAN` और अपने पुराने email/password से login करें.
 3. `https://stores.ncleanpos.com/superadmin/login` पर भी code `NCLEAN` से login करें.
-4. नया owner app (`NCleanPOS-Owner-1.0.0-all-clients.apk`) install करके उसी code से login करें.
+4. नया owner app (`NCleanPOS-Owner-1.1.0-all-clients.apk`) install करके उसी code से login करें.
+5. Panel को Chrome या Edge में खोलें: ऊपर account menu में **Install the app on this computer** दिखे. उससे desktop पर app बन जाता है.
 
 नया client जोड़ने का तरीका `directory/README.md` में है.

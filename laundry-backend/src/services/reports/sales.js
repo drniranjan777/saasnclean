@@ -9,6 +9,7 @@
  * Every user value goes in as a :named replacement; the only pieces put into the SQL text are fixed fragments
  * (where(), bucketSql(), NOT_ABANDONED and the CASE expressions below).
  */
+const { TIME_ZONE } = require('../../config/store-time');
 const {
   select, num, money, count, pct, where, NOT_ABANDONED, ITEM_DISCOUNT, CANCEL_AT, formatPhone, capRows,
 } = require('./sql');
@@ -18,7 +19,7 @@ const { toPaise, fromPaise } = require('../../utils/money');
 /* ---------- shared pieces ---------- */
 
 /** India day of a timestamptz column as 'YYYY-MM-DD' */
-const IST_DAY = (column) => `to_char((${column}) AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')`;
+const IST_DAY = (column) => `to_char((${column}) AT TIME ZONE '${TIME_ZONE}', 'YYYY-MM-DD')`;
 
 /** Order channel: app, pickup (bulk pickup) or pos */
 const CHANNEL = (b = 'b') => `(CASE WHEN ${b}.order_type::text = 'offline' OR ${b}.order_source = 'pos' THEN 'pos' `
@@ -31,7 +32,7 @@ const MODE = `(CASE WHEN p.method = 'razorpay' OR (p.source = 'legacy' AND b.ord
   + `AND p.method IN ('card','upi')) THEN 'online' ELSE p.method END)`;
 const MODE_ORDER = ['cash', 'upi', 'card', 'online', 'wallet', 'bank'];
 const MODE_LABELS = {
-  cash: 'Cash', upi: 'UPI', card: 'Card', online: 'Online (Razorpay)', wallet: 'Customer wallet', bank: 'Bank transfer',
+  cash: 'Cash', upi: 'UPI', card: 'Card', online: 'Online payment', wallet: 'Customer wallet', bank: 'Bank transfer',
 };
 const modeLabel = (m) => MODE_LABELS[m] || (m ? m.charAt(0).toUpperCase() + m.slice(1) : 'Other');
 
@@ -513,7 +514,7 @@ const duesReport = {
         COALESCE(NULLIF(trim(b.customer_name), ''), u.name) AS customer,
         COALESCE(NULLIF(trim(b.customer_phone), ''), u.phone) AS phone,
         l.name AS store, b.status::text AS status, b.total, b.amount_paid AS paid, (b.total - b.amount_paid) AS due,
-        ((CAST(:now AS timestamptz) AT TIME ZONE 'Asia/Kolkata')::date - (b.created_at AT TIME ZONE 'Asia/Kolkata')::date) AS age_days,
+        ((CAST(:now AS timestamptz) AT TIME ZONE '${TIME_ZONE}')::date - (b.created_at AT TIME ZONE '${TIME_ZONE}')::date) AS age_days,
         CASE WHEN b.status::text IN ('delivered', 'collected') THEN 'handed'
              WHEN b.order_type::text = 'offline' AND b.payment_method::text = 'wallet' THEN 'paylater'
              WHEN b.amount_paid > 0 THEN 'part'
@@ -670,7 +671,7 @@ const refundsReport = {
 
     const refundedTo = (m) => {
       if (m === 'wallet') return 'Customer wallet';
-      if (m === 'razorpay') return 'Card/UPI (Razorpay)';
+      if (['razorpay', 'online'].includes(m)) return 'Online payment';
       return modeLabel(m);
     };
     const refunds = refundRows.map((r) => ({
@@ -840,7 +841,7 @@ const gstReport = {
         ${included}
         ORDER BY i.issued_at, i.invoice_number`, w.params),
       select(`SELECT i.invoice_number, ${IST_DAY('x.at')} AS day, b.order_number, x.why, i.cancel_reason, i.total, x.at,
-            to_char(i.cancelled_at AT TIME ZONE 'Asia/Kolkata', 'FMDD Mon YYYY') AS cancelled_on
+            to_char(i.cancelled_at AT TIME ZONE '${TIME_ZONE}', 'FMDD Mon YYYY') AS cancelled_on
           FROM invoices i LEFT JOIN bookings b ON b.id = i.booking_id
           CROSS JOIN LATERAL (SELECT CASE WHEN ${inPeriod('i.cancelled_at')} THEN 'cancelled' ELSE 'cancelled_later' END AS why,
             CASE WHEN ${inPeriod('i.cancelled_at')} THEN i.cancelled_at ELSE i.issued_at END AS at) x

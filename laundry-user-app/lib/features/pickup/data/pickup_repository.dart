@@ -232,7 +232,7 @@ class BookedPickup {
 
 enum PickupPayment {
   cod('cod', 'Cash on delivery', 'Pay the delivery partner when your clothes come back'),
-  online('online', 'Pay online', 'UPI / card in the app once your bill is ready');
+  online('online', 'Pay online', 'In the app, once your bill is ready');
 
   const PickupPayment(this.api, this.label, this.hint);
   final String api;

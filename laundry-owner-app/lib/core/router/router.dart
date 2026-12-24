@@ -34,6 +34,7 @@ import '../../features/settings/content_screen.dart';
 import '../../features/settings/gst_screen.dart';
 import '../../features/settings/payments_screen.dart';
 import '../../features/shell/app_shell.dart';
+import '../../features/subscription/subscription_screen.dart';
 import '../../features/tags/tag_lookup_screen.dart';
 import '../../features/team/team_screen.dart';
 import '../session/session.dart';
@@ -113,6 +114,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       page(Routes.pincodes, Cap.business, (_) => const PincodesScreen()),
       page(Routes.gst, Cap.settings, (_) => const GstScreen()),
       page(Routes.payments, Cap.settings, (_) => const PaymentsScreen()),
+      page(Routes.subscription, Cap.settings, (_) => const SubscriptionScreen()),
       page(Routes.content, Cap.settings, (_) => const ContentScreen()),
     ],
     errorBuilder: (c, _) => Scaffold(

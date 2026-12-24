@@ -46,7 +46,7 @@ const countPromoOnPayment = async (booking, { wasPaid, wasPending, recorded }, t
   if (!wasPending) {
     const earlierOnline = await Payment.count({
       where: {
-        bookingId: booking.id, kind: 'payment', method: 'razorpay', status: 'captured', id: { [Op.ne]: recorded.payment.id },
+        bookingId: booking.id, kind: 'payment', method: ['razorpay', 'online'], status: 'captured', id: { [Op.ne]: recorded.payment.id },
       },
       transaction,
     });
@@ -56,34 +56,39 @@ const countPromoOnPayment = async (booking, { wasPaid, wasPending, recorded }, t
   return true;
 };
 
-/** Apply a captured payment to its order. Returns 'processed' or 'ignored'. */
+/**
+ * Apply a captured payment to its order, in the caller's transaction. gateway: null for Razorpay's webhook, else the
+ * other gateway's name. Returns { status: 'processed' | 'ignored', note?, issue?: the booking to invoice after commit }.
+ */
+const applyCaptureIn = async (payment, orderNotes, t, gateway = null) => {
+  const name = gateway ? gateway.charAt(0).toUpperCase() + gateway.slice(1) : 'Razorpay';
+  const booking = await Booking.findByPk(orderNotes.bookingId, { lock: t.LOCK.UPDATE, transaction: t });
+  if (!booking) return { status: 'ignored', note: 'Order not found' };
+  const wasPaid = booking.paymentStatus === 'paid';
+  const wasPending = booking.status === 'pending';
+  const recorded = await ledger.recordPayment(booking, {
+    amount: payment.amount / 100, method: gateway ? 'online' : 'razorpay', source: gateway || 'webhook', reference: payment.method || null,
+    gatewayOrderId: payment.order_id, gatewayPaymentId: payment.id, note: gateway ? `Paid online with ${name}` : 'Razorpay webhook',
+  }, t);
+  if (recorded.duplicate) return { status: 'processed', note: 'Already recorded' };
+  if (booking.status === 'cancelled') {
+    await BookingEvent.create({ bookingId: booking.id, type: 'payment', amount: payment.amount / 100, note: `${name} ${payment.id} captured for a cancelled order; refund it` }, { transaction: t });
+    return { status: 'processed', note: 'Paid after cancellation' };
+  }
+  // Paying a pending order confirms it; an order the store already accepted / confirmed keeps its status
+  if (wasPending && booking.paymentStatus === 'paid') {
+    booking.status = 'confirmed';
+    await booking.save({ transaction: t });
+  }
+  await countPromoOnPayment(booking, { wasPaid, wasPending, recorded }, t);
+  await BookingEvent.create({ bookingId: booking.id, type: 'payment', amount: payment.amount / 100, note: `${name} ${payment.method || ''} ${payment.id}`.replace(/ {2,}/g, ' ') }, { transaction: t });
+  return { status: 'processed', issue: invoiceBlocker(booking) ? null : booking.id };
+};
+
+/** Razorpay's webhook: apply a captured payment to its order */
 const applyCapture = async (payment, orderNotes) => {
   if (orderNotes?.purpose !== 'booking' || !orderNotes?.bookingId) return { status: 'ignored', note: 'Not an order payment' };
-  let issue = null;
-  const result = await sequelize.transaction(async (t) => {
-    const booking = await Booking.findByPk(orderNotes.bookingId, { lock: t.LOCK.UPDATE, transaction: t });
-    if (!booking) return { status: 'ignored', note: 'Order not found' };
-    const wasPaid = booking.paymentStatus === 'paid';
-    const wasPending = booking.status === 'pending';
-    const recorded = await ledger.recordPayment(booking, {
-      amount: payment.amount / 100, method: 'razorpay', source: 'webhook', reference: payment.method || null,
-      gatewayOrderId: payment.order_id, gatewayPaymentId: payment.id, note: 'Razorpay webhook',
-    }, t);
-    if (recorded.duplicate) return { status: 'processed', note: 'Already recorded' };
-    if (booking.status === 'cancelled') {
-      await BookingEvent.create({ bookingId: booking.id, type: 'payment', amount: payment.amount / 100, note: `Razorpay ${payment.id} captured for a cancelled order; refund it` }, { transaction: t });
-      return { status: 'processed', note: 'Paid after cancellation' };
-    }
-    // Paying a pending order confirms it; an order the store already accepted / confirmed keeps its status
-    if (wasPending && booking.paymentStatus === 'paid') {
-      booking.status = 'confirmed';
-      await booking.save({ transaction: t });
-    }
-    await countPromoOnPayment(booking, { wasPaid, wasPending, recorded }, t);
-    await BookingEvent.create({ bookingId: booking.id, type: 'payment', amount: payment.amount / 100, note: `Razorpay ${payment.method || ''} ${payment.id}`.trim() }, { transaction: t });
-    if (!invoiceBlocker(booking)) issue = booking.id;
-    return { status: 'processed' };
-  });
+  const { issue, ...result } = await sequelize.transaction((t) => applyCaptureIn(payment, orderNotes, t));
   if (issue) await issueInvoice(issue).catch((e) => logger.warn(`Invoice after webhook payment failed: ${e.message}`));
   return result;
 };
@@ -162,4 +167,4 @@ const razorpayWebhook = async (req, res) => {
   }
 };
 
-module.exports = { razorpayWebhook, validSignature, countPromoOnPayment };
+module.exports = { razorpayWebhook, applyCaptureIn, validSignature, countPromoOnPayment };

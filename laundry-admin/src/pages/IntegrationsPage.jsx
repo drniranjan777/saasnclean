@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { HiOutlineExclamation } from 'react-icons/hi';
 import api from '../api/superadmin';
 import { errMsg } from '../utils/billing';
-import IntegrationCard, { RazorpayWebhook } from '../components/IntegrationCard';
+import IntegrationCard, { GATEWAY_HELP, RazorpayWebhook } from '../components/IntegrationCard';
 
 /**
  * Super Admin → Integrations: the payment gateway. OTP providers (Twilio, YourBulkSMS) and the static test OTP
@@ -19,7 +19,7 @@ export default function IntegrationsPage() {
     <div className="max-w-5xl space-y-4">
       <div>
         <h2 className="text-2xl font-bold text-gray-800">Integrations</h2>
-        <p className="text-sm text-gray-500">Payment gateway. The owner can also set it, under Settings → Online payments. Keys are encrypted on the server and never sent to the apps. SMS and OTP settings are on the <Link to="/superadmin/otp-sms" className="text-secondary underline">OTP &amp; SMS</Link> page.</p>
+        <p className="text-sm text-gray-500">The store's payment gateways, for its customers' payments (ours, for the subscription, is on the Store subscription page). The owner can also set it, under Settings → Online payments. Keys are encrypted on the server and never sent to the apps. SMS and OTP settings are on the <Link to="/superadmin/otp-sms" className="text-secondary underline">OTP &amp; SMS</Link> page.</p>
       </div>
       {!data.encryptionKeySet && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm text-amber-900 flex gap-2">
@@ -27,7 +27,9 @@ export default function IntegrationsPage() {
           SETTINGS_ENCRYPTION_KEY is not set on the server. Development uses a fallback key; production refuses to save secrets until it is set.
         </div>
       )}
-      <IntegrationCard provider="razorpay" view={data.razorpay} onSaved={load} extra={<RazorpayWebhook razorpay={data.razorpay} />} />
+      {(data.gateways || [data.razorpay]).map((g) => (
+        <IntegrationCard key={g.provider} provider={g.provider} view={g} onSaved={load} extra={g.provider === 'razorpay' ? <RazorpayWebhook razorpay={g} /> : <p className="text-sm text-gray-500">{GATEWAY_HELP[g.provider]}</p>} />
+      ))}
     </div>
   );
 }
