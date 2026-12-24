@@ -452,6 +452,7 @@ const getMyOrders = async (req, res, next) => {
   }
 };
 
+const { startPickup } = require('../services/pickup-start.service');
 const DRIVER_STATUSES = ['picked_up', 'in_process', 'out_for_delivery', 'delivered'];
 
 /** Unpaid cash-on-delivery amount the driver has to collect (0 when nothing is due) */
@@ -567,6 +568,25 @@ const updateOrderStatus = async (req, res, next) => {
 };
 
 /**
+ * POST /api/v1/drivers/orders/:id/start-pickup — the driver leaves to collect an order ("Out for pickup").
+ * Saying it twice changes nothing.
+ */
+const startOwnPickup = async (req, res, next) => {
+  if (!isUuid(req.params.id)) return sendError(res, 404, 'Booking not found or not assigned to you');
+  const t = await sequelize.transaction();
+  try {
+    const booking = await Booking.findOne({ where: { id: req.params.id, driverId: req.user.id }, lock: t.LOCK.UPDATE, transaction: t });
+    const result = booking ? await startPickup(booking, req.user.id, t) : { error: [404, 'Booking not found or not assigned to you'] };
+    if (result.error) { await t.rollback(); return sendError(res, ...result.error); }
+    await t.commit();
+    return sendSuccess(res, 200, 'Out for pickup', { id: booking.id, status: booking.status, pickupStartedAt: booking.pickupStartedAt });
+  } catch (error) {
+    if (!t.finished) await t.rollback();
+    next(error);
+  }
+};
+
+/**
  * POST /api/v1/drivers/orders/:id/failed
  * D3: a pickup or delivery that couldn't be done. Body: { reason, note?, photo? }
  * - At the pickup stage the order keeps its status (the store reassigns or reschedules); a pickup_failed event is recorded.
@@ -607,6 +627,10 @@ const reportFailedAttempt = async (req, res, next) => {
     }
 
     const type = atPickup ? 'pickup_failed' : 'delivery_failed';
+    if (atPickup && booking.pickupStartedAt) { // not on the way any more; the store sends him again
+      booking.pickupStartedAt = null;
+      await booking.save({ transaction: t });
+    }
     if (!atPickup) {
       booking.status = 'ready'; // back to the store's Ready list for another delivery
       await booking.save({ transaction: t });
@@ -661,6 +685,7 @@ const getDriverStats = async (req, res, next) => {
 };
 
 module.exports = {
+  startOwnPickup,
   // Admin endpoints
   createDeliveryBoy, getDeliveryBoys, updateDeliveryBoy, deleteDeliveryBoy, assignDriverToBooking,
   // Driver endpoints

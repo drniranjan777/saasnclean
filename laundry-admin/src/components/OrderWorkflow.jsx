@@ -13,6 +13,7 @@ import {
   statusLabel, statusBadge, cashDue, formatDateTime, toLocalInput, CORRECTIONS,
 } from '../utils/orderStatus';
 import { roleLabel } from '../utils/roles';
+import { PROCESS_STEPS } from '../pages/orders/helpers';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 
 /** Centered dialog shell used by all order actions (keyboard focus moves in, stays in, and goes back on close) */
@@ -326,7 +327,16 @@ const describeEvent = (e) => {
       return { icon: HiOutlineExclamationCircle, tone: 'bg-red-50 text-red-600', title: 'Delivery attempt failed' };
     case 'cash_collected':
       return { icon: HiOutlineCash, tone: 'bg-green-50 text-green-600', title: `Cash received ₹${Number(e.amount).toFixed(2)}` };
+    case 'pickup_started':
+      if (e.details?.undo) return { icon: HiOutlineReply, tone: 'bg-amber-50 text-amber-700', title: 'Out for pickup undone' };
+      return { icon: HiOutlineTruck, tone: 'bg-violet-50 text-violet-700', title: 'Out for pickup' };
+    case 'process_step': {
+      const step = PROCESS_STEPS.find(s => s.key === e.details?.to)?.label;
+      if (e.details?.undo) return { icon: HiOutlineReply, tone: 'bg-amber-50 text-amber-700', title: 'Cleaning step undone' };
+      return { icon: HiOutlineSwitchHorizontal, tone: 'bg-blue-50 text-blue-600', title: 'Cleaning step', detail: step || '' };
+    }
     case 'correction':
+      if (e.details?.undo) return { icon: HiOutlineReply, tone: 'bg-amber-50 text-amber-700', title: 'Undone right after' };
       return { icon: HiOutlinePencilAlt, tone: 'bg-amber-50 text-amber-700', title: 'Status corrected' };
     case 'billed':
       // Two sources: a bulk pickup's bill, and garment pricing finalised at the store ("Priced 3 garments: ₹…")

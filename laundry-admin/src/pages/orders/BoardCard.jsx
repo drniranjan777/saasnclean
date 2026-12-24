@@ -2,26 +2,27 @@ import { ltr, own } from '../../i18n';
 import { Link } from 'react-router-dom';
 import {
   TbDeviceMobile, TbBuildingStore, TbMapPin, TbCalendar, TbPencil, TbCheck, TbCircleCheckFilled, TbAlertCircle,
-  TbArrowBackUp, TbReceipt, TbUser,
+  TbArrowBackUp, TbReceipt, TbUser, TbClockPause, TbSquare, TbSquareCheckFilled, TbTruckDelivery,
 } from 'react-icons/tb';
 import ServiceArt from '../../components/serviceArt';
 import { boardStatus, paymentPill, balanceDue, rupees } from '../../utils/orderStatus';
 import { can } from '../../utils/roles';
 import {
-  avatarTone, areaOf, canDoMove, dateLine, initials, isNewOrder, isUnbilled, itemsSentence, serviceTitle,
+  PROCESS_STEPS, avatarTone, areaOf, canDoMove, dateLine, handoverLine, initials, isNewOrder, isUnbilled, itemsSentence, serviceTitle, waitingDays,
 } from './helpers';
 
 /**
  * The one main step a board card offers for an order, or null when this role has no step for it (the card then
  * shows only Details). Keys match orderActions() so the details popup can list both without repeats.
- * - New app order → Accept order (pick the pickup partner; with a partner already set, just accept)
- * - Pickup scheduled → Mark picked up (or Assign partner when its partner was taken off)
- * - Picked up / store order not started → Start cleaning
+ * - New app order → Accept order (one tap; when its online payment isn't done, a dialog says so first)
+ * - Accepted → Assign pickup boy → Out for pickup → Mark picked up (servers without "out for pickup" skip that step)
+ * - Picked up → Receive clothes: the count at the store, which moves it to In progress
+ * - Store order not started → Start cleaning
  * - Being cleaned → Mark ready (an unbilled bulk pickup is billed first)
  * - Ready at the store → Collect ₹X (or Hand over when paid): payment, ready for pickup and collected in one go
  * - Ready app order → Send for delivery; out for delivery → Mark delivered
  */
-export function boardAction(booking, { role, onMove, onDialog }) {
+export function boardAction(booking, { role, onMove, onPickupStart, onDialog }) {
   const s = booking.status;
   const offline = booking.orderType === 'offline';
   // Only where the server bills a bulk pickup (PUT /admin/bookings/:id/bill: picked up, in process or ready); once it
@@ -32,14 +33,20 @@ export function boardAction(booking, { role, onMove, onDialog }) {
 
   if (isNewOrder(booking)) {
     if (!can(role, 'orders.accept')) return null;
-    return booking.driverId
+    return s !== 'pending' || booking.driverId
       ? move('acceptMove', 'pickup_scheduled', 'Accept order')
       : { key: 'assign', label: 'Accept order', onClick: () => onDialog('assign', booking) };
   }
   if (s === 'pickup_scheduled') {
     if (!can(role, 'orders.accept')) return null;
-    if (!offline && !booking.driverId) return { key: 'assign', label: 'Assign partner', onClick: () => onDialog('assign', booking) };
+    if (!offline && !booking.driverId) return { key: 'assign', label: 'Assign pickup boy', onClick: () => onDialog('assign', booking) };
+    if (!offline && !booking.pickupStartedAt && 'pickupStartedAt' in booking) {
+      return { key: 'pickupStart', label: 'Out for pickup', onClick: () => onPickupStart(booking) };
+    }
     return move('pickedUp', 'picked_up', 'Mark picked up');
+  }
+  if (s === 'picked_up' && !offline && !booking.verificationStatus && can(role, 'receiving')) {
+    return { key: 'receive', label: 'Receive clothes', to: `/receiving/${booking.id}`, state: { from: 'board' } };
   }
   if (s === 'picked_up' || (s === 'confirmed' && offline)) return move('start', 'in_process', 'Start cleaning');
   if (s === 'in_process') return billFirst || move('ready', 'ready', 'Mark ready');
@@ -56,20 +63,56 @@ export function boardAction(booking, { role, onMove, onDialog }) {
   return null;
 }
 
+/** The move a card can make together with others (Accept order, Mark ready), or '' when it needs its own step */
+export const bulkMoveOf = (booking, role) => ({ acceptMove: 'pickup_scheduled', ready: 'ready' })[boardAction(booking, { role })?.key] || '';
+
 const PAY_ICONS = { paid: TbCircleCheckFilled, unpaid: TbAlertCircle, part: TbAlertCircle, refunded: TbArrowBackUp, not_billed: TbReceipt };
 const FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2';
+
+/** The card's main step: a button, or a link when the step has a page of its own (Receive clothes) */
+function MainStep({ action, busy }) {
+  const Tag = action.to ? Link : 'button';
+  const props = action.to ? { to: action.to, state: action.state } : { type: 'button', onClick: action.onClick, disabled: busy };
+  return (
+    <Tag {...props} className={`flex-1 [@container_(min-width:17rem)]:flex-[1.7] min-w-0 min-h-9 px-2.5 py-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-[13px] leading-tight font-bold shadow-sm disabled:opacity-60 motion-safe:transition-colors ${FOCUS}`}>
+      <TbCheck className="w-4 h-4 flex-shrink-0" strokeWidth={2.6} aria-hidden="true" />
+      <span className="min-w-0 text-center break-words">{busy ? 'Saving…' : action.label}</span>
+    </Tag>
+  );
+}
+
+/**
+ * Received → Cleaning → Ironing → Packing, one tap each, in any order (optional: Mark ready works from every step).
+ * value: the order's processStage ('' before the first step; done: every garment is finished).
+ */
+function ProcessSteps({ value, busy, onStep, orderNumber }) {
+  const at = value === 'done' ? PROCESS_STEPS.length : Math.max(0, PROCESS_STEPS.findIndex(s => s.key === value));
+  return (
+    <div role="group" aria-label={`Cleaning step of order ${orderNumber}`} className="grid grid-cols-4 gap-1 mt-2 pt-2 border-t border-slate-100">
+      {PROCESS_STEPS.map((step, i) => (
+        <button key={step.key} type="button" disabled={busy} aria-pressed={i === at} onClick={() => { if (i !== at || !value) onStep(step); }}
+          className={`min-w-0 min-h-9 px-0.5 pt-1.5 flex flex-col gap-1 rounded-md text-[11px] font-semibold text-center hover:bg-slate-50 disabled:opacity-60 ${FOCUS} ${i === at ? 'text-blue-700' : i < at ? 'text-slate-600' : 'text-slate-500'}`}>
+          <span className={`h-1.5 w-full rounded-full ${i === at ? 'bg-blue-600' : i < at ? 'bg-blue-300' : 'bg-slate-200'}`} aria-hidden="true" />
+          <span className="truncate">{step.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /**
  * An order on the Orders board (matches the design): number, Online/Offline and status; the customer and area;
  * the service with its picture and the items; the pickup / due / collection / delivery date with an edit pencil;
- * the amount and payment; Details plus the one main step for this role.
+ * the amount and payment; Details plus the one main step for this role. An order being cleaned also has its cleaning
+ * steps (onStep; left out for servers without them), a finished one says when and to whom it was handed over.
+ * selecting: the page is choosing orders for a bulk update; the card's buttons become one "Select" (canSelect).
  *
  * Small on purpose: four stand in a row on a laptop. The card sizes itself to its place, never to its text, and is a
  * container: from 17rem inside it has the design's layout; narrower (small laptops and phones) Online/Offline shows
  * only its icon and the Details button only takes the room its word needs, so the order number and the main step's label are never cut. (The
  * [@container_…] classes are written out in full so Tailwind finds them.)
  */
-export default function BoardCard({ booking, now, role, storeName, showStore, busy, onMove, onDialog, onDetails }) {
+export default function BoardCard({ booking, now, role, storeName, showStore, busy, onMove, onPickupStart, onStep, onDialog, onDetails, selecting = false, canSelect = false, selected = false, onSelect }) {
   const s = booking.status;
   const offline = booking.orderType === 'offline';
   const pill = boardStatus(booking);
@@ -84,8 +127,10 @@ export default function BoardCard({ booking, now, role, storeName, showStore, bu
   const unbilled = isUnbilled(booking);
   const itemsText = own(items) || (booking.bookingType === 'bulk_pickup' ? 'Items counted at pickup' : 'No items yet');
   const date = dateLine(booking, now);
+  const handover = handoverLine(booking);
+  const waited = waitingDays(booking, now);
   const canSchedule = can(role, 'orders.schedule');
-  const action = boardAction(booking, { role, onMove, onDialog });
+  const action = boardAction(booking, { role, onMove, onPickupStart, onDialog });
   const failed = Number(booking.failedAttempts) || 0;
   const countDiff = booking.verificationStatus === 'discrepancy';
 
@@ -93,7 +138,7 @@ export default function BoardCard({ booking, now, role, storeName, showStore, bu
     <article
       aria-label={`Order ${booking.orderNumber}, ${name}`}
       aria-busy={busy || undefined}
-      className={`min-w-0 [container-type:inline-size] flex flex-col bg-white rounded-xl border border-slate-200 shadow-sm p-3 motion-safe:transition-shadow hover:shadow-md ${busy ? 'opacity-70' : ''}`}
+      className={`min-w-0 [container-type:inline-size] flex flex-col bg-white rounded-xl border shadow-sm p-3 motion-safe:transition-shadow hover:shadow-md ${selected ? 'border-primary ring-2 ring-primary/40' : 'border-slate-200'} ${busy || (selecting && !canSelect) ? 'opacity-60' : ''}`}
     >
       {/* Number · Online/Offline · status. The number is never cut: when the row is too narrow the status pill moves
           to a line of its own (and a number wider than the whole card wraps rather than overflowing) */}
@@ -163,6 +208,29 @@ export default function BoardCard({ booking, now, role, storeName, showStore, bu
         </div>
       )}
 
+      {/* Who collects it */}
+      {s === 'pickup_scheduled' && booking.driver?.name && (
+        <p className="flex items-center gap-2 mt-1.5 text-[13px] text-slate-700 min-w-0">
+          <TbTruckDelivery className="w-[18px] h-[18px] flex-shrink-0 text-primary" aria-hidden="true" />
+          <span className="truncate">Pickup boy: <span className="font-semibold">{booking.driver.name}</span></span>
+        </p>
+      )}
+
+      {/* Handed over: when, and to whom */}
+      {handover && (
+        <div className="flex items-start gap-2 mt-2 pt-1.5 border-t border-slate-100 min-w-0">
+          <TbCircleCheckFilled className="w-[18px] h-[18px] flex-shrink-0 text-green-600" aria-hidden="true" />
+          <div className="min-w-0 flex-1 text-[13px]">
+            <p className="text-slate-700"><span className="font-bold text-secondary mr-1">{handover.lead}</span>{' '}{handover.text}</p>
+            {handover.by && <p className="text-xs text-slate-500 truncate">{booking.status === 'delivered' ? 'Received by' : 'Collected by'}: {handover.by}</p>}
+          </div>
+        </div>
+      )}
+
+      {s === 'in_process' && onStep && can(role, 'orders.process') && !selecting && (
+        <ProcessSteps value={booking.processStage || ''} busy={busy} orderNumber={booking.orderNumber} onStep={(step) => onStep(booking, step)} />
+      )}
+
       {/* Amount and payment. flex-wrap: a large amount next to the no-wrap pill could push past a phone card's edge,
           so the pill drops to its own line instead */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 mt-1.5 pt-2 border-t border-slate-100">
@@ -172,9 +240,14 @@ export default function BoardCard({ booking, now, role, storeName, showStore, bu
         </span>
       </div>
 
-      {/* Only when something needs a look: a count difference or failed pickup / delivery attempts */}
-      {(countDiff || failed > 0) && !['delivered', 'collected', 'cancelled'].includes(s) && (
+      {/* Only when something needs a look: a long wait at the store, a count difference or failed attempts */}
+      {(countDiff || failed > 0 || waited >= 2) && !['delivered', 'collected', 'cancelled'].includes(s) && (
         <div className="flex flex-wrap gap-1.5 mt-2 text-xs">
+          {waited >= 2 && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold bg-amber-50 text-amber-700">
+              <TbClockPause className="w-3.5 h-3.5" aria-hidden="true" />Waiting {waited} days
+            </span>
+          )}
           {countDiff && (can(role, 'receiving')
             ? <Link to={`/receiving/${booking.id}`} className={`px-2 py-0.5 rounded-full font-semibold bg-amber-50 text-amber-700 hover:bg-amber-100 ${FOCUS}`}>Count difference</Link>
             : <span className="px-2 py-0.5 rounded-full font-semibold bg-amber-50 text-amber-700">Count difference</span>)}
@@ -190,19 +263,23 @@ export default function BoardCard({ booking, now, role, storeName, showStore, bu
       {/* Details + the main step. Wide cards: the design's 1 : 1.7. Narrow cards: Details as wide as its word, the
           main step all the rest. Its label is never cut: in the rare case it still doesn't
           fit (a very narrow phone) it goes onto two centred lines */}
+      {selecting && canSelect ? (
+        <div className="mt-auto pt-2.5">
+          <button type="button" aria-pressed={selected} disabled={busy} onClick={() => onSelect(booking.id)}
+            className={`w-full min-h-9 px-3 inline-flex items-center justify-center gap-1.5 rounded-lg border text-[13px] font-bold ${FOCUS} ${selected ? 'border-primary bg-primary/10 text-primary-dark' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>
+            {selected ? <TbSquareCheckFilled className="w-5 h-5" aria-hidden="true" /> : <TbSquare className="w-5 h-5" aria-hidden="true" />}
+            {selected ? 'Selected' : 'Select'}
+          </button>
+        </div>
+      ) : (
       <div className="flex items-stretch gap-2 mt-auto pt-2.5">
         <button type="button" onClick={() => onDetails(booking)}
-          className={`${action ? 'flex-none [@container_(min-width:17rem)]:flex-1' : 'w-full'} min-w-0 min-h-9 px-3 rounded-lg border border-secondary text-secondary text-[13px] font-bold bg-white hover:bg-secondary/5 motion-safe:transition-colors ${FOCUS}`}>
+          className={`${action && !selecting ? 'flex-none [@container_(min-width:17rem)]:flex-1' : 'w-full'} min-w-0 min-h-9 px-3 rounded-lg border border-secondary text-secondary text-[13px] font-bold bg-white hover:bg-secondary/5 motion-safe:transition-colors ${FOCUS}`}>
           Details
         </button>
-        {action && (
-          <button type="button" onClick={action.onClick} disabled={busy}
-            className={`flex-1 [@container_(min-width:17rem)]:flex-[1.7] min-w-0 min-h-9 px-2.5 py-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-[13px] leading-tight font-bold shadow-sm disabled:opacity-60 motion-safe:transition-colors ${FOCUS}`}>
-            <TbCheck className="w-4 h-4 flex-shrink-0" strokeWidth={2.6} aria-hidden="true" />
-            <span className="min-w-0 text-center break-words">{busy ? 'Saving…' : action.label}</span>
-          </button>
-        )}
+        {action && !selecting && <MainStep action={action} busy={busy} />}
       </div>
+      )}
     </article>
   );
 }

@@ -129,7 +129,8 @@ const DOT_TONES = { amber: 'bg-orange-500', blue: 'bg-blue-500', green: 'bg-gree
 
 /**
  * The board card's status pill (label, pill colours, dot colour): New for app orders the store hasn't accepted
- * (pending ones too: the Unpaid pill says why), Accepted, Picked up, the cleaning stage, Ready, Ready for pickup,
+ * (pending ones too: the Unpaid pill says why), Order accepted / Pickup boy assigned / Out for pickup, Picked up, the
+ * cleaning stage, Ready, Ready for pickup,
  * Out for delivery. Finished orders fall back to the usual status badge.
  */
 export const boardStatus = (booking) => {
@@ -137,7 +138,11 @@ export const boardStatus = (booking) => {
   const offline = booking.orderType === 'offline';
   const tone = (t, label) => ({ label, className: PILL_TONES[t], dot: DOT_TONES[t] });
   if (s === 'pending' || (s === 'confirmed' && !offline)) return tone('amber', 'New');
-  if (s === 'confirmed' || s === 'pickup_scheduled') return tone('blue', 'Accepted');
+  if (s === 'confirmed') return tone('blue', 'Received');
+  if (s === 'pickup_scheduled') {
+    if (booking.pickupStartedAt) return tone('violet', 'Out for pickup');
+    return booking.driverId ? tone('blue', 'Pickup boy assigned') : tone('amber', 'Order accepted');
+  }
   if (s === 'picked_up') return tone('blue', 'Picked up');
   if (s === 'in_process') return tone('blue', PROCESS_STAGE_LABELS[booking.processStage] || 'In process');
   if (s === 'ready') return tone('green', 'Ready');

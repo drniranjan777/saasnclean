@@ -40,7 +40,8 @@ const search = async (req, res, next) => {
       where = {
         ...scope,
         [Op.or]: [
-          { status: ['picked_up', 'in_process'], verificationStatus: null },
+          // store orders were counted at the counter when they were made
+          { status: ['picked_up', 'in_process'], verificationStatus: null, orderType: 'online' },
           { verificationStatus: 'discrepancy' },
         ],
       };

@@ -72,7 +72,7 @@ function ActionItem({ action, busy }) {
  * the popup only shows the order.
  */
 export default function OrderDetailsModal({
-  order, locations, isManager, role, storeName, busy = false, paused = false, onClose, onHistory, onMoved, onMove, onDialog,
+  order, locations, isManager, role, storeName, busy = false, paused = false, onClose, onHistory, onMoved, onMove, onPickupStart, onDialog,
 }) {
   const [moveTo, setMoveTo] = useState('');
   const [moving, setMoving] = useState(false);
@@ -118,7 +118,7 @@ export default function OrderDetailsModal({
   let others = [];
   let danger = [];
   if (onMove && onDialog) {
-    const ctx = { role, storeName: store, onMove, onDialog, onDetails: () => {} };
+    const ctx = { role, storeName: store, onMove, onPickupStart, onDialog, onDetails: () => {} };
     const board = boardAction(order, ctx);
     const { primary, secondary, more } = orderActions(order, ctx);
     main = board || (primary && primary.key !== 'details' ? primary : null);
@@ -156,7 +156,7 @@ export default function OrderDetailsModal({
             <section aria-label="Actions" className="space-y-2">
               {main && (
                 main.to ? (
-                  <Link to={main.to} className={`w-full h-11 inline-flex items-center justify-center gap-2 rounded-lg bg-primary hover:bg-primary-dark text-white font-bold ${FOCUS}`}>
+                  <Link to={main.to} state={main.state} className={`w-full h-11 inline-flex items-center justify-center gap-2 rounded-lg bg-primary hover:bg-primary-dark text-white font-bold ${FOCUS}`}>
                     <TbCheck className="w-5 h-5" aria-hidden="true" />{main.label}
                   </Link>
                 ) : (
@@ -199,7 +199,7 @@ export default function OrderDetailsModal({
             <div><span className="text-slate-400 text-xs block">Due</span><span>{dayAndTime(order.estimatedDeliveryDate || order.estimated_delivery_date, order.dueTime || order.due_time)}</span></div>
             <div className="col-span-2"><span className="text-slate-400 text-xs block">Store</span><span className="font-medium">{store || 'Not assigned'}</span></div>
             {order.driverId && order.driver && !order.deliveredAt && (
-              <div className="col-span-2"><span className="text-slate-400 text-xs block">Delivery partner</span><span>{order.driver.name}{order.driver.phone ? ` · ${formatPhone(order.driver.phone)}` : ''}</span></div>
+              <div className="col-span-2"><span className="text-slate-400 text-xs block">{order.status === 'pickup_scheduled' ? 'Pickup boy' : 'Delivery partner'}</span><span>{order.driver.name}{order.driver.phone ? ` · ${formatPhone(order.driver.phone)}` : ''}</span></div>
             )}
             {order.deliveredAt && (
               <div className="col-span-2"><span className="text-slate-400 text-xs block">Delivered</span>

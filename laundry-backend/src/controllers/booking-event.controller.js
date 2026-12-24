@@ -94,15 +94,23 @@ const recordStaffEvent = (fields, transaction) => BookingEvent.create(fields, { 
 
 /**
  * What the customer sees of an order's history, oldest first: each status the order reached and when, plus
- * failed pickup / delivery attempts with their reason. Internal notes, photos and who did what are left out.
+ * failed pickup / delivery attempts with their reason. A status that was corrected or undone is left out: it was a
+ * mistake. Internal notes, photos and who did what are left out.
  */
 const customerTimeline = async (bookingId) => {
   const events = await BookingEvent.findAll({
     where: { bookingId, [Op.or]: [{ toStatus: { [Op.ne]: null } }, { type: FAILURE_TYPES }] },
-    attributes: ['type', 'toStatus', 'reason', 'created_at'],
+    attributes: ['type', 'fromStatus', 'toStatus', 'reason', 'created_at'],
     order: [['created_at', 'ASC']],
   });
+  const mistakes = new Set();
+  events.forEach((e, i) => {
+    if (e.type !== 'correction') return;
+    const wrong = events.slice(0, i).reverse().find((x) => x.type === 'status' && x.toStatus === e.fromStatus);
+    if (wrong) mistakes.add(wrong);
+  });
   return events
+    .filter((e) => !mistakes.has(e))
     .filter((e) => FAILURE_TYPES.includes(e.type) || e.type === 'status' || e.type === 'driver_assigned')
     .map((e) => ({ type: e.type, status: e.toStatus, reason: FAILURE_TYPES.includes(e.type) ? e.reason : null, at: e.created_at }));
 };

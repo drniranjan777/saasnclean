@@ -23,8 +23,9 @@ const ROLE_LABELS = {
 const STAFF_ROLES = "('admin','manager','counter_staff','workshop_staff')";
 const BRANCH_ROLES = "('manager','counter_staff','workshop_staff')";
 const FINAL_STATUSES = "('delivered','collected','cancelled')";
-// The statuses the owner's correction can take an order out of (delivered, collected, ready, sent out)
-const CORRECTABLE = `(${Object.keys(ORDER_STATUS_CORRECTIONS).map((s) => `'${s}'`).join(',')})`;
+// The statuses a correction can take an order out of: the owner's (delivered, collected, ready, sent out), and
+// started cleaning, undone right after a wrong tap
+const CORRECTABLE = `(${[...Object.keys(ORDER_STATUS_CORRECTIONS), 'in_process'].map((s) => `'${s}'`).join(',')})`;
 const CHART_ROWS = 20; // people charts show the busiest 20
 
 const col = (key, label, format = 'text') => ({ key, label, format });
@@ -224,7 +225,7 @@ const staff = async (ctx) => {
     WITH bev AS (
       SELECT e.actor_id AS uid,
         COUNT(*) AS actions,
-        COUNT(*) FILTER (WHERE e.type = 'status' AND e.to_status = 'in_process') AS started,
+        COUNT(*) FILTER (WHERE e.type = 'status' AND e.to_status = 'in_process' AND NOT e.undone) AS started,
         COUNT(*) FILTER (WHERE e.type = 'status' AND e.from_status = 'in_process' AND e.to_status = 'ready' AND NOT e.undone) AS marked_ready,
         COUNT(*) FILTER (WHERE e.type = 'status' AND e.to_status IN ('out_for_delivery','ready_for_pickup') AND NOT e.undone) AS sent_out,
         COUNT(*) FILTER (WHERE e.type = 'status' AND e.to_status IN ('delivered','collected') AND NOT e.undone) AS handovers,

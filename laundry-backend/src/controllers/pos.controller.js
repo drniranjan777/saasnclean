@@ -234,7 +234,7 @@ const createOfflineOrder = async (req, res, next) => {
       paymentMethod: paymentMethod || 'cod',
       paymentMethodDetail: paymentMethodDetail || 'Cash',
       paymentStatus: 'pending',
-      status: 'confirmed',
+      status: 'in_process', // the clothes are already at the store: no accepting, no pickup
       customerName,
       customerPhone: IN_INDIA ? customerPhone : normalisePhone(customerPhone),
       customerNote: customerNote || null,

@@ -159,6 +159,18 @@ const Booking = sequelize.define('Booking', {
     allowNull: true,
     field: 'due_time',
   },
+  // When the pickup boy left to collect it ("Out for pickup", services/pickup-start.service.js)
+  pickupStartedAt: {
+    type: DataTypes.DATE,
+    allowNull: true,
+    field: 'pickup_started_at',
+  },
+  // The cleaning step while in process, for orders without garment tags (services/process-step.service.js)
+  processStep: {
+    type: DataTypes.STRING(20),
+    allowNull: true,
+    field: 'process_step',
+  },
   // standard: items chosen in the app; bulk_pickup: a scheduled pickup billed at the store after pickup
   bookingType: {
     type: DataTypes.STRING(20),
@@ -290,6 +302,13 @@ const Booking = sequelize.define('Booking', {
 }, {
   tableName: 'bookings',
   timestamps: true,
+  hooks: {
+    // Another pickup boy (or none), or another pickup day: nobody is on the way for it any more
+    beforeUpdate: (booking) => {
+      if (booking.pickupStartedAt && !booking.changed('pickupStartedAt') && ['pending', 'confirmed', 'pickup_scheduled'].includes(booking.status)
+        && (booking.changed('driverId') || booking.changed('pickupDate'))) booking.pickupStartedAt = null;
+    },
+  },
 });
 
 // Booking Items

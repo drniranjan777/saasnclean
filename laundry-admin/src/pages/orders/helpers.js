@@ -203,18 +203,45 @@ export const serviceTitle = (booking) => {
 };
 
 /**
- * The three stages of the Orders board and the statuses each holds (the list API takes a comma-separated list).
- * To start = new app orders + accepted ones not cleaned yet (and store orders not started); In progress = being
- * cleaned; Ready = cleaned, waiting at the store or on the way to the customer.
+ * The six tabs of the Orders board and the statuses each holds (the list API takes a comma-separated list).
+ * App orders: New = not accepted yet; Pickup = accepted, until the store receives the clothes. Store orders have no
+ * pickup: they begin in In progress (older ones may still be 'confirmed' there, not started). In progress = at the
+ * store, being cleaned; Ready = cleaned, waiting at the store for the rider or the customer; Out for delivery = with the rider;
+ * Delivered = handed over (delivered or collected), today unless another range is chosen.
  */
 export const BOARD_COLUMNS = [
-  { key: 'start', title: 'To start', statuses: ['pending', 'confirmed', 'pickup_scheduled', 'picked_up'], empty: 'Nothing waiting to start' },
+  { key: 'new', title: 'New', statuses: ['pending', 'confirmed'], empty: 'No new orders' },
+  { key: 'pickup', title: 'Pickup', statuses: ['pickup_scheduled', 'picked_up'], empty: 'Nothing to pick up' },
   { key: 'progress', title: 'In progress', statuses: ['in_process'], empty: 'Nothing being cleaned right now' },
-  { key: 'ready', title: 'Ready', statuses: ['ready', 'ready_for_pickup', 'out_for_delivery'], empty: 'Nothing ready yet' },
+  { key: 'ready', title: 'Ready', statuses: ['ready', 'ready_for_pickup'], empty: 'Nothing waiting at the store' },
+  { key: 'out', title: 'Out for delivery', statuses: ['out_for_delivery'], empty: 'Nothing out for delivery' },
+  { key: 'delivered', title: 'Delivered', statuses: ['delivered', 'collected'], empty: '' },
+];
+/** The Delivered tab's ranges, by the day of the handover (first: the one shown without a choice) */
+export const DELIVERED_RANGES = [
+  { key: 'today', label: 'Today', empty: 'Nothing delivered or collected today' },
+  { key: 'yesterday', label: 'Yesterday', empty: 'Nothing delivered or collected yesterday' },
+  { key: 'week', label: 'Last 7 days', empty: 'Nothing delivered or collected in the last 7 days' },
+];
+/** { from, to } (days) of a Delivered range, as of now */
+export const deliveredDays = (key) => {
+  const today = istDay();
+  if (key === 'yesterday') return { from: addDays(today, -1), to: addDays(today, -1) };
+  return { from: key === 'week' ? addDays(today, -6) : today, to: today };
+};
+/** The day an order was handed over ('' when that isn't known) */
+export const handoverDay = (b) => (b.deliveredAt || b.collectedAt ? istDay(b.deliveredAt || b.collectedAt) : '');
+
+/** The cleaning steps on the card of an order being cleaned (the server's processStage values), in order */
+export const PROCESS_STEPS = [
+  { key: 'received', label: 'Received' },
+  { key: 'cleaning', label: 'Cleaning' },
+  { key: 'ironing', label: 'Ironing' },
+  { key: 'packing', label: 'Packing' },
 ];
 /** The board stage an old Orders tab or status link points at ('' when none) */
 export const columnForLegacy = (tab, status) => {
-  const byTab = { new: 'start', accepted: 'start', in_process: 'progress', ready: 'ready', out_for_delivery: 'ready' };
+  const byTab = { new: 'new', accepted: 'pickup', in_process: 'progress', ready: 'ready', out_for_delivery: 'out' };
   if (byTab[tab]) return byTab[tab];
   return BOARD_COLUMNS.find(c => c.statuses.includes(status))?.key || '';
 };
@@ -285,6 +312,23 @@ export const dateLine = (booking, now = Date.now()) => {
   const lower = ['Today', 'Tomorrow', 'Yesterday'].includes(word) ? word.toLowerCase() : word;
   const prefix = { due: 'Due', collection: 'Collection', delivery: 'Delivery' }[kind];
   return { kind, lead: '', text: `${prefix} ${lower}${when}`, overdue, missing: false };
+};
+
+/** A finished order's line on its card: { lead: 'Delivered' | 'Collected', text: 'Today, 4:15 PM', by } or null */
+export const handoverLine = (booking) => {
+  const at = booking.deliveredAt || booking.collectedAt;
+  if (!at || !['delivered', 'collected'].includes(booking.status)) return null;
+  return {
+    lead: booking.status === 'delivered' ? 'Delivered' : 'Collected',
+    text: `${dayWord(istDay(at))}, ${timeLabel(istTime(at))}`,
+    by: (booking.status === 'delivered' ? booking.receivedBy : booking.collectedBy)?.trim() || '',
+  };
+};
+
+/** Whole days a cleaned order has waited at the store (0 when it is not waiting, or since when isn't known) */
+export const waitingDays = (booking, now = Date.now()) => {
+  if (!['ready', 'ready_for_pickup'].includes(booking.status) || !booking.readySince) return 0;
+  return Math.max(0, Math.round((Date.parse(istDay(now)) - Date.parse(istDay(booking.readySince))) / DAY_MS));
 };
 
 /** Where an order is, in a few words: the pickup area (or city), or the store for store orders */

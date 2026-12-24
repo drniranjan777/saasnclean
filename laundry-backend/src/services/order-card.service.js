@@ -1,6 +1,7 @@
 const { Op, fn, col } = require('sequelize');
 const { Service, BookingGarment } = require('../models/billing.model');
 const ServiceablePincode = require('../models/serviceable-pincode.model');
+const BookingEvent = require('../models/booking-event.model');
 const { paymentSummary } = require('./payment-ledger.service');
 
 /**
@@ -10,8 +11,10 @@ const { paymentSummary } = require('./payment-ledger.service');
  *   An item without a service is the default service (Wash & Iron). [] when the order has no items yet.
  * - items[].serviceName: the line's service, null for the default one.
  * - area: the area of the address pincode (serviceable_pincodes.area), or null (offline orders have no address).
- * - processStage: for in_process orders, how far the garments are: cleaning | ironing | packing | done | received,
- *   or null without garments (and for every other status).
+ * - processStage: for in_process orders, how far the garments are: cleaning | ironing | packing | done | received;
+ *   without garments the step set on the card (bookings.process_step), or null (and for every other status).
+ * - readySince: for orders waiting at the store (ready, ready_for_pickup), when they were last marked ready, or null
+ *   when that isn't in the history.
  * - balanceDue / paymentState: what is still to pay (see payment-ledger.service paymentSummary).
  */
 
@@ -82,6 +85,18 @@ const loadGarmentCounts = async (bookingIds) => {
   return counts;
 };
 
+/** bookingId → when it was last marked ready, for the page's orders waiting at the store (one grouped query) */
+const loadReadySince = async (bookingIds) => {
+  if (!bookingIds.length) return new Map();
+  const rows = await BookingEvent.findAll({
+    where: { bookingId: { [Op.in]: bookingIds }, type: 'status', fromStatus: 'in_process', toStatus: 'ready' },
+    attributes: ['bookingId', [fn('MAX', col('created_at')), 'at']],
+    group: [col('booking_id')],
+    raw: true,
+  });
+  return new Map(rows.map(r => [r.bookingId, r.at]));
+};
+
 /**
  * Plain card rows for a page of bookings (model instances or plain objects with items, address and timeSlot).
  * Returns new objects with the extra fields added; the existing fields are kept.
@@ -89,10 +104,11 @@ const loadGarmentCounts = async (bookingIds) => {
 const orderCardExtras = async (bookings) => {
   const plain = bookings.map(b => (typeof b.toJSON === 'function' ? b.toJSON() : b));
   if (!plain.length) return plain;
-  const [services, areas, garments] = await Promise.all([
+  const [services, areas, garments, ready] = await Promise.all([
     loadServices(),
     loadAreas(plain.map(b => b.address?.pincode)),
     loadGarmentCounts(plain.filter(b => b.status === 'in_process').map(b => b.id)),
+    loadReadySince(plain.filter(b => ['ready', 'ready_for_pickup'].includes(b.status)).map(b => b.id)),
   ]);
   return plain.map((b) => {
     const pay = paymentSummary(b);
@@ -101,7 +117,8 @@ const orderCardExtras = async (bookings) => {
       ...(b.items ? { items: nameServices(b.items, services) } : {}),
       services: servicesOf(b.items, services),
       area: (b.address?.pincode && areas.get(String(b.address.pincode))) || null,
-      processStage: b.status === 'in_process' ? stageFromCounts(garments.get(b.id)) : null,
+      processStage: b.status === 'in_process' ? (stageFromCounts(garments.get(b.id)) || b.processStep || null) : null,
+      readySince: ready.get(b.id) || null,
       balanceDue: pay.balanceDue,
       paymentState: pay.paymentState,
     };

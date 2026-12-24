@@ -31,8 +31,8 @@ export const stageTabId = (key) => `stage-tab-${key}`;
 export const STAGE_PANEL_ID = 'stage-panel';
 
 /**
- * The board's three stages as tabs with their counts, in the middle of the page (full width on phones): one is always
- * chosen. Left / Right, Home and End move between them, as in any tab bar.
+ * The board's stages as tabs with their counts, across the page: one is always chosen. On phones they
+ * stand in two rows of three, all in view. Left / Right, Home and End move between them, as in any tab bar.
  * stages: [{ key, title, count (null while unknown), look: { icon, iconClass, pill } }]; value: the chosen key.
  */
 export function StageTabs({ stages, value, onChange, className = '' }) {
@@ -47,18 +47,37 @@ export function StageTabs({ stages, value, onChange, className = '' }) {
   };
   return (
     <div role="tablist" aria-label="Order stage" onKeyDown={onKeyDown}
-      className={`grid grid-cols-3 gap-1 w-full max-w-3xl mx-auto p-1 bg-white border border-slate-200 rounded-xl shadow-sm ${className}`}>
+      className={`grid grid-cols-3 md:grid-cols-6 gap-1 w-full p-1 bg-white border border-slate-200 rounded-xl shadow-sm ${className}`}>
       {stages.map(({ key, title, count, look }) => {
         const on = value === key;
         return (
           <button key={key} type="button" role="tab" id={stageTabId(key)} aria-selected={on} aria-controls={STAGE_PANEL_ID} tabIndex={on ? 0 : -1}
             onClick={() => { if (!on) onChange(key); }}
-            className={`min-w-0 min-h-10 px-1 sm:px-4 py-1 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 rounded-lg text-[13px] sm:text-sm font-bold whitespace-nowrap motion-safe:transition-colors ${FOCUS} ${on ? 'bg-secondary text-white shadow-sm' : 'text-secondary hover:bg-slate-50'}`}>
-            <look.icon className={`hidden sm:block w-5 h-5 flex-shrink-0 ${on ? 'text-white' : look.iconClass}`} aria-hidden="true" />
+            className={`min-w-0 min-h-10 px-1 lg:px-2 py-1 flex items-center justify-center gap-1 sm:gap-1.5 lg:gap-2 rounded-lg text-xs leading-tight sm:text-[13px] lg:text-sm font-bold text-center motion-safe:transition-colors ${FOCUS} ${on ? 'bg-secondary text-white shadow-sm' : 'text-secondary hover:bg-slate-50'}`}>
+            <look.icon className={`hidden xl:block w-5 h-5 flex-shrink-0 ${on ? 'text-white' : look.iconClass}`} aria-hidden="true" />
             <span>{title}</span>
             <span className={`min-w-[1.5rem] px-1.5 py-0.5 rounded-full text-xs font-bold text-center ${look.pill}`}>
               {count ?? '·'}<span className="sr-only"> {count === 1 ? 'order' : 'orders'}</span>
             </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Small choice buttons in a row (Due today / Late; the Delivered tab's days). options: [{ value, label, count?, tone? }] */
+export function ChipSwitch({ label, value, options, onChange }) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1.5">
+      {options.map(o => {
+        const on = value === o.value;
+        const idle = o.tone === 'red' && o.count > 0 ? 'bg-red-50 border-red-200 text-red-700 hover:bg-red-100' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50';
+        return (
+          <button key={o.value || 'all'} type="button" aria-pressed={on} onClick={() => onChange(o.value)}
+            className={`h-9 px-3 inline-flex items-center gap-1.5 rounded-full border text-[13px] font-semibold whitespace-nowrap motion-safe:transition-colors ${FOCUS} ${on ? 'bg-secondary border-secondary text-white' : idle}`}>
+            {o.label}
+            {o.count !== undefined && <span className="tabular-nums opacity-80">{o.count}</span>}
           </button>
         );
       })}

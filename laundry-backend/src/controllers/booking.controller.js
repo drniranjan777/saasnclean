@@ -626,17 +626,20 @@ const updateBookingStatus = async (req, res, next) => {
       await cancelWithRefund(booking, t);
     } else {
       booking.status = status;
+      if (status === 'in_process' && fromStatus !== status) booking.processStep = null; // cleaning starts at the first step
       await booking.save({ transaction: t });
     }
     // Staff changes go into the order's history next to the driver's (shown on Order Status)
+    let event = null;
     if (fromStatus !== status) {
-      await recordStaffEvent({
+      event = await recordStaffEvent({
         bookingId: booking.id, actorId: req.user.id, type: 'status', fromStatus, toStatus: status, reason: reason || null, note: note || null,
       }, t);
     }
 
     await t.commit();
-    return sendSuccess(res, 200, 'Status updated', booking);
+    // undoEventId: a wrong tap can be undone right after (POST /admin/bookings/:id/undo)
+    return sendSuccess(res, 200, 'Status updated', { ...booking.toJSON(), undoEventId: event && status !== 'cancelled' ? event.id : null });
   } catch (error) {
     await t.rollback();
     next(error);

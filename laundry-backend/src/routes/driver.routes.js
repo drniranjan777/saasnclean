@@ -28,6 +28,7 @@ router.get('/my-orders', driverController.getMyOrders);
 router.patch('/orders/:id/status', [
   body('status').isIn(['picked_up', 'in_process', 'out_for_delivery', 'delivered']).withMessage('Invalid status'),
 ], validate, driverController.updateOrderStatus);
+router.post('/orders/:id/start-pickup', driverController.startOwnPickup);
 // Services and garments for pickups; what was collected; delivery invoice, balance and collection
 const partner = require('../controllers/partner.controller');
 router.get('/catalogue', partner.getCatalogue);

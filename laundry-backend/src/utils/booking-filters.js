@@ -1,6 +1,6 @@
 const { TIME_ZONE, UTC_OFFSET } = require('../config/store-time');
 const { searchDigits } = require('./phone');
-const { Op } = require('sequelize');
+const { Op, literal, where: sqlWhere, fn, col } = require('sequelize');
 const { isUuid, locationFilter } = require('./location-scope');
 const { isBranchRole } = require('./roles');
 
@@ -32,6 +32,35 @@ const stageOf = (status, orderType) => {
 };
 
 /**
+ * SQL conditions on "Booking" for an open order's date, the same one its card shows: the pickup (day and slot start)
+ * for an app order not picked up yet, else the due day and time.
+ * - today: that day is today; late: the day has passed, or today's time has
+ */
+const DUE = ['today', 'late'];
+const PICKUP_DATE_SHOWN = `("Booking"."order_type" = 'online' AND "Booking"."status" IN ('pending', 'confirmed', 'pickup_scheduled'))`;
+const DUE_DAY = `(CASE WHEN ${PICKUP_DATE_SHOWN} THEN "Booking"."pickup_date" ELSE "Booking"."estimated_delivery_date" END)`;
+const DUE_TIME = `(CASE WHEN ${PICKUP_DATE_SHOWN} THEN (SELECT LPAD(SUBSTRING(ts.start_time FROM '^[0-9]{1,2}:[0-9]{2}'), 5, '0') FROM time_slots ts WHERE ts.id = "Booking"."time_slot_id") ELSE "Booking"."due_time" END)`;
+const dueSql = (due, date = new Date()) => {
+  const day = date.toLocaleDateString('en-CA', { timeZone: TIME_ZONE });
+  const time = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: TIME_ZONE });
+  const open = `"Booking"."status" NOT IN ('delivered', 'collected', 'cancelled')`;
+  return due === 'today' ? `(${open} AND ${DUE_DAY} = '${day}')`
+    : `(${open} AND (${DUE_DAY} < '${day}' OR (${DUE_DAY} = '${day}' AND ${DUE_TIME} < '${time}')))`;
+};
+
+/** A day range (YYYY-MM-DD, the store's time zone), both days included, as a condition on a time */
+const dayRange = (from, to) => {
+  const range = {};
+  if (from) range[Op.gte] = new Date(`${from}T00:00:00${INDIA}`);
+  if (to) {
+    const end = new Date(`${to}T00:00:00${INDIA}`);
+    end.setDate(end.getDate() + 1);
+    range[Op.lt] = end;
+  }
+  return range;
+};
+
+/**
  * `where` for the staff order lists and the Order Management tab counts, so both agree:
  * - store scope (a branch user's own store, or the owner's store switcher)
  * - search: order number (with or without #), invoice number, customer name or mobile
@@ -46,11 +75,15 @@ const stageOf = (status, orderType) => {
  * - pickupFrom / pickupTo: scheduled pickup date (YYYY-MM-DD), inclusive
  * - stage: new | accepted (see STAGES above), ANDed with every other filter (and with getBookings' ?status=).
  *   Left out with { stage: false } (the tab counts must not depend on the open tab).
+ * - due: today | late, open orders whose pickup or due date is today or has passed (see DUE above); left out with
+ *   { stage: false } too.
+ * - finishedFrom / finishedTo: the day the order was delivered or collected (YYYY-MM-DD), inclusive
  * Returns { where } or { error } for a bad filter.
  */
 const staffOrderFilters = (req, { stage: withStage = true } = {}) => {
-  const { search, dateFrom, dateTo, driverId, orderType, paymentStatus, paymentMethod, bookingType, timeSlotId, locationId, pickupFrom, pickupTo } = req.query;
+  const { search, dateFrom, dateTo, driverId, orderType, paymentStatus, paymentMethod, bookingType, timeSlotId, locationId, pickupFrom, pickupTo, finishedFrom, finishedTo } = req.query;
   const stage = withStage ? req.query.stage : undefined;
+  const due = withStage ? req.query.due : undefined;
   const where = { ...locationFilter(req) };
   if (locationId && !isBranchRole(req.user?.role)) { // a branch user always sees their own store
     if (!isUuid(locationId)) return { error: 'Invalid store' };
@@ -72,14 +105,7 @@ const staffOrderFilters = (req, { stage: withStage = true } = {}) => {
 
   if (dateFrom || dateTo) {
     if ((dateFrom && !DAY.test(dateFrom)) || (dateTo && !DAY.test(dateTo))) return { error: 'Dates must be YYYY-MM-DD' };
-    const range = {};
-    if (dateFrom) range[Op.gte] = new Date(`${dateFrom}T00:00:00${INDIA}`);
-    if (dateTo) {
-      const end = new Date(`${dateTo}T00:00:00${INDIA}`);
-      end.setDate(end.getDate() + 1);
-      range[Op.lt] = end;
-    }
-    where.created_at = range;
+    where.created_at = dayRange(dateFrom, dateTo);
   }
 
   if (driverId) {
@@ -124,6 +150,17 @@ const staffOrderFilters = (req, { stage: withStage = true } = {}) => {
     where[Op.and] = [...(where[Op.and] || []), stageCondition(stage)];
   }
 
+  if (due !== undefined && due !== '') {
+    if (!DUE.includes(due)) return { error: 'due must be today or late' };
+    where[Op.and] = [...(where[Op.and] || []), literal(dueSql(due))];
+  }
+
+  if (finishedFrom || finishedTo) {
+    if ((finishedFrom && !DAY.test(finishedFrom)) || (finishedTo && !DAY.test(finishedTo))) return { error: 'Dates must be YYYY-MM-DD' };
+    const at = fn('COALESCE', col('Booking.delivered_at'), col('Booking.collected_at'));
+    where[Op.and] = [...(where[Op.and] || []), sqlWhere(at, dayRange(finishedFrom, finishedTo))];
+  }
+
   return { where };
 };
 
@@ -133,4 +170,4 @@ const startOfIndiaDay = (date = new Date()) => {
   return new Date(`${day}T00:00:00${INDIA}`);
 };
 
-module.exports = { staffOrderFilters, startOfIndiaDay, searchTerm, likeText, stageOf, STAGES };
+module.exports = { staffOrderFilters, startOfIndiaDay, searchTerm, likeText, stageOf, dueSql, STAGES };

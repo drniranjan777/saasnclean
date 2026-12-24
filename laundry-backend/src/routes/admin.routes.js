@@ -68,6 +68,11 @@ router.get('/bookings/status-counts', all, orderWorkflow.statusCounts);
 router.get('/bookings/summary', all, orderWorkflow.orderSummary);
 router.post('/bookings/:id/deliver', front, orderWorkflow.confirmDelivered);
 router.post('/bookings/:id/collect', front, orderWorkflow.confirmCollected);
+// The pickup boy left to collect an accepted app order
+router.post('/bookings/:id/start-pickup', front, orderWorkflow.startPickupByStaff);
+// The cleaning step of an order in process, and taking back one's own last tap (everyone who moves orders)
+router.patch('/bookings/:id/process-step', all, orderWorkflow.changeProcessStep);
+router.post('/bookings/:id/undo', all, orderWorkflow.undoChange);
 router.post('/bookings/:id/correct-status', authorize('admin'), orderWorkflow.correctStatus);
 // Edit the pickup date / slot and the due date / time of an order (the order card's pencil)
 router.patch('/bookings/:id/schedule', front, orderWorkflow.reschedule);

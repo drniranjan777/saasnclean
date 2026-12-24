@@ -1,5 +1,5 @@
 const { TIME_ZONE } = require('../config/store-time');
-const { fn, col, Op } = require('sequelize');
+const { fn, col, literal, Op } = require('sequelize');
 const { Booking, TimeSlot } = require('../models/booking.model');
 const { LocationTimeSlot } = require('../models/location.model');
 const BookingEvent = require('../models/booking-event.model');
@@ -7,13 +7,15 @@ const User = require('../models/user.model');
 const { sequelize } = require('../config/db');
 const { sendSuccess, sendError } = require('../utils/response');
 const { isUuid, canAccessLocation, locationFilter } = require('../utils/location-scope');
-const { staffOrderFilters, startOfIndiaDay, stageOf } = require('../utils/booking-filters');
+const { staffOrderFilters, startOfIndiaDay, stageOf, dueSql } = require('../utils/booking-filters');
 const { cashDue } = require('../utils/helpers');
 const { ORDER_STATUS, ORDER_STATUS_CORRECTIONS } = require('../utils/constants');
 const { recordPayment } = require('../services/payment-ledger.service');
 const { dayIn, isDay } = require('../services/pickup-availability.service');
 const { recordStaffEvent } = require('./booking-event.controller');
 const { loadStaffCard } = require('../services/order-card.service');
+const { startPickup } = require('../services/pickup-start.service');
+const { PROCESS_STEPS, setProcessStep, undoProcessStep } = require('../services/process-step.service');
 
 const STATUSES = Object.values(ORDER_STATUS);
 const label = (status) => (status || '').replace(/_/g, ' ');
@@ -216,12 +218,112 @@ const correctStatus = async (req, res, next) => {
 };
 
 /**
+ * PATCH /api/v1/admin/bookings/:id/process-step
+ * The cleaning step of an order in process. Body: { step: received | cleaning | ironing | packing }
+ * Any step can be chosen, also an earlier one. Recorded in the history; undoEventId undoes it right after.
+ */
+const changeProcessStep = async (req, res, next) => {
+  if (!isUuid(req.params.id)) return sendError(res, 404, 'Booking not found');
+  const step = req.body?.step;
+  if (!PROCESS_STEPS.includes(step)) return sendError(res, 422, 'Choose a cleaning step');
+
+  const t = await sequelize.transaction();
+  const fail = async (code, message) => { await t.rollback(); return sendError(res, code, message); };
+  try {
+    const booking = await Booking.findByPk(req.params.id, { lock: t.LOCK.UPDATE, transaction: t });
+    if (!booking || !canAccessLocation(req, booking.locationId)) return fail(404, 'Booking not found');
+    if (booking.status !== 'in_process') return fail(409, 'Only an order being cleaned has cleaning steps');
+    const change = await setProcessStep(booking, step, req.user.id, t);
+    let event = null;
+    if (change.from !== step || change.garments.length) {
+      event = await recordStaffEvent({ bookingId: booking.id, actorId: req.user.id, type: 'process_step', details: change }, t);
+    }
+    await t.commit();
+    return sendSuccess(res, 200, 'Cleaning step updated', { id: booking.id, processStage: step, undoEventId: event?.id || null });
+  } catch (error) {
+    await t.rollback();
+    next(error);
+  }
+};
+
+/**
+ * POST /api/v1/admin/bookings/:id/start-pickup
+ * The pickup boy left to collect an accepted app order ("Out for pickup"). undoEventId undoes it right after.
+ */
+const startPickupByStaff = async (req, res, next) => {
+  if (!isUuid(req.params.id)) return sendError(res, 404, 'Booking not found');
+  const t = await sequelize.transaction();
+  const fail = async (code, message) => { await t.rollback(); return sendError(res, code, message); };
+  try {
+    const booking = await Booking.findByPk(req.params.id, { lock: t.LOCK.UPDATE, transaction: t });
+    if (!booking || !canAccessLocation(req, booking.locationId)) return fail(404, 'Booking not found');
+    const { error, event } = await startPickup(booking, req.user.id, t);
+    if (error) return fail(...error);
+    await t.commit();
+    return sendSuccess(res, 200, 'Out for pickup', { id: booking.id, pickupStartedAt: booking.pickupStartedAt, undoEventId: event?.id || null });
+  } catch (error) {
+    if (!t.finished) await t.rollback();
+    next(error);
+  }
+};
+
+const UNDO_MS = 2 * 60 * 1000;
+
+/**
+ * POST /api/v1/admin/bookings/:id/undo
+ * Takes back a wrong tap. Body: { eventId } (the undoEventId answered by the status or step change)
+ * Only the person who made the change, within 2 minutes, and only while nothing else has happened to the order.
+ * Handovers and cancellations (which record who and why, and may move money) can't be undone here: a wrong handover is
+ * the owner's correction. A status undone is recorded as a correction, so the reports don't count the wrong tap.
+ */
+const undoChange = async (req, res, next) => {
+  const eventId = req.body?.eventId;
+  if (!isUuid(req.params.id) || !isUuid(eventId)) return sendError(res, 404, 'Booking not found');
+
+  const t = await sequelize.transaction();
+  const fail = async (code, message) => { await t.rollback(); return sendError(res, code, message); };
+  try {
+    const booking = await Booking.findByPk(req.params.id, { lock: t.LOCK.UPDATE, transaction: t });
+    if (!booking || !canAccessLocation(req, booking.locationId)) return fail(404, 'Booking not found');
+    const event = await BookingEvent.findOne({ where: { id: eventId, bookingId: booking.id }, transaction: t });
+    const isStep = event?.type === 'process_step' && !event.details?.undo;
+    const isStart = event?.type === 'pickup_started' && !event.details?.undo;
+    const isMove = event?.type === 'status' && event.fromStatus && !['delivered', 'collected', 'cancelled'].includes(event.toStatus);
+    if (!event || event.actorId !== req.user.id || !(isStep || isStart || isMove)) return fail(403, 'This change can\'t be undone');
+    if (Date.now() - new Date(event.created_at).getTime() > UNDO_MS) return fail(409, 'It\'s too late to undo this change');
+    const later = await BookingEvent.count({ where: { bookingId: booking.id, id: { [Op.ne]: event.id }, created_at: { [Op.gte]: event.created_at } }, transaction: t });
+    if (later || booking.status !== (isMove ? event.toStatus : isStart ? 'pickup_scheduled' : 'in_process')) return fail(409, 'The order has changed since, so this can\'t be undone');
+
+    const base = { bookingId: booking.id, actorId: req.user.id };
+    if (isMove) {
+      booking.status = event.fromStatus;
+      await booking.save({ transaction: t });
+      await recordStaffEvent({ ...base, type: 'correction', fromStatus: event.toStatus, toStatus: event.fromStatus, details: { undo: true } }, t);
+    } else if (isStart) {
+      booking.pickupStartedAt = null;
+      await booking.save({ transaction: t });
+      await recordStaffEvent({ ...base, type: 'pickup_started', details: { undo: true } }, t);
+    } else {
+      await undoProcessStep(booking, event.details, req.user.id, t);
+      await recordStaffEvent({ ...base, type: 'process_step', details: { from: event.details.to, to: event.details.from, undo: true } }, t);
+    }
+    await t.commit();
+    return sendSuccess(res, 200, 'Change undone', { id: booking.id, status: booking.status });
+  } catch (error) {
+    await t.rollback();
+    next(error);
+  }
+};
+
+/**
  * GET /api/v1/admin/bookings/status-counts
  * Number of orders in each status, counted in the database with the same filters as the order lists
  * (store, search, order date, delivery partner, order type). Every status is present (0 when none).
  * byType: the same filters in every status, but for both order types (the Orders page's Online / Offline switch).
  * stages: { new, accepted } with the same filters, the asked order type included (see staffOrderFilters ?stage=).
- * A ?stage= is ignored, so the tab counts never depend on the open tab.
+ * due: { today, late }, each the open orders per status whose pickup or due date is today / has passed; store orders
+ * still confirmed (not started) are counted apart, as confirmed_offline.
+ * A ?stage= or ?due= is ignored, so the tab counts never depend on the open tab.
  */
 const statusCounts = async (req, res, next) => {
   try {
@@ -231,23 +333,28 @@ const statusCounts = async (req, res, next) => {
     delete anyType.orderType;
     const rows = await Booking.findAll({
       where: anyType,
-      attributes: ['status', [col('order_type'), 'type'], [fn('COUNT', col('id')), 'count']],
+      attributes: ['status', [col('order_type'), 'type'], [fn('COUNT', col('id')), 'count'],
+        [literal(`COUNT(*) FILTER (WHERE ${dueSql('today')})`), 'dueToday'], [literal(`COUNT(*) FILTER (WHERE ${dueSql('late')})`), 'late']],
       group: ['status', col('order_type')],
       raw: true,
     });
     const counts = Object.fromEntries(STATUSES.map(s => [s, 0]));
     const byType = { online: 0, offline: 0 };
     const stages = { new: 0, accepted: 0 };
+    const due = { today: {}, late: {} };
     for (const r of rows) {
       const n = Number(r.count);
       if (r.type in byType) byType[r.type] += n;
       if (!where.orderType || r.type === where.orderType) {
         counts[r.status] = (counts[r.status] || 0) + n;
+        const step = r.status === 'confirmed' && r.type === 'offline' ? 'confirmed_offline' : r.status;
+        due.today[step] = (due.today[step] || 0) + Number(r.dueToday);
+        due.late[step] = (due.late[step] || 0) + Number(r.late);
         const stage = stageOf(r.status, r.type);
         if (stage) stages[stage] += n;
       }
     }
-    return sendSuccess(res, 200, 'Status counts fetched', { counts, total: Object.values(counts).reduce((a, b) => a + b, 0), byType, stages });
+    return sendSuccess(res, 200, 'Status counts fetched', { counts, total: Object.values(counts).reduce((a, b) => a + b, 0), byType, stages, due });
   } catch (error) {
     next(error);
   }
@@ -428,4 +535,4 @@ const reschedule = async (req, res, next) => {
   }
 };
 
-module.exports = { confirmDelivered, confirmCollected, correctStatus, statusCounts, orderSummary, reschedule };
+module.exports = { startPickupByStaff, changeProcessStep, undoChange, confirmDelivered, confirmCollected, correctStatus, statusCounts, orderSummary, reschedule };

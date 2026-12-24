@@ -1,6 +1,6 @@
 import { ltr } from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { HiOutlineSearch, HiOutlinePlus, HiOutlineTrash, HiOutlineCheckCircle, HiOutlineExclamation, HiOutlineArrowLeft } from 'react-icons/hi';
 import api from '../api/axios';
@@ -82,6 +82,7 @@ function ReceivingQueue() {
 
 function ReceivingSheet({ id }) {
   const { user } = useAuth();
+  const fromBoard = useLocation().state?.from === 'board'; // opened with a card's "Receive clothes"
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [lines, setLines] = useState({});
@@ -126,6 +127,8 @@ function ReceivingSheet({ id }) {
         note,
       });
       toast.success(res.message);
+      // Counted and nothing to approve: back to the board, where the order now is
+      if (fromBoard && res.data?.verificationStatus !== 'discrepancy') { navigate('/orders?stage=progress'); return; }
       await load();
       setExtra([]);
     } catch (err) {
@@ -151,7 +154,7 @@ function ReceivingSheet({ id }) {
 
   return (
     <div className="max-w-5xl">
-      <Link to="/receiving" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mb-3"><HiOutlineArrowLeft className="w-4 h-4" />Receiving</Link>
+      <Link to={fromBoard ? '/orders?stage=pickup' : '/receiving'} className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mb-3"><HiOutlineArrowLeft className="w-4 h-4" />{fromBoard ? 'Orders' : 'Receiving'}</Link>
       <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
           <h2 className="text-2xl font-bold text-gray-800">Order #{booking.orderNumber}</h2>

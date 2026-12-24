@@ -3466,3 +3466,52 @@ Choose your area	اختر منطقتك
 We don't pick up from this area yet	لا نوفر الاستلام من هذه المنطقة بعد
 This location has orders, areas or staff. Deactivate it instead.	لهذا المتجر طلبات أو مناطق أو موظفون. قم بإلغاء تنشيطه بدلًا من ذلك.
 The customer's phone can have at most {0} digits	يمكن أن يتكون هاتف العميل من {0} أرقام كحد أقصى
+Cleaning step undone	تم التراجع عن مرحلة التنظيف
+Cleaning step	مرحلة التنظيف
+Undone right after	تم التراجع عنه مباشرة
+Orders matching “	الطلبات المطابقة لـ “
+Older finished orders are in History	الطلبات المنتهية الأقدم موجودة في السجل
+Delivered when	وقت التسليم
+Due today	مستحق اليوم
+Older orders in History	الطلبات الأقدم في السجل
+Select several	تحديد عدة طلبات
+Nothing is late here	لا يوجد طلبات متأخرة هنا
+Nothing due today here	لا يوجد طلبات مستحقة اليوم هنا
+Selected orders	الطلبات المحددة
+selected	محدد
+Cleaning step of order {0}	مرحلة تنظيف الطلب {0}
+Waiting {0} days	بالانتظار منذ {0} أيام
+Selected	محدد
+Select	تحديد
+Nothing waiting at the store	لا توجد طلبات منتظرة في المتجر
+Nothing out for delivery	لا توجد طلبات خرجت للتوصيل
+Nothing delivered or collected today	لم يتم توصيل أو استلام أي طلب اليوم
+Nothing delivered or collected yesterday	لم يتم توصيل أو استلام أي طلب أمس
+Nothing delivered or collected in the last 7 days	لم يتم توصيل أو استلام أي طلب في آخر 7 أيام
+Could not undo this change	تعذر التراجع عن هذا التغيير
+Change undone	تم التراجع عن التغيير
+Undo	تراجع
+1 order → {0}	طلب واحد ← {0}
+{0} orders → {1}	{0} طلبات ← {1}
+Choose a cleaning step	اختر مرحلة التنظيف
+Only an order being cleaned has cleaning steps	مراحل التنظيف متاحة فقط للطلب قيد التنظيف
+This change can't be undone	لا يمكن التراجع عن هذا التغيير
+It's too late to undo this change	فات وقت التراجع عن هذا التغيير
+The order has changed since, so this can't be undone	تغيّر الطلب بعد ذلك، لذا لا يمكن التراجع عن هذا
+Out for pickup undone	تم التراجع عن الخروج للاستلام
+Out for pickup	خرج للاستلام
+Pickup boy assigned	تم تعيين مندوب الاستلام
+Order accepted	تم قبول الطلب
+Pickup boy	مندوب الاستلام
+Pickup boy:	مندوب الاستلام:
+Choose later	الاختيار لاحقًا
+Choose a pickup boy	اختر مندوب الاستلام
+The order moves to Pickup. A pickup boy chosen here sees it in his app.	ينتقل الطلب إلى الاستلام، ويراه المندوب الذي تختاره هنا في تطبيقه.
+Assign pickup boy	تعيين مندوب الاستلام
+Receive clothes	استلام الملابس
+No new orders	لا توجد طلبات جديدة
+Nothing to pick up	لا توجد طلبات للاستلام
+Change pickup boy	تغيير مندوب الاستلام
+Accept & assign pickup boy	قبول الطلب وتعيين مندوب الاستلام
+Only an accepted order can go out for pickup	يمكن الخروج لاستلام الطلب المقبول فقط
+Assign a pickup boy first	عيّن مندوب الاستلام أولًا

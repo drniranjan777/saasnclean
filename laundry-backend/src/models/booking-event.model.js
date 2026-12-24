@@ -7,7 +7,9 @@ const { sequelize } = require('../config/db');
  * - pickup_failed / delivery_failed: an attempt that didn't happen, with a reason
  * - cash_collected: COD cash taken at the door (amount)
  * Staff actions use the same table: status, driver_assigned, billed, payment, received, discrepancy_approved,
- * correction, and rescheduled (pickup date / slot or due date / time changed; details: { from, to }).
+ * correction (details.undo: a wrong tap undone right away), rescheduled (pickup date / slot or due date / time
+ * changed; details: { from, to }), process_step (the cleaning step; details: { from, to, garments, undo? }), and
+ * pickup_started (out for pickup; details.undo: taken back).
  */
 const BookingEvent = sequelize.define('BookingEvent', {
   id: {

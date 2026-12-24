@@ -747,7 +747,7 @@ describe('Saving the order, one entry per garment', () => {
     expect(res.status).toBe(201);
     const { booking, garments, payment, invoiceId } = res.body.data;
     expect(booking).toMatchObject({
-      orderNumber: draft.orderNumber, orderType: 'offline', orderSource: 'pos', locationId: storeA.id, status: 'confirmed', pricingStatus: 'finalized',
+      orderNumber: draft.orderNumber, orderType: 'offline', orderSource: 'pos', locationId: storeA.id, status: 'in_process', pricingStatus: 'finalized',
       customerName: `Walk In ${RUN}`, customerPhone: '9000000001', customerNote: bill.note, estimatedDeliveryDate: TOMORROW, dueTime: '18:00', paymentMethod: 'upi', barcodePrinted: false,
     });
     expect([booking.subtotal, booking.discount, booking.gstAmount, booking.total].map(Number)).toEqual([220, 22, 35.64, 233.64]);

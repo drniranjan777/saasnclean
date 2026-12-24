@@ -66,7 +66,7 @@ export function orderActions(booking, { isAdmin, role: roleIn, storeName, onMove
       && { key: 'billItems', label: unbilled ? 'Bill items' : 'Edit bill', icon: HiOutlineCalculator, onClick: () => onDialog('bill', booking) },
     assign: canAssign && can(role, schedulesPickup ? 'orders.accept' : 'orders.handover') && {
       key: 'assign',
-      label: schedulesPickup ? (booking.driverId ? 'Change pickup partner' : 'Schedule pickup') : (booking.driverId ? 'Change delivery partner' : 'Assign delivery partner'),
+      label: schedulesPickup ? (booking.driverId ? 'Change pickup boy' : 'Assign pickup boy') : (booking.driverId ? 'Change delivery partner' : 'Assign delivery partner'),
       short: schedulesPickup && !booking.driverId ? 'Schedule' : (booking.driverId ? 'Reassign' : 'Assign'),
       icon: schedulesPickup ? HiOutlineCalendar : HiOutlineUserAdd,
       onClick: () => onDialog('assign', booking),
@@ -82,9 +82,9 @@ export function orderActions(booking, { isAdmin, role: roleIn, storeName, onMove
   let primary;
   let secondary = [];
   let moves = [];
-  // A new app order is accepted by scheduling its pickup with a partner (that's what moves it on)
+  // Accepting a new app order and choosing its pickup boy in one go (the board card accepts first, then assigns)
   const accept = A.assign && !booking.driverId && {
-    ...A.assign, key: 'assign', label: 'Accept & schedule pickup', short: 'Accept', icon: HiOutlineCheck, tone: 'success',
+    ...A.assign, key: 'assign', label: 'Accept & assign pickup boy', short: 'Accept', icon: HiOutlineCheck, tone: 'success',
   };
   // (any step may be missing for this role: `||` falls through to the next one, and Details is the last resort)
   switch (s) {

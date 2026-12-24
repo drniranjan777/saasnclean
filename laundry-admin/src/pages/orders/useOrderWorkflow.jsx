@@ -11,6 +11,11 @@ import AssignPartnerDialog from './AssignPartnerDialog';
 import CollectAtCounterDialog from './CollectAtCounterDialog';
 import ScheduleDialog from './ScheduleDialog';
 
+const UNDO_MS = 8000; // how long the message with its Undo button stays
+// What the "done" message calls a step (the card's own words where they differ from the status name)
+const moveLabel = (to) => ({ pickup_scheduled: 'Order accepted', out_for_pickup: 'Out for pickup' })[to] || statusLabel(to);
+const BULK_AT_ONCE = 4; // orders saved at the same time in a bulk update
+
 /**
  * What the Orders board and the History list share: the order popup, the step dialogs, status moves (one at a time
  * per order), the store's delivery partners (only for roles that may see them) and answering a new-order ring when an
@@ -74,6 +79,97 @@ export function useOrderWorkflow({ role, refreshRef }) {
   /** A step that leaves the order open (partner, bill, dates): close the dialog, keep the popup up to date */
   const afterStep = useCallback((booking) => { setDialog(null); reloadSelected(booking?.id); refresh(true); }, [refresh, reloadSelected]);
 
+  // ---- One save at a time per order ----
+  const setBusy = useCallback((ids, on) => {
+    ids.forEach((id) => (on ? busyRef.current.add(id) : busyRef.current.delete(id)));
+    setBusyIds(new Set(busyRef.current));
+  }, []);
+
+  /** Take back changes just made: [{ booking, eventId }] (the server refuses once an order has moved on) */
+  const undo = useCallback(async (changes) => {
+    const ids = changes.map(c => c.booking.id);
+    setBusy(ids, true);
+    const failed = [];
+    for (const c of changes) {
+      try { await api.post(`/admin/bookings/${c.booking.id}/undo`, { eventId: c.eventId }); } catch (err) { failed.push(err); }
+    }
+    if (failed.length) toast.error(failed[0].message || 'Could not undo this change');
+    else toast.success('Change undone');
+    await Promise.all([refresh(true), ...ids.map(reloadSelected)]);
+    setBusy(ids, false);
+  }, [refresh, reloadSelected, setBusy]);
+
+  /** "Done" with an Undo button for a few seconds (older servers send no event to undo: just "Done") */
+  const sayDone = useCallback((text, changes) => {
+    const undoable = changes.filter(c => c.eventId);
+    if (!undoable.length) { toast.success(text); return; }
+    toast.success((t) => (
+      <span className="flex items-center gap-3">
+        <span>{text}</span>
+        <button type="button" onClick={() => { toast.dismiss(t.id); undo(undoable); }}
+          className="px-2.5 py-1 rounded-lg border border-slate-300 text-secondary text-sm font-bold hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60">
+          Undo
+        </button>
+      </span>
+    ), { duration: UNDO_MS });
+  }, [undo]);
+
+  /** The cleaning step of an order being cleaned */
+  const onStep = useCallback(async (booking, step) => {
+    if (busyRef.current.has(booking.id)) return;
+    setBusy([booking.id], true);
+    try {
+      const res = await api.patch(`/admin/bookings/${booking.id}/process-step`, { step: step.key });
+      sayDone(`#${booking.orderNumber} → ${step.label}`, [{ booking, eventId: res.data?.undoEventId }]);
+      await refresh(true);
+    } catch (err) {
+      toast.error(err.message || 'Could not update the order');
+      refresh();
+    } finally {
+      setBusy([booking.id], false);
+    }
+  }, [refresh, sayDone, setBusy]);
+
+  /** The pickup boy left to collect an accepted order */
+  const onPickupStart = useCallback(async (booking) => {
+    if (busyRef.current.has(booking.id)) return;
+    setBusy([booking.id], true);
+    try {
+      const res = await api.post(`/admin/bookings/${booking.id}/start-pickup`);
+      sayDone(`#${booking.orderNumber} → ${moveLabel('out_for_pickup')}`, [{ booking, eventId: res.data?.undoEventId }]);
+      await Promise.all([refresh(true), reloadSelected(booking.id)]);
+    } catch (err) {
+      toast.error(err.message || 'Could not update the order');
+      refresh();
+    } finally {
+      setBusy([booking.id], false);
+    }
+  }, [refresh, reloadSelected, sayDone, setBusy]);
+
+  /** The same move for several orders; those that fail stay where they are. Returns the ids that failed */
+  const onBulkMove = useCallback(async (bookings, to) => {
+    const todo = bookings.filter(b => !busyRef.current.has(b.id));
+    if (!todo.length) return [];
+    setBusy(todo.map(b => b.id), true);
+    const done = [];
+    const failed = [];
+    const queue = [...todo];
+    const worker = async () => {
+      for (let b = queue.shift(); b; b = queue.shift()) {
+        try {
+          const res = await api.patch(`/bookings/${b.id}/status`, { status: to });
+          done.push({ booking: b, eventId: res.data?.undoEventId });
+        } catch (err) { failed.push({ booking: b, message: err.message }); }
+      }
+    };
+    await Promise.all(Array.from({ length: BULK_AT_ONCE }, worker));
+    if (done.length) sayDone(done.length === 1 ? `1 order → ${moveLabel(to)}` : `${done.length} orders → ${moveLabel(to)}`, done);
+    if (failed.length) toast.error(`${failed.map(f => `#${f.booking.orderNumber}`).join(', ')}: ${failed[0].message || 'Could not update the order'}`);
+    await refresh(true);
+    setBusy(todo.map(b => b.id), false);
+    return failed.map(f => f.booking.id);
+  }, [refresh, sayDone, setBusy]);
+
   const onMove = useCallback(async (booking, to) => {
     if (to === booking.status) return;
     if (to === 'delivered') { setDialog({ kind: 'deliver', booking }); return; }
@@ -81,24 +177,22 @@ export function useOrderWorkflow({ role, refreshRef }) {
     if (to === 'collected') { setDialog({ kind: 'collectCounter', booking }); return; }
     if (needsReason(booking.status, to)) { setDialog({ kind: 'reason', booking, to }); return; }
     if (busyRef.current.has(booking.id)) return; // a second click on the same order
-    busyRef.current.add(booking.id);
-    setBusyIds(new Set(busyRef.current));
+    setBusy([booking.id], true);
     try {
-      await api.patch(`/bookings/${booking.id}/status`, { status: to });
-      toast.success(`#${booking.orderNumber} → ${statusLabel(to)}`);
+      const res = await api.patch(`/bookings/${booking.id}/status`, { status: to });
+      sayDone(`#${booking.orderNumber} → ${moveLabel(to)}`, [{ booking, eventId: res.data?.undoEventId }]);
       await Promise.all([refresh(true), reloadSelected(booking.id)]);
     } catch (err) {
       toast.error(err.message || 'Could not update the order');
       refresh();
     } finally {
-      busyRef.current.delete(booking.id);
-      setBusyIds(new Set(busyRef.current));
+      setBusy([booking.id], false);
     }
-  }, [refresh, reloadSelected]);
+  }, [refresh, reloadSelected, sayDone, setBusy]);
 
   return {
     selected, setSelected, dialog, busyIds, drivers, driversState, loadDrivers, retryDrivers,
-    onMove, onDialog, onDetails, closeDialog, afterDialog, afterStep, refresh,
+    onMove, onStep, onPickupStart, onBulkMove, onDialog, onDetails, closeDialog, afterDialog, afterStep, refresh,
   };
 }
 
@@ -121,6 +215,7 @@ export function OrderDialogs({ wf, role, locations, storeName, bound }) {
           onHistory={(o) => wf.onDialog('history', o)}
           onMoved={(o) => { wf.setSelected(o); wf.refresh(true); }}
           onMove={wf.onMove}
+          onPickupStart={wf.onPickupStart}
           onDialog={wf.onDialog}
         />
       )}
