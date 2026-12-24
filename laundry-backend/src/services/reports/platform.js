@@ -1,12 +1,10 @@
 /**
- * Reports: platform (group `platform`, Super Admin only) — customer subscriptions, wallet top-ups, OTP & SMS and
+ * Reports: platform (group `platform`, Super Admin only) — wallet top-ups, OTP & SMS and
  * customer sign-ups. None of these tables has a store, so these reports always cover the whole platform.
  */
 const { PAID_SMS, SMS_LABELS } = require('../integration.service');
 const { select, num, money, count, pct, where, NOT_ABANDONED, capRows } = require('./sql');
 const { bucketSql, fillSeries } = require('./range');
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const col = (key, label, format = 'text') => ({ key, label, format });
 const kpi = (key, label, value, format, extra = {}) => ({ key, label, value, format, ...extra });
@@ -18,152 +16,7 @@ const table = (key, title, columns, rows, { totals = null, note, empty } = {}) =
   };
 };
 const sum = (rows, key) => rows.reduce((t, r) => t + num(r[key]), 0);
-const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const PERIOD_COL = col('label', 'Period');
-
-/** Adds up SQL rows that share a bucket (rows grouped by bucket and something else) */
-const byBucket = (rows, fields) => {
-  const map = new Map();
-  for (const r of rows) {
-    const t = map.get(r.bucket) || { bucket: r.bucket };
-    for (const f of fields) t[f] = num(t[f]) + num(r[f]);
-    map.set(r.bucket, t);
-  }
-  return [...map.values()];
-};
-
-// ---------------------------------------------------------------------------------------------------------------
-// 15. Customer subscriptions
-// ---------------------------------------------------------------------------------------------------------------
-/** A free trial: written with status 'trial', payment method 'trial' and a trial end (status may later be cancelled) */
-const IS_TRIAL = "(s.status::text = 'trial' OR s.payment_method = 'trial' OR s.trial_ends_at IS NOT NULL)";
-
-const subscriptions = async (ctx) => {
-  const w = where(ctx, { alias: 's', time: 's.created_at', store: false });
-  const params = { ...w.params, now: ctx.now, soon: new Date(ctx.now.getTime() + 7 * DAY_MS) };
-
-  const [started, perPlan, plans] = await Promise.all([
-    select(`
-      SELECT s.plan_id, ${bucketSql('s.created_at', ctx.group)} AS bucket,
-        COUNT(*) FILTER (WHERE NOT ${IS_TRIAL}) AS new_paid,
-        COUNT(*) FILTER (WHERE ${IS_TRIAL}) AS trials,
-        COALESCE(SUM(s.amount_paid), 0) AS revenue
-      FROM user_subscriptions s
-      WHERE TRUE${w.sql}
-      GROUP BY 1, 2`, params),
-    select(`
-      SELECT s.plan_id,
-        COUNT(*) FILTER (WHERE s.cancelled_at >= :fromTs AND s.cancelled_at < :toTs) AS cancelled,
-        COUNT(*) FILTER (WHERE s.status::text IN ('active','trial','cancelled') AND s.end_date > :now) AS running,
-        COUNT(*) FILTER (WHERE s.status::text IN ('active','trial') AND s.end_date > :now AND s.end_date <= :soon) AS expiring
-      FROM user_subscriptions s
-      GROUP BY 1`, params),
-    select('SELECT id, name, price, is_active FROM subscription_plans ORDER BY sort_order, price, name'),
-  ]);
-
-  // One row per plan; subscriptions whose plan was removed share one row
-  const REMOVED = 'removed';
-  const known = new Set(plans.map((p) => p.id));
-  const keyOf = (planId) => (planId && known.has(planId) ? planId : REMOVED);
-  const acc = new Map();
-  const get = (key) => {
-    if (!acc.has(key)) acc.set(key, { newPaid: 0, trials: 0, revenue: 0, cancelled: 0, runningNow: 0, expiring: 0 });
-    return acc.get(key);
-  };
-  for (const r of started) {
-    const a = get(keyOf(r.plan_id));
-    a.newPaid += count(r.new_paid);
-    a.trials += count(r.trials);
-    a.revenue += num(r.revenue);
-  }
-  for (const r of perPlan) {
-    const a = get(keyOf(r.plan_id));
-    a.cancelled += count(r.cancelled);
-    a.runningNow += count(r.running);
-    a.expiring += count(r.expiring);
-  }
-  const busy = (a) => a && (a.newPaid || a.trials || a.cancelled || a.runningNow || a.revenue);
-  const planRows = plans
-    .filter((p) => p.is_active || busy(acc.get(p.id)))
-    .map((p) => {
-      const a = acc.get(p.id) || get(p.id);
-      return {
-        plan: p.is_active ? p.name : `${p.name} (switched off)`,
-        price: money(p.price),
-        newPaid: a.newPaid,
-        trials: a.trials,
-        revenue: money(a.revenue),
-        cancelled: a.cancelled,
-        runningNow: a.runningNow,
-      };
-    });
-  if (busy(acc.get(REMOVED))) {
-    const a = acc.get(REMOVED);
-    planRows.push({
-      plan: 'Removed plan', price: null, newPaid: a.newPaid, trials: a.trials, revenue: money(a.revenue),
-      cancelled: a.cancelled, runningNow: a.runningNow,
-    });
-  }
-  const all = [...acc.values()];
-  const totals = {
-    plan: 'Total',
-    price: null,
-    newPaid: sum(all, 'newPaid'),
-    trials: sum(all, 'trials'),
-    revenue: money(sum(all, 'revenue')),
-    cancelled: sum(all, 'cancelled'),
-    runningNow: sum(all, 'runningNow'),
-  };
-  const expiringSoon = sum(all, 'expiring');
-
-  const series = fillSeries(byBucket(started.map((r) => ({
-    bucket: r.bucket, newPaid: r.new_paid, trials: r.trials, revenue: r.revenue,
-  })), ['newPaid', 'trials', 'revenue']), ctx.range, ctx.group, ['newPaid', 'trials', 'revenue'])
-    .map((r) => ({ ...r, newPaid: count(r.newPaid), trials: count(r.trials), revenue: money(r.revenue) }));
-
-  return {
-    kpis: [
-      kpi('newPaid', 'New paid plans', totals.newPaid, 'count'),
-      kpi('planRevenue', 'Plan sales', totals.revenue, 'money', { hint: 'paid from wallet' }),
-      kpi('trials', 'Trials started', totals.trials, 'count'),
-      kpi('cancelled', 'Cancelled', totals.cancelled, 'count', { hint: 'cancelled in the period' }),
-      kpi('runningNow', 'Running now', totals.runningNow, 'count', { hint: 'paid, trial or cancelled with days left' }),
-      kpi('expiringSoon', 'Ending in 7 days', expiringSoon, 'count', expiringSoon > 0 ? { tone: 'warn' } : {}),
-    ],
-    charts: [{
-      key: 'byPeriod',
-      title: 'New plans by period',
-      kind: 'stacked',
-      format: 'count',
-      series: [{ key: 'newPaid', label: 'Paid plans' }, { key: 'trials', label: 'Trials' }],
-      data: series.map((r) => ({ bucket: r.bucket, label: r.label, newPaid: r.newPaid, trials: r.trials })),
-    }],
-    tables: [
-      table('byPlan', 'By plan', [
-        col('plan', 'Plan'),
-        col('price', 'Price', 'money'),
-        col('newPaid', 'New paid', 'count'),
-        col('trials', 'Trials', 'count'),
-        col('revenue', 'Plan sales', 'money'),
-        col('cancelled', 'Cancelled', 'count'),
-        col('runningNow', 'Running now', 'count'),
-      ], planRows, { totals, empty: 'No plans yet.' }),
-      table('byPeriod', 'By period', [
-        PERIOD_COL,
-        col('newPaid', 'New paid', 'count'),
-        col('trials', 'Trials', 'count'),
-        col('revenue', 'Plan sales', 'money'),
-      ], series, {
-        totals: { label: 'Total', newPaid: totals.newPaid, trials: totals.trials, revenue: totals.revenue },
-      }),
-    ],
-    notes: [
-      'Plans are paid from the customer wallet, so plan sales aren\'t extra cash on top of wallet top-ups.',
-      'New plans count on the day they started; cancelled counts plans cancelled in the period.',
-      'Running now and Ending in 7 days are as of now, worked out from each plan\'s end date.',
-    ],
-  };
-};
 
 // ---------------------------------------------------------------------------------------------------------------
 // 16. Wallet top-ups
@@ -537,7 +390,6 @@ const platform = (key, title, description, run) => ({
 });
 
 module.exports = [
-  platform('subscriptions', 'Customer subscriptions', 'New paid plans, trials, cancellations and plans running now.', subscriptions),
   platform('wallet', 'Wallet top-ups', 'Money customers added to their wallets, free credit given and what the wallet was spent on.', wallet),
   platform('otp', 'OTP & SMS', 'OTP codes sent by provider, paid SMS used and how many sign-ins were verified.', otp),
   platform('signups', 'Customer sign-ups', 'New app accounts, how many were verified and how many went on to order.', signups),

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { HiOutlineChartBar, HiOutlineChatAlt2, HiOutlineCreditCard, HiOutlineKey, HiOutlineLogout, HiOutlineMenu, HiOutlineOfficeBuilding, HiOutlineShieldCheck, HiOutlineUserGroup, HiOutlineX } from 'react-icons/hi';
+import { HiOutlineChartBar, HiOutlineChatAlt2, HiOutlineKey, HiOutlineLogout, HiOutlineMenu, HiOutlineOfficeBuilding, HiOutlineShieldCheck, HiOutlineX } from 'react-icons/hi';
 import superApi from '../api/superadmin';
 import { learnCountry } from '../i18n';
 import { useSuperAuth } from '../hooks/useSuperAuth';
@@ -14,10 +14,6 @@ const NAV = [
   ] },
   { title: 'Reports', items: [
     { path: '/superadmin/reports', label: 'Reports', icon: HiOutlineChartBar },
-  ] },
-  { title: 'Customer plans', items: [
-    { path: '/superadmin/subscriptions', label: 'Customer Subscriptions', icon: HiOutlineUserGroup },
-    { path: '/superadmin/plans', label: 'Subscription Plans', icon: HiOutlineCreditCard },
   ] },
   { title: 'Settings', items: [
     { path: '/superadmin/otp-sms', label: 'OTP & SMS', icon: HiOutlineChatAlt2 },

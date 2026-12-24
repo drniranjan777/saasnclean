@@ -9,8 +9,8 @@ const { authenticate } = require('../middlewares/auth.middleware');
 const { authorize } = require('../middlewares/role.middleware');
 
 /**
- * Super Admin (role 'superadmin', its own login): customer subscription plans and subscriptions across all
- * stores, OTP & SMS and integrations. Store admins and branch managers get 403 here, and the store login
+ * Super Admin (role 'superadmin', its own login): what the store pays us, OTP & SMS, reports and
+ * integrations. Store admins and branch managers get 403 here, and the store login
  * (/admin/login) doesn't accept Super Admin accounts.
  */
 
@@ -34,15 +34,6 @@ router.post('/store-account/trial', storeAccount.startTrial);
 router.post('/store-account/end-date', storeAccount.setEndDate);
 router.post('/store-account/payments', storeAccount.recordManual);
 router.post('/store-account/off', storeAccount.switchOff);
-
-// Customer subscription plans, and every customer's subscription (all stores)
-router.get('/plans', superadmin.listPlans);
-router.post('/plans', superadmin.createPlan);
-router.put('/plans/:id', superadmin.updatePlan);
-router.delete('/plans/:id', superadmin.deletePlan);
-router.get('/subscriptions', superadmin.listSubscriptions);
-router.post('/subscriptions/:id/cancel', superadmin.cancelSubscription);
-router.post('/subscriptions/:id/extend', superadmin.extendSubscription);
 
 // OTP & SMS: static test OTP (no SMS, fixed code for test numbers) and paid-SMS limits
 router.get('/otp-settings', otpSettings.getOtpSettings);

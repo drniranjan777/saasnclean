@@ -23,10 +23,10 @@ const COUNTRIES = {
   SG: { name: 'Singapore', currency: 'SGD', symbol: 'S$', locale: 'en-SG', offset: 480, timeZone: 'Asia/Singapore', gateways: ['stripe', 'paypal'], arabic: false, phone: { dial: '65', digits: 8, mobile: '[89]\\d{7}', groups: [4, 4], example: '8123 4567' } },
 };
 const DEFAULT_COUNTRY = 'IN';
-/** Currencies a store plan may be sold in */
-const CURRENCIES = [...new Set(Object.values(COUNTRIES).map((c) => c.currency))];
+/** The tax on what a store pays us: what a new plan starts with. Ours to add in India only, until we are registered elsewhere. */
+const planTaxOf = (code) => (code === 'IN' ? { name: 'GST', percent: 18 } : { name: 'VAT', percent: 0 });
 const taxOf = (country) => country.tax || GST;
 const countryOf = (code) => COUNTRIES[code] || COUNTRIES[DEFAULT_COUNTRY];
 const symbolOf = (currency) => Object.values(COUNTRIES).find((c) => c.currency === currency)?.symbol || `${currency} `;
 
-module.exports = { COUNTRIES, DEFAULT_COUNTRY, CURRENCIES, countryOf, taxOf, symbolOf };
+module.exports = { COUNTRIES, DEFAULT_COUNTRY, countryOf, taxOf, planTaxOf, symbolOf };

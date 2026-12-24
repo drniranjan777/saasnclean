@@ -1,9 +1,9 @@
 /**
- * Super Admin: its own login, customer subscription plans and every customer's subscription across all stores.
+ * Super Admin: its own login, and what is closed to everyone else.
  * (OTP & SMS and integrations under /superadmin are covered in otp-settings.test.js and enhancement.test.js.)
  *
  * Runs against the development database through the real Express app (supertest). Everything it creates
- * (users, plans, subscriptions, audit rows) is deleted afterwards.
+ * (users, audit rows) is deleted afterwards.
  *
  *   npx jest tests/integration/superadmin.test.js --runInBand
  */
@@ -13,7 +13,7 @@ const bcrypt = require('bcryptjs');
 const app = require('../../src/app');
 const { sequelize } = require('../../src/config/db');
 const { generateToken } = require('../../src/config/jwt');
-const { User, Location, SubscriptionPlan, UserSubscription } = require('../../src/models');
+const { User, Location } = require('../../src/models');
 const { AdminAuditLog } = require('../../src/models/pickup.model');
 const superadminCtl = require('../../src/controllers/superadmin.controller');
 
@@ -23,9 +23,7 @@ const API = '/api/v1';
 const RUN = crypto.randomBytes(3).toString('hex');
 const PASSWORD = `Sup3r-${RUN}-pass!`;
 const phone = () => `9${crypto.randomInt(100000000, 999999999)}`;
-const DAY = 24 * 60 * 60 * 1000;
 const users = [];
-const plans = [];
 let superAdmin; let superToken; let storeAdmin; let storeToken; let managerToken; let customer; let customerToken;
 
 const as = (token) => ({
@@ -39,9 +37,6 @@ const mkUser = async (fields) => {
   users.push(user.id);
   return user;
 };
-const subscribe = (planId, fields = {}) => UserSubscription.create({
-  userId: customer.id, planId, status: 'active', startDate: new Date(), endDate: new Date(Date.now() + 30 * DAY), amountPaid: 499, ...fields,
-});
 
 beforeAll(async () => {
   const hash = await bcrypt.hash(PASSWORD, 4);
@@ -58,8 +53,6 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await UserSubscription.destroy({ where: { userId: users } });
-  await SubscriptionPlan.destroy({ where: { id: plans } });
   await AdminAuditLog.destroy({ where: { actorId: users } });
   await User.destroy({ where: { id: users } });
   await sequelize.close();
@@ -92,7 +85,7 @@ describe('Super Admin login is separate from the store login', () => {
     await superAdmin.update({ isActive: false });
     try {
       expect((await request(app).post(`${API}/superadmin/login`).send({ email: `super-${RUN}@test.local`, password: PASSWORD })).status).toBe(403);
-      expect((await as(superToken).get('/superadmin/plans')).status).toBe(403);
+      expect((await as(superToken).get('/superadmin/store-account')).status).toBe(403);
     } finally {
       await superAdmin.update({ isActive: true });
     }
@@ -112,13 +105,13 @@ describe('Only the Super Admin can use /superadmin', () => {
   ])('%s gets 403 everywhere', async (_, token) => {
     const t = as(token());
     for (const res of await Promise.all([
-      t.get('/superadmin/plans'), t.post('/superadmin/plans', { name: 'X', price: 1 }), t.get('/superadmin/subscriptions'),
+      t.get('/superadmin/store-account'), t.put('/superadmin/store-account/plans/monthly', { price: 1 }), t.get('/superadmin/reports'),
       t.get('/superadmin/otp-settings'), t.get('/superadmin/integrations'),
     ])) expect(res.status).toBe(403);
   });
 
   test('no token: 401', async () => {
-    expect((await request(app).get(`${API}/superadmin/plans`)).status).toBe(401);
+    expect((await request(app).get(`${API}/superadmin/store-account`)).status).toBe(401);
   });
 
   test('the store admin cannot see or block the Super Admin account', async () => {
@@ -141,12 +134,18 @@ describe('Only the Super Admin can use /superadmin', () => {
     expect(unknown.body.data.users).toEqual([]);
   });
 
-  test('the store activity log hides Super Admin plan and subscription changes', async () => {
-    const created = await as(superToken).post('/superadmin/plans', { name: `Hidden ${RUN}`, price: 10 });
-    plans.push(created.body.data.id);
+  test('the store activity log hides what the Super Admin changes', async () => {
+    const saved = await as(superToken).put('/superadmin/store-account/country', {});
+    expect(saved.status).toBe(200);
+    expect(await AdminAuditLog.count({ where: { actorId: superAdmin.id, action: 'store_account.country' } })).toBe(1);
     const log = await as(storeToken).get('/admin/pickup/audit-logs?limit=100');
     expect(log.status).toBe(200);
-    expect(JSON.stringify(log.body)).not.toContain(created.body.data.id);
+    expect(JSON.stringify(log.body)).not.toContain('store_account');
+  });
+
+  test("customers' plans are the store's own business: none of it is here", async () => {
+    const s = as(superToken);
+    for (const res of await Promise.all([s.get('/superadmin/plans'), s.post('/superadmin/plans', { name: 'X', price: 1 }), s.get('/superadmin/subscriptions'), s.get('/superadmin/reports/subscriptions')])) expect(res.status).toBe(404);
   });
 });
 
@@ -187,134 +186,5 @@ describe('Super Admin sign-in limits', () => {
   test('30 failures from one address block it for every email', async () => {
     for (let i = 0; i < 30; i += 1) expect((await tryLogin(`spray-${i}-${RUN}@test.local`, 'x')).status).toBe(401);
     expect((await tryLogin(`super-${RUN}@test.local`, PASSWORD)).status).toBe(429);
-  });
-});
-
-describe('Subscription plans', () => {
-  let planId;
-
-  test('validation', async () => {
-    const s = as(superToken);
-    expect((await s.post('/superadmin/plans', { price: 100 })).status).toBe(422);
-    expect((await s.post('/superadmin/plans', { name: 'X', price: -1 })).status).toBe(422);
-    expect((await s.post('/superadmin/plans', { name: 'X', price: 100, discountPercent: 150 })).status).toBe(422);
-    expect((await s.post('/superadmin/plans', { name: 'X', price: 100, durationType: 'week' })).status).toBe(422);
-    expect((await s.post('/superadmin/plans', { name: 'X', price: 100, trialDays: 1.5 })).status).toBe(422);
-    expect((await s.put('/superadmin/plans/not-a-uuid', { name: 'Y' })).status).toBe(404);
-  });
-
-  test('create, list (with switched-off plans and counts), update, switch off', async () => {
-    const s = as(superToken);
-    const created = await s.post('/superadmin/plans', { name: `Gold ${RUN}`, price: '499.50', durationType: 'month', discountPercent: 10, trialDays: 7, freeDelivery: true, features: [' Free pickup ', '', 'Priority'] });
-    expect(created.status).toBe(201);
-    planId = created.body.data.id;
-    plans.push(planId);
-    expect(created.body.data).toMatchObject({ name: `Gold ${RUN}`, isActive: true, freeDelivery: true, trialDays: 7, features: ['Free pickup', 'Priority'] });
-    expect(Number(created.body.data.price)).toBe(499.5);
-
-    await subscribe(planId);
-    const updated = await s.put(`/superadmin/plans/${planId}`, { price: 599, isActive: false });
-    expect(updated.status).toBe(200);
-    expect(updated.body.data).toMatchObject({ name: `Gold ${RUN}`, isActive: false });
-    expect(updated.body.data.subscribers).toEqual({ running: 1, total: 1 });
-
-    const list = await s.get('/superadmin/plans');
-    const mine = list.body.data.find(p => p.id === planId);
-    expect(mine).toBeTruthy(); // switched-off plans are listed for the Super Admin
-    expect(mine.subscribers.running).toBe(1);
-    // ...but customers no longer see it
-    const forCustomer = await as(customerToken).get('/subscriptions/plans');
-    expect(forCustomer.body.data.plans.some(p => p.id === planId)).toBe(false);
-
-    const log = await AdminAuditLog.findOne({ where: { actorId: superAdmin.id, action: 'plan.update', entityId: planId } });
-    expect(log).toBeTruthy();
-  });
-
-  test('a plan with subscriptions cannot be deleted; an unused one can', async () => {
-    const s = as(superToken);
-    const used = await s.delete(`/superadmin/plans/${planId}`);
-    expect(used.status).toBe(409);
-    expect(await SubscriptionPlan.findByPk(planId)).toBeTruthy();
-    const spare = await s.post('/superadmin/plans', { name: `Spare ${RUN}`, price: 99 });
-    plans.push(spare.body.data.id);
-    expect((await s.delete(`/superadmin/plans/${spare.body.data.id}`)).status).toBe(200);
-    expect(await SubscriptionPlan.findByPk(spare.body.data.id)).toBeNull();
-  });
-});
-
-describe("Customers' subscriptions", () => {
-  let plan; let running; let ended; let soon;
-
-  beforeAll(async () => {
-    // End the plan the plan tests left running for this customer, so only this block's subscriptions run
-    await UserSubscription.update({ endDate: new Date(Date.now() - 1000) }, { where: { userId: customer.id } });
-    plan = await SubscriptionPlan.create({ name: `Silver ${RUN}`, price: 199, isActive: true });
-    plans.push(plan.id);
-    running = await subscribe(plan.id);
-    ended = await subscribe(plan.id, { status: 'active', endDate: new Date(Date.now() - DAY) });
-    soon = await subscribe(plan.id, { status: 'trial', endDate: new Date(Date.now() + 3 * DAY) });
-  });
-
-  const listFor = (query) => as(superToken).get(`/superadmin/subscriptions?planId=${plan.id}&${query}`);
-  const ids = (res) => res.body.data.subscriptions.map(s => s.id).sort();
-
-  test('lists every state with the customer and plan, filters by state, plan and search', async () => {
-    const all = await listFor('');
-    expect(all.status).toBe(200);
-    expect(ids(all)).toEqual([running.id, ended.id, soon.id].sort());
-    const row = all.body.data.subscriptions.find(s => s.id === ended.id);
-    expect(row).toMatchObject({ state: 'ended', customer: { id: customer.id, name: `Sub Customer ${RUN}` }, plan: { name: `Silver ${RUN}` } });
-    expect(ids(await listFor('state=active'))).toEqual([running.id]);
-    expect(ids(await listFor('state=ended'))).toEqual([ended.id]);
-    expect(ids(await listFor('state=trial'))).toEqual([soon.id]);
-    expect(ids(await listFor('state=expiring'))).toEqual([soon.id]);
-    expect(ids(await listFor(`search=${encodeURIComponent(customer.phone.slice(-6))}`)).length).toBe(3);
-    expect(ids(await listFor('search=zz-no-such-customer'))).toEqual([]);
-    expect(ids(await listFor(`search=${encodeURIComponent(`+91 ${customer.phone}`)}`)).length).toBe(3); // a pasted +91 number
-    expect(ids(await listFor('search=zzq1'))).toEqual([]); // a digit in a name or email isn't a phone search
-    expect(ids(await listFor('search=%25'))).toEqual([]); // % is matched literally
-    expect(all.body.data.totals.active).toBeGreaterThanOrEqual(1);
-    expect((await as(superToken).get('/superadmin/subscriptions?planId=bad')).status).toBe(422);
-  });
-
-  test('cancel keeps the benefits until the end date; ending now stops them', async () => {
-    const s = as(superToken);
-    const cancel = await s.post(`/superadmin/subscriptions/${running.id}/cancel`);
-    expect(cancel.status).toBe(200);
-    expect(cancel.body.data.state).toBe('cancelled');
-    expect(new Date(cancel.body.data.endDate).getTime()).toBe(running.endDate.getTime());
-    expect((await s.post(`/superadmin/subscriptions/${running.id}/cancel`)).status).toBe(409);
-    expect((await s.post(`/superadmin/subscriptions/${ended.id}/cancel`)).status).toBe(409);
-
-    const end = await s.post(`/superadmin/subscriptions/${running.id}/cancel`, { endNow: true });
-    expect(end.status).toBe(200);
-    expect(end.body.data.state).toBe('ended');
-    const mine = await as(customerToken).get('/subscriptions/my-subscription');
-    expect(mine.status).toBe(200);
-    expect(mine.body.data.subscription?.id).not.toBe(running.id); // no benefits from it any more
-  });
-
-  test('extend adds days (from today when it already ended)', async () => {
-    const s = as(superToken);
-    expect((await s.post(`/superadmin/subscriptions/${soon.id}/extend`, { days: 0 })).status).toBe(422);
-    expect((await s.post(`/superadmin/subscriptions/${soon.id}/extend`, { days: 400 })).status).toBe(422);
-    const before = (await UserSubscription.findByPk(soon.id)).endDate.getTime();
-    const more = await s.post(`/superadmin/subscriptions/${soon.id}/extend`, { days: 10 });
-    expect(more.status).toBe(200);
-    expect(new Date(more.body.data.endDate).getTime()).toBe(before + 10 * DAY);
-
-    // An ended one can't run again while the customer has another plan running (soon is still running)
-    expect((await s.post(`/superadmin/subscriptions/${ended.id}/extend`, { days: 5 })).status).toBe(409);
-    await s.post(`/superadmin/subscriptions/${soon.id}/cancel`, { endNow: true });
-    const revived = await s.post(`/superadmin/subscriptions/${ended.id}/extend`, { days: 5 });
-    expect(revived.status).toBe(200);
-    expect(revived.body.data.state).toBe('active');
-    expect(Math.abs(new Date(revived.body.data.endDate).getTime() - (Date.now() + 5 * DAY))).toBeLessThan(60000);
-    expect(await AdminAuditLog.count({ where: { actorId: superAdmin.id, action: 'subscription.extend' } })).toBe(2);
-  });
-
-  test('unknown subscription: 404', async () => {
-    expect((await as(superToken).post('/superadmin/subscriptions/00000000-0000-4000-8000-000000000000/extend', { days: 1 })).status).toBe(404);
-    expect((await as(superToken).post('/superadmin/subscriptions/nope/cancel')).status).toBe(404);
   });
 });

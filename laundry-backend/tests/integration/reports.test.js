@@ -37,7 +37,7 @@ const H2 = { from: '2026-07-01', to: '2026-12-31' };
 
 const STORE_KEYS = ['sales', 'payments', 'dues', 'refunds', 'gst', 'orders', 'turnaround', 'cancellations', 'services',
   'customers', 'promos', 'partners', 'staff', 'stores'];
-const PLATFORM_KEYS = ['subscriptions', 'wallet', 'otp', 'signups'];
+const PLATFORM_KEYS = ['wallet', 'otp', 'signups'];
 const ALL_KEYS = [...STORE_KEYS, ...PLATFORM_KEYS];
 
 const made = { users: [], locations: [], audit: [] };

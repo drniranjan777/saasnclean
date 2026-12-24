@@ -553,7 +553,7 @@ Read-only reports for the store panel (More → Operations → Reports, `/report
 | Orders | Orders (`orders`), Turnaround & on-time (`turnaround`), Cancellations (`cancellations`) |
 | Services & customers | Services & garments (`services`), Customers (`customers`), Discounts, promos & wallet (`promos`) |
 | Staff & stores | Delivery partners (`partners`), Staff activity (`staff`), Store comparison (`stores`) |
-| Platform (Super Admin only) | Customer subscriptions (`subscriptions`), Wallet top-ups (`wallet`), OTP & SMS (`otp`), Customer sign-ups (`signups`) |
+| Platform (Super Admin only) | Wallet top-ups (`wallet`), OTP & SMS (`otp`), Customer sign-ups (`signups`) |
 
 **Output contract.** `GET .../reports/:report` returns `{ key, title, group, description, usesType, usesGroup, openRange, platform, filters: { from, to, group, type, locationId, storeName }, generatedAt, kpis, charts, tables, notes }`. The panel draws every report from this shape alone.
 - `kpis[]`: `{ key, label, value, format, hint?, tone? }`. `value` is a number, a string or `null` (shown as "—"); `format` is `money | count | percent | hours | text`; `tone` is `good | bad | warn`.

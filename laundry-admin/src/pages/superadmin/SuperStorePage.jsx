@@ -5,41 +5,47 @@ import { errMsg } from '../../utils/billing';
 import IntegrationCard from '../../components/IntegrationCard';
 
 const NAMES = { monthly: 'Monthly', yearly: 'Yearly' };
-const money = (p) => `${p.symbol}${Number(p.price ?? p.amount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const amount = (n, symbol) => `${symbol}${Number(n).toLocaleString(symbol === '₹' ? 'en-IN' : 'en-GB', { maximumFractionDigits: 2 })}`;
+const money = (p) => amount(p.amount, p.symbol);
 const day = (d) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
 const input = 'mt-1 w-full border rounded-lg px-3 py-2 text-sm text-gray-800';
 const button = 'px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50';
 
-/** What this store pays us for one of the two plans */
-function PlanCard({ period, plan, currency, currencies, onSave, busy }) {
+/** What a store in one country pays us for one of the two plans */
+function PlanCard({ period, plan, country, onSave, busy }) {
   const [form, setForm] = useState({});
-  useEffect(() => { setForm({ price: plan ? String(plan.price) : '', currency: plan?.currency || currency, description: plan?.description || '', isActive: plan ? plan.isActive : true }); }, [plan, currency]);
+  useEffect(() => { setForm({ price: plan ? String(plan.price) : '', taxPercent: String(plan ? plan.taxPercent : country.planTax.percent), description: plan?.description || '', isActive: plan ? plan.isActive : true }); }, [plan, country]);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const price = Number(form.price) || 0;
+  const tax = Math.round(price * (Number(form.taxPercent) || 0)) / 100;
+  const id = `${country.code}-${period}`;
   return (
-    <section className="bg-white rounded-xl shadow-sm p-5">
+    <section aria-labelledby={id} className="rounded-xl border p-5">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="font-semibold text-gray-800">{NAMES[period]} plan</h3>
+        <h4 id={id} className="font-semibold text-gray-800">{NAMES[period]} plan</h4>
         <span className={`text-xs px-2 py-1 rounded-full ${plan?.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>{!plan ? 'Not created' : plan.isActive ? 'On sale' : 'Off'}</span>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <label className="text-xs text-gray-500">Price for one {period === 'yearly' ? 'year' : 'month'}<input type="number" min="1" step="0.01" value={form.price ?? ''} onChange={(e) => set('price', e.target.value)} className={input} /></label>
-        <label className="text-xs text-gray-500">Currency<select value={form.currency || currency} onChange={(e) => set('currency', e.target.value)} className={input}>{currencies.map((c) => <option key={c}>{c}</option>)}</select></label>
+        <label className="text-xs text-gray-500">Price for one {period === 'yearly' ? 'year' : 'month'} ({country.currency})<input type="number" min="1" step="0.01" value={form.price ?? ''} onChange={(e) => set('price', e.target.value)} className={input} /></label>
+        <label className="text-xs text-gray-500">{country.planTax.name} added on top (%)<input type="number" min="0" max="100" step="0.01" value={form.taxPercent ?? ''} onChange={(e) => set('taxPercent', e.target.value)} className={input} /></label>
       </div>
+      {price > 0 && <p className="mt-3 text-sm text-gray-600">The owner pays <b className="text-gray-800">{amount(price + tax, country.symbol)}</b>{tax > 0 ? ` (${amount(price, country.symbol)} + ${amount(tax, country.symbol)} ${country.planTax.name})` : ''}</p>}
       <label className="block mt-3 text-xs text-gray-500">What it includes (optional)<textarea rows={2} maxLength={300} value={form.description || ''} onChange={(e) => set('description', e.target.value)} className={input} /></label>
       <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={!!form.isActive} onChange={(e) => set('isActive', e.target.checked)} />The owner can buy it</label>
-      <button type="button" disabled={busy || !form.price} onClick={() => onSave(period, { ...form, price: Number(form.price) })} className={`${button} mt-4 bg-slate-800 text-white`}>{plan ? 'Save plan' : 'Create plan'}</button>
+      <button type="button" disabled={busy || !form.price} onClick={() => onSave(period, { ...form, country: country.code, price: Number(form.price), taxPercent: Number(form.taxPercent) })} className={`${button} mt-4 bg-slate-800 text-white`}>{plan ? 'Save plan' : 'Create plan'}</button>
     </section>
   );
 }
 
 const STATUS = { off: ['No subscription (never locks)', 'bg-gray-100 text-gray-700'], trial: ['Free trial', 'bg-amber-100 text-amber-800'], active: ['Active', 'bg-green-100 text-green-700'], ended: ['Ended: the store is locked', 'bg-red-100 text-red-700'] };
 
-/** Super Admin → Store subscription: what this store pays us. (Customers' plans are under Customer plans.) */
+/** Super Admin → Store subscription: what this store pays us. */
 export default function SuperStorePage() {
   const [data, setData] = useState(null);
   const [keys, setKeys] = useState(null);
   const [busy, setBusy] = useState(false);
   const [end, setEnd] = useState('');
+  const [planCountry, setPlanCountry] = useState(''); // the country whose plans are open; the store's own at first
   const [manual, setManual] = useState({ period: 'monthly', amount: '', note: '' });
   const load = () => superApi.get('/store-account').then((r) => setData(r.data)).catch((err) => toast.error(errMsg(err)));
   const loadKeys = () => superApi.get('/integrations').then((r) => { setKeys(r.data.platform_razorpay); load(); }).catch((err) => toast.error(errMsg(err)));
@@ -56,7 +62,8 @@ export default function SuperStorePage() {
     } catch (err) { toast.error(errMsg(err), { duration: 6000 }); return false; } finally { setBusy(false); }
   };
   const [status, tone] = STATUS[data.status];
-  const planOf = (p) => data.plans.find((x) => x.period === p);
+  const planOf = (p, code = data.country.code) => data.plans.find((x) => x.country === code && x.period === p);
+  const shown = data.countries.find((c) => c.code === (planCountry || data.country.code));
   const record = async () => {
     if (!window.confirm(`Add one ${manual.period === 'yearly' ? 'year' : 'month'} for a payment received outside Razorpay?`)) return;
     if (await send('post', '/payments', manual)) setManual({ period: 'monthly', amount: '', note: '' });
@@ -83,17 +90,30 @@ export default function SuperStorePage() {
         </div>
       </section>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {['monthly', 'yearly'].map((p) => <PlanCard key={p} period={p} plan={planOf(p)} currency={data.country.currency} currencies={data.currencies} busy={busy} onSave={(period, body) => send('put', `/plans/${period}`, body)} />)}
-      </div>
+      <section className="bg-white rounded-xl shadow-sm p-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h3 className="font-semibold text-gray-800">Plans by country</h3>
+            <p className="text-sm text-gray-500 mt-1">Each country has its own prices. This store is in {data.country.name}, so its owner sees only that country's plans.</p>
+          </div>
+          <label className="text-xs text-gray-500">Plans for
+            <select value={shown.code} onChange={(e) => setPlanCountry(e.target.value)} className={input}>
+              {data.countries.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.currency}){data.plans.some((p) => p.country === c.code) ? '' : ' - no plans yet'}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          {['monthly', 'yearly'].map((p) => <PlanCard key={`${shown.code}-${p}`} period={p} plan={planOf(p, shown.code)} country={shown} busy={busy} onSave={(period, body) => send('put', `/plans/${period}`, body)} />)}
+        </div>
+      </section>
 
       <section className="bg-white rounded-xl shadow-sm p-5">
         <h3 className="font-semibold text-gray-800">Country and language</h3>
-        <p className="text-sm text-gray-500 mt-1">Decides the currency in the panel and the apps, and which payment gateways the owner can connect.</p>
+        <p className="text-sm text-gray-500 mt-1">Decides which plans the owner sees, the currency in the panel and the apps, and which payment gateways the owner can connect.</p>
         <div className="flex flex-wrap items-end gap-4 mt-3">
           <label className="text-xs text-gray-500">Country
             <select value={data.country.code} disabled={busy} className={input}
-              onChange={(e) => { const c = data.countries.find((x) => x.code === e.target.value); if (window.confirm(`Change the country to ${c.name}? Every price is then shown in ${c.currency}; the numbers themselves don't change.`)) send('put', '/country', { country: c.code }); }}>
+              onChange={(e) => { const c = data.countries.find((x) => x.code === e.target.value); if (window.confirm(`Change the country to ${c.name}? The owner then sees the plans for ${c.name}. The store's own prices are shown in ${c.currency}; their numbers don't change.`)) send('put', '/country', { country: c.code }); }}>
               {data.countries.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.currency})</option>)}
             </select>
           </label>
@@ -115,7 +135,7 @@ export default function SuperStorePage() {
         <p className="text-sm text-gray-500 mt-1">Cash or bank transfer: adds the time, as an online payment would.</p>
         <div className="flex flex-wrap items-end gap-3 mt-3">
           <label className="text-xs text-gray-500">Plan<select value={manual.period} onChange={(e) => setManual((m) => ({ ...m, period: e.target.value }))} className={input}><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label>
-          <label className="text-xs text-gray-500">Amount received<input type="number" min="0" step="0.01" value={manual.amount} placeholder={planOf(manual.period) ? String(planOf(manual.period).price) : ''} onChange={(e) => setManual((m) => ({ ...m, amount: e.target.value }))} className={input} /></label>
+          <label className="text-xs text-gray-500">Amount received<input type="number" min="0" step="0.01" value={manual.amount} placeholder={planOf(manual.period) ? String(planOf(manual.period).total) : ''} onChange={(e) => setManual((m) => ({ ...m, amount: e.target.value }))} className={input} /></label>
           <label className="text-xs text-gray-500 flex-1 min-w-[12rem]">Note<input value={manual.note} maxLength={300} placeholder="e.g. Bank transfer, reference number" onChange={(e) => setManual((m) => ({ ...m, note: e.target.value }))} className={input} /></label>
           <button type="button" disabled={busy || (manual.amount === '' && !planOf(manual.period))} onClick={record} className={`${button} bg-slate-800 text-white`}>Record payment</button>
         </div>
@@ -129,7 +149,7 @@ export default function SuperStorePage() {
             <tbody>{data.payments.map((p) => (
               <tr key={p.id} className="border-b last:border-0">
                 <td className="py-2 pr-4 whitespace-nowrap">{new Date(p.paidAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
-                <td className="py-2 pr-4">{p.label}</td><td className="py-2 pr-4">{money(p)}</td><td className="py-2 pr-4">{p.source === 'manual' ? 'Recorded by you' : 'Razorpay'}</td>
+                <td className="py-2 pr-4">{p.label}</td><td className="py-2 pr-4">{money(p)}{p.tax > 0 && <span className="block text-xs text-gray-500">incl. {amount(p.tax, p.symbol)} tax</span>}</td><td className="py-2 pr-4">{p.source === 'manual' ? 'Recorded by you' : 'Razorpay'}</td>
                 <td className="py-2 pr-4 whitespace-nowrap">{day(p.from)} – {day(p.to)}</td><td className="py-2 break-all">{[p.reference, p.note].filter(Boolean).join(' · ') || '—'}</td>
               </tr>))}</tbody>
           </table>

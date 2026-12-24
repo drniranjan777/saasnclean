@@ -68,7 +68,7 @@ sudo certbot --nginx -d stores.ncleanpos.com
 
 `https://stores.ncleanpos.com/superadmin/login` से login करके **Store subscription** खोलें:
 
-1. Monthly और Yearly plan का दाम भरें और save करें.
+1. **Plans by country** में store के देश का Monthly और Yearly दाम देख लें (India और UAE के पहले से भरे हैं; बदलें तो save करें).
 2. **Your Razorpay account** में अपनी (हमारी कंपनी की) Razorpay keys डालें. वहीं लिखा Webhook URL अपने Razorpay
    dashboard में जोड़ें, events: `payment.captured`, `order.paid`.
 3. दोनों हो जाएँ, तभी **7 दिन का trial** शुरू करें या आखिरी तारीख भरें. बिना keys के मालिक renew नहीं कर पाएगा.

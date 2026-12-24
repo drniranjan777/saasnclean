@@ -112,10 +112,25 @@ describe('Super Admin', () => {
   test('there are only two plans, with checked prices', async () => {
     expect((await call('put', `${SUPER}/plans/weekly`, 'superadmin', { price: 10 })).status).toBe(404);
     for (const price of [0, -1, 'x', '', 2000000]) expect((await call('put', `${SUPER}/plans/monthly`, 'superadmin', { price })).status).toBe(422);
-    expect((await call('put', `${SUPER}/plans/monthly`, 'superadmin', { price: 999, currency: 'XYZ' })).status).toBe(422);
-    await call('put', `${SUPER}/plans/monthly`, 'superadmin', { price: 999 });
-    const res = await call('put', `${SUPER}/plans/yearly`, 'superadmin', { price: 9999.5 });
-    expect(res.body.data.plans.map((p) => [p.period, p.price, p.currency])).toEqual([['monthly', 999, 'INR'], ['yearly', 9999.5, 'INR']]);
+    for (const country of ['XX', '', 'constructor', ['IN']]) expect((await call('put', `${SUPER}/plans/monthly`, 'superadmin', { price: 999, country })).status).toBe(422);
+    for (const taxPercent of [-1, 101, 'x', '']) expect((await call('put', `${SUPER}/plans/monthly`, 'superadmin', { price: 999, taxPercent })).status).toBe(422);
+    await call('put', `${SUPER}/plans/monthly`, 'superadmin', { price: 999, taxPercent: 0 });
+    const res = await call('put', `${SUPER}/plans/yearly`, 'superadmin', { price: 9999.5 }); // India's GST unless told otherwise
+    expect(res.body.data.plans.map((p) => [p.country, p.period, p.price, p.taxPercent, p.total, p.currency])).toEqual([['IN', 'monthly', 999, 0, 999, 'INR'], ['IN', 'yearly', 9999.5, 18, 11799.41, 'INR']]);
+  });
+  test('each country has its own plans, and the owner sees and pays only their own country\'s', async () => {
+    await call('put', `${SUPER}/plans/monthly`, 'superadmin', { country: 'AE', price: 119, currency: 'INR' });
+    const all = await call('put', `${SUPER}/plans/yearly`, 'superadmin', { country: 'AE', price: 1199 });
+    expect(all.body.data.plans.map((p) => `${p.country} ${p.period} ${p.total} ${p.currency}`)).toEqual(['IN monthly 999 INR', 'IN yearly 11799.41 INR', 'AE monthly 119 AED', 'AE yearly 1199 AED']);
+    const mine = async () => (await call('get', MINE, 'admin')).body.data.plans.map((p) => [p.period, p.total, p.symbol]);
+    expect(await mine()).toEqual([['monthly', 999, '₹'], ['yearly', 11799.41, '₹']]);
+    await setAccount({ country: 'AE' });
+    expect(await mine()).toEqual([['monthly', 119, 'AED '], ['yearly', 1199, 'AED ']]);
+    expect((await call('post', `${MINE}/order`, 'admin', { period: 'yearly', country: 'IN' })).body.data).toMatchObject({ amount: 119900, currency: 'AED' });
+    await setAccount({ country: 'SA' }); // no plans made for it yet
+    expect(await mine()).toEqual([]);
+    expect((await call('post', `${MINE}/order`, 'admin', { period: 'monthly' })).status).toBe(404);
+    await setAccount({ country: 'IN' });
   });
   test('our keys are never sent to the owner', async () => {
     const res = await call('get', MINE, 'admin');
@@ -195,14 +210,15 @@ describe('trial, renewal and lock', () => {
   test('renewing early adds to the time left; the webhook works alone and is not counted twice', async () => {
     const before = (await StoreAccount.findByPk(1)).paidUntil;
     const order = (await call('post', `${MINE}/order`, 'admin', { period: 'yearly' })).body.data;
-    expect(order.amount).toBe(999950);
+    expect(order.amount).toBe(1179941); // with 18% GST
     const paymentId = pay(order.orderId);
     const body = JSON.stringify({ event: 'payment.captured', payload: { payment: { entity: { id: paymentId, order_id: order.orderId, status: 'captured' } } } });
     const hook = (secret) => request(app).post('/api/v1/payments/platform/webhook').set('Content-Type', 'application/json').set('X-Razorpay-Signature', sign(body, secret)).send(body);
     expect((await hook('wrong')).status).toBe(400);
     expect((await hook(HOOK)).body.status).toBe('processed');
     await hook(HOOK);
-    await call('post', `${MINE}/verify`, 'admin', proof(order.orderId, paymentId));
+    const after = await call('post', `${MINE}/verify`, 'admin', proof(order.orderId, paymentId));
+    expect(after.body.data.payments.find((p) => p.reference === paymentId)).toMatchObject({ amount: 11799.41, tax: 1799.91 });
     expect((await StoreAccount.findByPk(1)).paidUntil.getTime()).toBe(account.addMonths(before, 12, 330).getTime());
   });
 
@@ -237,6 +253,7 @@ describe('trial, renewal and lock', () => {
     const paid = await call('post', `${SUPER}/payments`, 'superadmin', { period: 'monthly', amount: 500, note: 'Cash' });
     expect(paid.body.data).toMatchObject({ locked: false, status: 'active' });
     expect(paid.body.data.payments[0]).toMatchObject({ amount: 500, source: 'manual', note: 'Cash' });
+    expect((await call('post', `${SUPER}/payments`, 'superadmin', { period: 'yearly', amount: '' })).body.data.payments[0]).toMatchObject({ amount: 11799.41, tax: 1799.91 });
     expect((await call('post', `${SUPER}/off`, 'superadmin')).body.data).toMatchObject({ status: 'off', locked: false });
     expect(await AdminAuditLog.count({ where: { actorId: users, action: 'store_account.end_date' } })).toBe(1);
   });

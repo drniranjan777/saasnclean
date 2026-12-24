@@ -169,6 +169,10 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
             children: [
               Text('${money(p['price'], str(p['symbol']))} for one ${p['period'] == 'yearly' ? 'year' : 'month'}',
                   style: context.text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy)),
+              if (toNum(p['taxPercent']) > 0) ...[
+                const SizedBox(height: 4),
+                Text('Plus ${money(p['taxPercent'], '')}% ${str(p['taxName'])}: you pay ${money(p['total'], str(p['symbol']))}', style: context.text.bodyMedium),
+              ],
               if (str(p['description']).isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text(str(p['description']), style: context.text.bodyMedium?.copyWith(color: AppColors.muted)),

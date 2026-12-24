@@ -33,8 +33,6 @@ import OtpSmsPage from './pages/OtpSmsPage';
 import ReportsPage from './pages/ReportsPage';
 import SuperAdminLayout from './layouts/SuperAdminLayout';
 import SuperLoginPage from './pages/superadmin/SuperLoginPage';
-import SuperPlansPage from './pages/superadmin/SuperPlansPage';
-import SuperSubscriptionsPage from './pages/superadmin/SuperSubscriptionsPage';
 import SuperStorePage from './pages/superadmin/SuperStorePage';
 import SuperReportsPage from './pages/superadmin/SuperReportsPage';
 import { useAuth } from './hooks/useAuth';
@@ -113,13 +111,11 @@ export default function App() {
         <Route path="*" element={<Navigate to="/orders" replace />} />
       </Route>
 
-      {/* Super Admin: its own sign-in and panel (subscriptions across all stores, OTP & SMS, integrations) */}
+      {/* Super Admin: its own sign-in and panel (the store subscription, reports, OTP & SMS, integrations) */}
       <Route path="/superadmin/login" element={<SuperLoginPage />} />
       <Route path="/superadmin" element={<SuperAdminLayout />}>
-        <Route index element={<Navigate to="subscriptions" replace />} />
+        <Route index element={<Navigate to="store" replace />} />
         <Route path="store" element={<SuperStorePage />} />
-        <Route path="subscriptions" element={<SuperSubscriptionsPage />} />
-        <Route path="plans" element={<SuperPlansPage />} />
         <Route path="otp-sms" element={<OtpSmsPage />} />
         <Route path="integrations" element={<IntegrationsPage />} />
         <Route path="reports" element={<SuperReportsPage />} />

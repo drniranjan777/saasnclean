@@ -4,7 +4,7 @@
  * Store panel  GET /api/v1/admin/reports[/:report]       owner (all stores or the store picked in the switcher) and
  *                                                        branch manager (own store only)
  * Super Admin  GET /api/v1/superadmin/reports[/:report]  every store report (?locationId= picks a store) plus the
- *                                                        platform reports (subscriptions, wallet, OTP/SMS, sign-ups)
+ *                                                        platform reports (wallet, OTP/SMS, sign-ups)
  *
  * Every report is a definition { key, title, group, description, usesType, usesGroup, openRange, platform, run }.
  * run(ctx) returns { kpis, charts, tables, notes } in the shape described in docs/ENHANCEMENT-DELIVERABLES.md §25,

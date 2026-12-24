@@ -33,7 +33,7 @@ function StoreSelect({ value, stores, loading, onChange }) {
 
 /**
  * Super Admin reports: every store report for all stores or one store (?store= in the address, sent as
- * ?locationId=), plus the platform reports (subscriptions, wallet top-ups, OTP & SMS, sign-ups), which have no store.
+ * ?locationId=), plus the platform reports (wallet top-ups, OTP & SMS, sign-ups), which have no store.
  */
 export default function SuperReportsPage() {
   const [searchParams, setSearchParams] = useSearchParams();

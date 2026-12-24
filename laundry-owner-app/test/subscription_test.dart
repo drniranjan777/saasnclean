@@ -110,6 +110,22 @@ void main() {
     box.dispose();
   });
 
+  testWidgets('the tax on top and what is paid in all', (t) async {
+    final api = _Api()
+      ..sub = {
+        'status': 'trial', 'locked': false, 'canPayOnline': true, 'payments': [],
+        'plans': [{..._plan('monthly', 1500), 'taxPercent': 18, 'taxName': 'GST', 'total': 1770}, {..._plan('yearly', 1199), 'symbol': 'AED ', 'taxPercent': 0, 'total': 1199}],
+      };
+    final box = await _box(api);
+    await _show(t, box, const Scaffold(body: SubscriptionScreen()));
+    expect(find.text('₹1,500 for one month'), findsOneWidget);
+    expect(find.text('Plus 18% GST: you pay ₹1,770'), findsOneWidget);
+    expect(find.text('AED 1,199 for one year'), findsOneWidget);
+    expect(find.textContaining('you pay'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    box.dispose();
+  });
+
   testWidgets('closing Razorpay without paying changes nothing', (t) async {
     final api = _Api();
     final box = await _box(api, pay: (order, {required description, email}) async => null);

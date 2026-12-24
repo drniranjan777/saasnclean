@@ -8,7 +8,7 @@
  *
  * Optional: --db-host localhost --db-port 5432 --db-user postgres --db-name laundry_freshwash --tag FW --tagline "…"
  *           --country AE (IN unless given: decides the currency, the payment gateways offered and Arabic)
- * The new client starts on a 7-day trial; set the Monthly and Yearly prices in the Super Admin.
+ * The new client starts on a 7-day trial; the Monthly and Yearly prices of its country are in the Super Admin.
  * The database password is asked for, or read from the DB_PASSWORD environment variable.
  *
  * It never touches an existing .env or a database that already has tables. If it stops half way, correct the
@@ -173,8 +173,8 @@ Next:
  1. Start it with your process manager: node server.js   (port ${env.PORT})
  2. Point ${env.PUBLIC_BASE_URL} at that port in nginx, with https
  3. In laundry-directory:  node client.js add ${code} "${env.APP_NAME}" ${env.PUBLIC_BASE_URL}/api/v1
- 4. Super Admin: set the SMS provider (until then customers get no OTP); under Store subscription set the Monthly and
-    Yearly prices and your Razorpay keys, so the owner can renew. The 7-day trial has started
+ 4. Super Admin: set the SMS provider (until then customers get no OTP); under Store subscription check the
+    country's Monthly and Yearly prices and add your Razorpay keys, so the owner can renew. The 7-day trial has started
  5. Owner, in the panel or the owner app: check the sample PRICES, add the pincodes (in the UAE: areas) served, the
     store's address, GST or VAT, the app pages (terms, privacy, about) and the payment gateway keys`);
 };

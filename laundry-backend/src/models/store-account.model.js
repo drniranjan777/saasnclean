@@ -14,10 +14,12 @@ const StoreAccount = sequelize.define('StoreAccount', {
   paidUntil: { type: DataTypes.DATE, allowNull: true, field: 'paid_until' },
 }, { tableName: 'store_account' });
 
-/** What the business can buy: Monthly and Yearly, nothing else */
+/** What a business can buy: Monthly and Yearly, nothing else, at its own country's price */
 const StorePlan = sequelize.define('StorePlan', {
+  country: { type: DataTypes.STRING(2), primaryKey: true },
   period: { type: DataTypes.STRING(10), primaryKey: true },
-  price: { type: DataTypes.DECIMAL(10, 2), allowNull: false },
+  price: { type: DataTypes.DECIMAL(10, 2), allowNull: false }, // before tax
+  taxPercent: { type: DataTypes.DECIMAL(5, 2), allowNull: false, defaultValue: 0, field: 'tax_percent' },
   currency: { type: DataTypes.STRING(3), allowNull: false },
   description: { type: DataTypes.STRING(300), allowNull: true },
   isActive: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true, field: 'is_active' },
@@ -26,7 +28,8 @@ const StorePlan = sequelize.define('StorePlan', {
 const StorePlanPayment = sequelize.define('StorePlanPayment', {
   id,
   period: { type: DataTypes.STRING(10), allowNull: false },
-  amount: { type: DataTypes.DECIMAL(10, 2), allowNull: false },
+  amount: { type: DataTypes.DECIMAL(10, 2), allowNull: false }, // all that was paid, tax included
+  tax: { type: DataTypes.DECIMAL(10, 2), allowNull: false, defaultValue: 0 },
   currency: { type: DataTypes.STRING(3), allowNull: false },
   source: { type: DataTypes.STRING(20), allowNull: false },
   status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'created' },

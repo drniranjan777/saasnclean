@@ -1,5 +1,5 @@
 const account = require('../services/store-account.service');
-const { COUNTRIES, CURRENCIES, countryOf } = require('../config/countries');
+const { COUNTRIES, countryOf, planTaxOf } = require('../config/countries');
 const { CODE } = require('../config/store-country');
 const { StorePlanPayment } = require('../models/store-account.model');
 const paymentService = require('../services/payment.service');
@@ -22,7 +22,7 @@ const view = async (role) => {
   const a = await account.readAccount();
   const out = { ...account.statusOf(a), period: a.period, country: account.countryView(a) };
   if (role !== 'admin') return out;
-  const [plans, payments, creds] = await Promise.all([account.listPlans(), account.listPayments(countryOf(a.country).offset), account.platformCredentials()]);
+  const [plans, payments, creds] = await Promise.all([account.listPlans(a.country), account.listPayments(countryOf(a.country).offset), account.platformCredentials()]);
   return { ...out, plans, payments, canPayOnline: !!creds };
 };
 
@@ -73,12 +73,12 @@ const webhook = async (req, res) => {
 
 const superView = async () => {
   const a = await account.readAccount();
-  const [plans, payments, creds] = await Promise.all([account.listPlans({ all: true }), account.listPayments(countryOf(a.country).offset), account.platformCredentials()]);
+  const [plans, payments, creds] = await Promise.all([account.listPlans(), account.listPayments(countryOf(a.country).offset), account.platformCredentials()]);
   return {
     ...account.statusOf(a), period: a.period, country: account.countryView(a), plans, payments, canPayOnline: !!creds, trialDays: account.TRIAL_DAYS,
     // The clock, phones and tax are set by STORE_COUNTRY in the server's .env, not here
     clockDiffers: a.country !== CODE,
-    countries: Object.entries(COUNTRIES).map(([code, c]) => ({ code, name: c.name, currency: c.currency })), currencies: CURRENCIES,
+    countries: Object.entries(COUNTRIES).map(([code, c]) => ({ code, name: c.name, currency: c.currency, symbol: c.symbol, planTax: planTaxOf(code) })),
   };
 };
 const logged = async (req, action, fn) => {
@@ -95,8 +95,8 @@ const saveCountry = wrap(async (req, res) => {
 });
 const savePlan = wrap(async (req, res) => {
   const plan = await account.savePlan(req.params.period, req.body);
-  await audit(req, { action: 'store_plan.save', entity: 'store_plan', entityId: plan.period, after: plan });
-  return sendSuccess(res, 200, `${plan.label} plan saved`, await superView());
+  await audit(req, { action: 'store_plan.save', entity: 'store_plan', entityId: `${plan.country}-${plan.period}`, after: plan });
+  return sendSuccess(res, 200, `${plan.label} plan for ${countryOf(plan.country).name} saved`, await superView());
 });
 const startTrial = wrap(async (req, res) => {
   await logged(req, 'store_account.trial', () => account.startTrial(req.body?.days === undefined ? undefined : Number(req.body.days)));

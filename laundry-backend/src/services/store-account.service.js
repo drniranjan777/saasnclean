@@ -1,7 +1,7 @@
 const { Op } = require('sequelize');
 const { sequelize } = require('../config/db');
 const { StoreAccount, StorePlan, StorePlanPayment } = require('../models/store-account.model');
-const { countryOf, symbolOf, COUNTRIES } = require('../config/countries');
+const { countryOf, planTaxOf, symbolOf, COUNTRIES } = require('../config/countries');
 const { TIME_ZONE, UTC_OFFSET } = require('../config/store-time');
 const { PHONE, TAX, REGIONS } = require('../config/store-country');
 const paymentService = require('./payment.service');
@@ -92,14 +92,24 @@ const accountForUpdate = async (t) => {
   return StoreAccount.findByPk(1, { lock: t.LOCK.UPDATE, transaction: t });
 };
 
-const planView = (p) => ({ period: p.period, label: PERIODS[p.period].label, price: Number(p.price), currency: p.currency, symbol: symbolOf(p.currency), description: p.description, isActive: p.isActive });
-const listPlans = async ({ all = false } = {}) => {
-  const rows = await StorePlan.findAll({ where: { period: Object.keys(PERIODS), ...(all ? {} : { isActive: true }) } });
-  return Object.keys(PERIODS).map((k) => rows.find((r) => r.period === k)).filter(Boolean).map(planView);
+/** What is paid for a plan: its price, with the tax on top */
+const costOf = (plan) => {
+  const price = toPaise(plan.price);
+  const tax = Math.round((price * Number(plan.taxPercent)) / 100);
+  return { tax: tax / 100, total: (price + tax) / 100 };
+};
+const planView = (p) => ({
+  country: p.country, period: p.period, label: PERIODS[p.period].label, price: Number(p.price), taxPercent: Number(p.taxPercent), taxName: planTaxOf(p.country).name, ...costOf(p),
+  currency: p.currency, symbol: symbolOf(p.currency), description: p.description, isActive: p.isActive,
+});
+/** The plans on sale in one country, or every country's (Super Admin) */
+const listPlans = async (country) => {
+  const rows = await StorePlan.findAll({ where: country ? { country, isActive: true } : {} });
+  return Object.keys(COUNTRIES).flatMap((c) => Object.keys(PERIODS).map((k) => rows.find((r) => r.country === c && r.period === k))).filter(Boolean).map(planView);
 };
 
 const paymentView = (p, offset) => ({
-  id: p.id, period: p.period, label: PERIODS[p.period]?.label || p.period, amount: Number(p.amount), currency: p.currency, symbol: symbolOf(p.currency),
+  id: p.id, period: p.period, label: PERIODS[p.period]?.label || p.period, amount: Number(p.amount), tax: Number(p.tax), currency: p.currency, symbol: symbolOf(p.currency),
   source: p.source, status: p.status, paidAt: p.paidAt, from: localDay(p.periodFrom, offset), to: localDay(p.periodTo, offset), reference: p.gatewayPaymentId, note: p.note,
 });
 const listPayments = async (offset) => (await StorePlanPayment.findAll({ where: { status: 'paid' }, order: [['paid_at', 'DESC']], limit: 50 })).map((p) => paymentView(p, offset));
@@ -134,13 +144,14 @@ const extend = async (account, period, t) => {
 /** POST …/order: a Razorpay order in our account for a plan. The price is always the server's. */
 const startPayment = async (period, actorId) => {
   if (!PERIODS[period]) throw accountError(422, 'Choose the monthly or the yearly plan');
-  const plan = await StorePlan.findOne({ where: { period, isActive: true } });
+  const plan = await StorePlan.findOne({ where: { country: (await readAccount()).country, period, isActive: true } });
   if (!plan) throw accountError(404, 'This plan is not on sale now. Please contact support.');
   const creds = await platformCredentials();
   if (!creds) throw accountError(503, 'Online renewal is not set up yet. Please contact support to renew.');
-  const row = StorePlanPayment.build({ period, amount: plan.price, currency: plan.currency, source: 'razorpay', environment: creds.environment, actorId });
+  const { tax, total } = costOf(plan);
+  const row = StorePlanPayment.build({ period, amount: total, tax, currency: plan.currency, source: 'razorpay', environment: creds.environment, actorId });
   const order = await paymentService.createOrder({
-    amount: plan.price, currency: plan.currency, receipt: `plan-${row.id}`, notes: { purpose: 'store_plan', paymentId: row.id, period }, creds,
+    amount: total, currency: plan.currency, receipt: `plan-${row.id}`, notes: { purpose: 'store_plan', paymentId: row.id, period }, creds,
   });
   row.gatewayOrderId = order.orderId;
   await row.save();
@@ -207,23 +218,27 @@ const checkOpenPayments = () => {
 
 // ===== Super Admin =====
 
-/** Create or change the Monthly / Yearly plan */
+/** Create or change a country's Monthly / Yearly plan (the store's own country unless given), in that country's currency */
 const savePlan = async (period, body = {}) => {
   if (!PERIODS[period]) throw accountError(404, 'There are two plans: monthly and yearly');
-  const existing = await StorePlan.findByPk(period);
-  const account = await readAccount();
+  const country = body.country ?? (await readAccount()).country;
+  if (typeof country !== 'string' || !Object.hasOwn(COUNTRIES, country)) throw accountError(422, 'Choose a country from the list');
+  const existing = await StorePlan.findOne({ where: { country, period } });
   const values = {
     price: body.price ?? existing?.price,
-    currency: body.currency ?? existing?.currency ?? countryOf(account.country).currency,
+    taxPercent: body.taxPercent ?? existing?.taxPercent ?? planTaxOf(country).percent,
+    currency: countryOf(country).currency,
     description: body.description === undefined ? existing?.description ?? null : String(body.description || '').trim().slice(0, 300) || null,
     isActive: typeof body.isActive === 'boolean' ? body.isActive : existing?.isActive ?? true,
   };
   const price = Number(values.price);
   if (values.price === '' || values.price === null || !Number.isFinite(price) || price < 1 || price > 1000000) throw accountError(422, 'Enter a price from 1 to 10,00,000');
   values.price = Math.round(price * 100) / 100;
-  if (!Object.values(COUNTRIES).some((c) => c.currency === values.currency)) throw accountError(422, 'Choose a currency from the list');
-  if (existing) await existing.update(values); else await StorePlan.create({ period, ...values });
-  return planView(await StorePlan.findByPk(period));
+  const tax = Number(values.taxPercent);
+  if (values.taxPercent === '' || !Number.isFinite(tax) || tax < 0 || tax > 100) throw accountError(422, 'Enter a tax from 0 to 100%');
+  values.taxPercent = Math.round(tax * 100) / 100;
+  if (existing) await existing.update(values); else await StorePlan.create({ country, period, ...values });
+  return planView(await StorePlan.findOne({ where: { country, period } }));
 };
 
 const change = async (fn) => {
@@ -271,14 +286,16 @@ const switchOff = () => change((a) => { Object.assign(a, { billing: 'off', onTri
 /** Paid outside Razorpay (cash, bank transfer): the same period is added */
 const recordManual = async (period, { amount, note } = {}, actorId) => {
   if (!PERIODS[period]) throw accountError(422, 'Choose monthly or yearly');
-  const plan = await StorePlan.findByPk(period);
-  const paid = amount === undefined || amount === '' ? Number(plan?.price) : Number(amount);
+  const { country } = await readAccount();
+  const plan = await StorePlan.findOne({ where: { country, period } });
+  const cost = plan && costOf(plan);
+  const paid = amount === undefined || amount === '' ? cost?.total ?? NaN : Number(amount);
   if (!Number.isFinite(paid) || paid < 0 || paid > 1000000) throw accountError(422, 'Enter the amount received');
   await sequelize.transaction(async (t) => {
     const account = await accountForUpdate(t);
     const { from, to } = await extend(account, period, t);
     await StorePlanPayment.create({
-      period, amount: paid, currency: plan?.currency || countryOf(account.country).currency, source: 'manual', status: 'paid',
+      period, amount: paid, tax: paid === cost?.total ? cost.tax : 0, currency: countryOf(country).currency, source: 'manual', status: 'paid',
       periodFrom: from, periodTo: to, paidAt: new Date(), note: String(note || '').trim().slice(0, 300) || null, actorId,
     }, { transaction: t });
   });

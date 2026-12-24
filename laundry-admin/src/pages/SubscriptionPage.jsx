@@ -8,7 +8,7 @@ import { errMsg } from '../utils/billing';
 import { payWithRazorpay } from '../utils/razorpay';
 import { _loc } from '../i18n';
 
-const price = (p) => `${p.symbol}${Number(p.price ?? p.amount).toLocaleString(_loc, { minimumFractionDigits: Number.isInteger(Number(p.price ?? p.amount)) ? 0 : 2, maximumFractionDigits: 2 })}`;
+const price = (p, value = p.price ?? p.amount) => `${p.symbol}${Number(value).toLocaleString(_loc, { minimumFractionDigits: Number.isInteger(Number(value)) ? 0 : 2, maximumFractionDigits: 2 })}`;
 const day = (d) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString(_loc, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '');
 
 /** Your subscription (owner): until when it runs, Monthly or Yearly, and what was paid. Also the lock screen's page. */
@@ -90,6 +90,7 @@ export default function SubscriptionPage() {
                     {p.period === 'yearly' && saving > 0 && <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-700 text-xs font-semibold">Save {saving}%</span>}
                   </div>
                   <p className="mt-3 text-3xl font-bold text-secondary"><bdi>{price(p)}</bdi> <span className="text-sm font-normal text-slate-500">{p.period === 'yearly' ? 'for one year' : 'for one month'}</span></p>
+                  {p.taxPercent > 0 && <p className="mt-1 text-sm text-slate-600">Plus {p.taxPercent}% {p.taxName}: you pay <b><bdi>{price(p, p.total)}</bdi></b></p>}
                   {p.description && <p className="mt-2 text-sm text-slate-600 whitespace-pre-line">{p.description}</p>}
                   <div className="flex-1" />
                   <button type="button" onClick={() => renew(p)} disabled={!!busy || !sub.canPayOnline} className="mt-5 w-full py-2.5 bg-primary text-white rounded-xl font-semibold hover:bg-primary-dark disabled:opacity-50">
