@@ -1,3 +1,4 @@
+import { isArabic } from '../i18n';
 import { ltr, tServer } from '../i18n';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -126,7 +127,7 @@ export default function InvoiceSettingsPage() {
     if (!form) return undefined;
     const t = setTimeout(async () => {
       try {
-        const res = await api.post('/admin/invoice-settings/preview', { kind: previewKind, settings: form, locationId: locationParam });
+        const res = await api.post('/admin/invoice-settings/preview', { kind: previewKind, settings: form, locationId: locationParam, ...(isArabic && { lang: 'ar' }) });
         setPreviewHtml(res.data.html);
       } catch { /* the form shows errors on save */ }
     }, 450);

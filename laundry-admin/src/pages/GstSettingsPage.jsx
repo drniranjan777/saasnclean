@@ -1,12 +1,25 @@
 import { useState, useEffect } from 'react';
 import api from '../api/axios';
 import { Link } from 'react-router-dom';
+import { country } from '../i18n';
+import { PHONE_EXAMPLE } from '../utils/phone';
 import toast from 'react-hot-toast';
+
+// India splits its tax in two and has an HSN code; VAT is one figure
+const { tax } = country;
+const RATE = String(tax.rate);
+
+const TaxLines = ({ rate, tax: amount }) => (tax.split ? (
+  <>
+    <p>CGST ({rate / 2}%): ₹{(amount / 2).toFixed(2)}</p>
+    <p>SGST ({rate / 2}%): ₹{(amount / 2).toFixed(2)}</p>
+  </>
+) : <p>GST ({rate}%): ₹{amount.toFixed(2)}</p>);
 
 export default function GstSettingsPage() {
   const [form, setForm] = useState({
     gstin: '', businessName: '', businessAddress: '', businessPhone: '',
-    gstRate: '18', gstType: 'exclusive', hsnCode: '9971', isEnabled: true, invoicePrefix: 'INV',
+    gstRate: RATE, gstType: 'exclusive', hsnCode: '9971', isEnabled: true, invoicePrefix: 'INV',
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -23,7 +36,7 @@ export default function GstSettingsPage() {
           businessName: res.data.businessName || '',
           businessAddress: res.data.businessAddress || '',
           businessPhone: res.data.businessPhone || '',
-          gstRate: res.data.gstRate || '18',
+          gstRate: res.data.gstRate || RATE,
           gstType: res.data.gstType || 'exclusive',
           hsnCode: res.data.hsnCode || '9971',
           isEnabled: res.data.isEnabled ?? true,
@@ -35,6 +48,7 @@ export default function GstSettingsPage() {
   };
 
   const handleSave = async () => {
+    if (tax.idDigits && form.gstin && form.gstin.length !== tax.idDigits) { toast.error(`The GSTIN must be ${tax.idDigits} digits`); return; }
     setSaving(true);
     try {
       await api.put('/admin/gst', { ...form, gstRate: parseFloat(form.gstRate) });
@@ -62,11 +76,11 @@ export default function GstSettingsPage() {
           </div>
           <div>
             <label className="text-xs text-gray-500 mb-1 block">Business Phone</label>
-            <input value={form.businessPhone} onChange={(e) => setForm({ ...form, businessPhone: e.target.value })} placeholder="9876543210" className="w-full px-3 py-2 border rounded-lg text-sm" />
+            <input value={form.businessPhone} onChange={(e) => setForm({ ...form, businessPhone: e.target.value })} placeholder={PHONE_EXAMPLE} className="w-full px-3 py-2 border rounded-lg text-sm" />
           </div>
           <div className="sm:col-span-2">
             <label className="text-xs text-gray-500 mb-1 block">Business Address</label>
-            <textarea value={form.businessAddress} onChange={(e) => setForm({ ...form, businessAddress: e.target.value })} placeholder="Shop No. 5, MG Road, Bangalore 560001" className="w-full px-3 py-2 border rounded-lg text-sm" rows={2} />
+            <textarea value={form.businessAddress} onChange={(e) => setForm({ ...form, businessAddress: e.target.value })} placeholder={country.regions ? 'Shop 12, Al Barsha, Dubai' : 'Shop No. 5, MG Road, Bangalore 560001'} className="w-full px-3 py-2 border rounded-lg text-sm" rows={2} />
           </div>
         </div>
 
@@ -75,7 +89,7 @@ export default function GstSettingsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
           <div>
             <label className="text-xs text-gray-500 mb-1 block">GSTIN</label>
-            <input value={form.gstin} onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })} placeholder="29ABCDE1234F1ZP" maxLength={15} className="w-full px-3 py-2 border rounded-lg text-sm font-mono" />
+            <input value={form.gstin} onChange={(e) => setForm({ ...form, gstin: tax.idDigits ? e.target.value.replace(/\D/g, '').slice(0, tax.idDigits) : e.target.value.toUpperCase() })} placeholder={tax.idDigits ? '100123456700003' : '29ABCDE1234F1ZP'} maxLength={15} className="w-full px-3 py-2 border rounded-lg text-sm font-mono" />
           </div>
           <div>
             <label className="text-xs text-gray-500 mb-1 block">GST Rate (%)</label>
@@ -88,10 +102,10 @@ export default function GstSettingsPage() {
               <option value="inclusive">Inclusive (GST included in price)</option>
             </select>
           </div>
-          <div>
+          {tax.split && <div>
             <label className="text-xs text-gray-500 mb-1 block">HSN Code</label>
             <input value={form.hsnCode} onChange={(e) => setForm({ ...form, hsnCode: e.target.value })} placeholder="9971" className="w-full px-3 py-2 border rounded-lg text-sm" />
-          </div>
+          </div>}
           <div>
             <label className="text-xs text-gray-500 mb-1 block">Invoice Numbers</label>
             <p className="px-3 py-2 border border-dashed rounded-lg text-sm text-gray-500 bg-gray-50">
@@ -114,16 +128,14 @@ export default function GstSettingsPage() {
               {form.gstType === 'exclusive' ? (
                 <>
                   <p>Subtotal: ₹1000</p>
-                  <p>CGST ({parseFloat(form.gstRate) / 2}%): ₹{((1000 * parseFloat(form.gstRate) / 2) / 100).toFixed(2)}</p>
-                  <p>SGST ({parseFloat(form.gstRate) / 2}%): ₹{((1000 * parseFloat(form.gstRate) / 2) / 100).toFixed(2)}</p>
+                  <TaxLines rate={parseFloat(form.gstRate)} tax={(1000 * parseFloat(form.gstRate)) / 100} />
                   <p className="font-bold">Total: ₹{(1000 + (1000 * parseFloat(form.gstRate)) / 100).toFixed(2)}</p>
                 </>
               ) : (
                 <>
                   <p>Total (incl. GST): ₹1000</p>
                   <p>Base amount: ₹{(1000 * 100 / (100 + parseFloat(form.gstRate))).toFixed(2)}</p>
-                  <p>CGST ({parseFloat(form.gstRate) / 2}%): ₹{((1000 - (1000 * 100 / (100 + parseFloat(form.gstRate)))) / 2).toFixed(2)}</p>
-                  <p>SGST ({parseFloat(form.gstRate) / 2}%): ₹{((1000 - (1000 * 100 / (100 + parseFloat(form.gstRate)))) / 2).toFixed(2)}</p>
+                  <TaxLines rate={parseFloat(form.gstRate)} tax={1000 - (1000 * 100) / (100 + parseFloat(form.gstRate))} />
                 </>
               )}
             </div>

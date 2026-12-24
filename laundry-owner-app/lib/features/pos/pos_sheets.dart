@@ -56,7 +56,7 @@ class _CustomerSheetState extends ConsumerState<_CustomerSheet> {
 
   void _done() {
     final phone = mobileDigits(_phone.text), name = _name.text.trim();
-    if (phone.length != 10) return setState(() => _error = 'Enter a 10-digit phone number.');
+    if (!isCounterPhone(phone)) return setState(() => _error = phoneNeeded('Enter a 10-digit phone number.'));
     if (name.isEmpty) return setState(() => _error = "Enter the customer's name.");
     final b = ref.read(billProvider);
     _use(name, phone, b.phone == phone ? b.userId : null);
@@ -103,7 +103,7 @@ class _CustomerSheetState extends ConsumerState<_CustomerSheet> {
           ])
         else if (found != null && found.hasValue)
           Text('New customer: fill in the details.', style: context.text.bodySmall?.copyWith(color: AppColors.muted, fontWeight: FontWeight.w600)),
-        AppField(label: 'Phone', controller: _phone, kind: FieldKind.phone, hint: '10-digit number'),
+        AppField(label: 'Phone', controller: _phone, kind: FieldKind.phone, hint: storePhone.example.isEmpty ? '10-digit number' : storePhone.example),
         AppField(label: 'Name', controller: _name, hint: 'Customer name', maxLength: 120, onSubmitted: (_) => _done()),
         if (_error != null) Banner2(_error!, tone: Tone.red, icon: Icons.error_outline_rounded),
       ],

@@ -1,4 +1,5 @@
 const { DataTypes } = require('sequelize');
+const { DIAL } = require('../utils/phone');
 const { sequelize } = require('../config/db');
 
 const User = sequelize.define('User', {
@@ -23,7 +24,7 @@ const User = sequelize.define('User', {
   },
   countryCode: {
     type: DataTypes.STRING(5),
-    defaultValue: '+91',
+    defaultValue: DIAL,
     field: 'country_code',
   },
   password: {

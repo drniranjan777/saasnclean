@@ -9,6 +9,7 @@ import 'package:geolocator/geolocator.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/storage/prefs.dart';
+import '../../../core/utils/format.dart';
 import 'location_models.dart';
 
 class LocationRepository {
@@ -20,6 +21,16 @@ class LocationRepository {
     try {
       final res = await _dio.post<dynamic>('/location/check-pincode', data: {'pincode': pincode.trim()}, options: publicRequest);
       return PincodeCheck.fromJson(unwrap<Map<String, dynamic>>(res));
+    } catch (e) {
+      throw ApiException.from(e);
+    }
+  }
+
+  /// Every area we pick up from, to choose from where there are no pincodes
+  Future<List<ServiceArea>> areas() async {
+    try {
+      final res = await _dio.get<dynamic>('/location/serviceable-areas', options: publicRequest);
+      return unwrap<List<dynamic>>(res).cast<Map<String, dynamic>>().map(ServiceArea.fromJson).toList();
     } catch (e) {
       throw ApiException.from(e);
     }
@@ -39,12 +50,12 @@ class LocationRepository {
   /// Like [detectPincode], plus street, city and state from the geocoder (to pre-fill the address form).
   Future<({String pincode, double lat, double lng, String street, String city, String state})> detectPlace() async {
     if (!await Geolocator.isLocationServiceEnabled()) {
-      throw ApiException('Turn on location services, or enter your pin code.');
+      throw ApiException(usesAreas ? 'Turn on location services, or type your address.' : 'Turn on location services, or enter your pin code.');
     }
     var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
     if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
-      throw ApiException('Location permission is off. Enter your pin code instead.');
+      throw ApiException(usesAreas ? 'Location permission is off. Type your address instead.' : 'Location permission is off. Enter your pin code instead.');
     }
 
     final position = await Geolocator.getCurrentPosition(
@@ -54,10 +65,10 @@ class LocationRepository {
     if (!kIsWeb) {
       try {
         final places = await Geocoding().placemarkFromCoordinates(position.latitude, position.longitude);
-        final place = places.where((p) => (p.postalCode ?? '').length == 6).firstOrNull;
+        final place = usesAreas ? places.firstOrNull : places.where((p) => (p.postalCode ?? '').length == 6).firstOrNull;
         if (place != null) {
           return (
-            pincode: place.postalCode!,
+            pincode: usesAreas ? '' : place.postalCode!, // the area is chosen from the list
             lat: position.latitude,
             lng: position.longitude,
             street: [place.subThoroughfare, place.thoroughfare, place.subLocality].where((s) => (s ?? '').isNotEmpty).join(', '),
@@ -69,9 +80,11 @@ class LocationRepository {
         // Falls through to the message below
       }
     }
-    throw ApiException("We couldn't find the pin code for your location. Please enter it.");
+    throw ApiException(usesAreas ? "We couldn't find your address. Please type it." : "We couldn't find the pin code for your location. Please enter it.");
   }
 }
+
+final serviceableAreasProvider = FutureProvider.autoDispose<List<ServiceArea>>((ref) => ref.watch(locationRepositoryProvider).areas());
 
 final locationRepositoryProvider = Provider<LocationRepository>((ref) => LocationRepository(ref.watch(dioProvider)));
 

@@ -89,7 +89,7 @@ class InvoiceCard extends ConsumerWidget {
           const SizedBox(width: 10),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(rupees(i['total']), style: context.text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: cancelled ? AppColors.muted : AppColors.navy, decoration: struck)),
-            if (toNum(i['taxTotal']) > 0) Text('GST ${rupees(i['taxTotal'])}', style: context.text.bodySmall?.copyWith(color: AppColors.muted)),
+            if (toNum(i['taxTotal']) > 0) Text('${storeTax.name} ${rupees(i['taxTotal'])}', style: context.text.bodySmall?.copyWith(color: AppColors.muted)),
           ]),
         ]),
         const SizedBox(height: 8),

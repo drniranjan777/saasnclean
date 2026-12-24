@@ -1,5 +1,7 @@
 const { sequelize } = require('../config/db');
 const GstSettings = require('../models/gst-settings.model');
+const { IN_INDIA } = require('../config/store-country');
+const { DIGITS, searchDigits } = require('../utils/phone');
 const { Location } = require('../models/location.model');
 const { Service, ServiceItemPrice } = require('../models/billing.model');
 const { getEffectiveSettings } = require('./invoice-settings.service');
@@ -33,7 +35,7 @@ const counterConfig = async (locationId) => {
 };
 
 const LIMIT = 8;
-const PHONE10 = (column) => `RIGHT(regexp_replace(${column}, '\\D', '', 'g'), 10)`;
+const PHONE10 = (column) => `RIGHT(regexp_replace(${column}, '\\D', '', 'g'), ${DIGITS})`;
 
 /**
  * Customers by name or phone for the counter: registered customers, and past walk-ins (store orders without an
@@ -45,7 +47,7 @@ const findCustomers = async (search, locationId) => {
   const query = String(search ?? '').replace(/\u0000/g, '').trim().slice(0, 80);
   if (query.length < 3) return [];
   // "+91 98765 43210" and "98765-43210" are the same number; anything with letters is a name
-  const typed = /^[+\d\s().-]+$/.test(query) ? query.replace(/^\+91/, '').replace(/\D/g, '').slice(-10) : '';
+  const typed = /^[+\d\s().-]+$/.test(query) ? (IN_INDIA ? query.replace(/^\+91/, '').replace(/\D/g, '').slice(-10) : searchDigits(query)) : '';
   const like = `%${query.replace(/[\\%_]/g, '\\$&')}%`;
   const run = (sql, replacements) => sequelize.query(sql, { replacements: { like, digits: typed, phoneLike: `%${typed}%`, locationId, limit: LIMIT, ...replacements }, type: sequelize.QueryTypes.SELECT });
   const inStore = locationId ? 'AND b.location_id = :locationId' : '';

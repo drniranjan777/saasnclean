@@ -123,9 +123,14 @@ String endOfDay(String day) => DateTime.parse('${day}T23:59:59$storeOffset').toU
 
 // ---- Serviceable pincodes ----
 String? pincodeProblem({required String pincode, required String city, required String storeId, required String days, required String minOrder}) {
-  if (!RegExp(r'^\d{6}$').hasMatch(pincode)) return 'The pincode must have 6 digits';
-  if (city.trim().isEmpty) return 'Enter the city';
-  if (storeId.isEmpty) return 'Choose the store that serves this pincode';
+  if (usesAreas) {
+    if (pincode.trim().isEmpty) return 'Enter the name of the area';
+    if (city.isEmpty) return 'Choose the emirate';
+  } else {
+    if (!RegExp(r'^\d{6}$').hasMatch(pincode)) return 'The pincode must have 6 digits';
+    if (city.trim().isEmpty) return 'Enter the city';
+  }
+  if (storeId.isEmpty) return 'Choose the store that serves this ${usesAreas ? 'area' : 'pincode'}';
   if (days.isNotEmpty && _whole(days) < 1) return 'Delivery takes at least 1 day';
   if (minOrder.isNotEmpty && _number(minOrder) <= 0) return 'The minimum order must be above ${currencySymbol}0';
   return null;

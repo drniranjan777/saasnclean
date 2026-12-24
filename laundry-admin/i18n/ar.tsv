@@ -3411,3 +3411,55 @@ Not recorded = an app order cancelled before the order history started{0} and no
 Cash, Card, Pay later	نقدًا، بطاقة بنكية، الدفع لاحقًا
 Payment:	الدفع:
 Cod	نقدًا
+
+# A store in the UAE: areas and emirates, +971 phones, Infobip (STORE_COUNTRY=AE)
+Infobip (OTP by SMS)	Infobip (رمز التحقق عبر SMS)
+Account address (API base URL)	عنوان الحساب (API base URL)
+Sender ID (registered with Infobip)	معرّف المرسل (المسجّل لدى Infobip)
+Test mobile	رقم جوال للاختبار
+Test mobile (like {0})	رقم جوال للاختبار (مثل {0})
+Message ({otp} = the code; blank for the usual text)	الرسالة ({otp} = الرمز؛ اتركها فارغة للنص المعتاد)
+API key	مفتاح API
+Abu Dhabi	أبوظبي
+Dubai	دبي
+Sharjah	الشارقة
+Ajman	عجمان
+Umm Al Quwain	أم القيوين
+Ras Al Khaimah	رأس الخيمة
+Fujairah	الفجيرة
+Emirate	الإمارة
+Choose the emirate…	اختر الإمارة…
+GST ({0}%): ₹	GST ({0}%): ₹
+The GSTIN must be {0} digits	يجب أن يتكون GSTIN من {0} رقمًا
+Shop 12, Al Barsha, Dubai	محل 12، البرشاء، دبي
+Your laundry stores. Each store has its own areas, delivery partners, prices, staff and invoice series.	متاجر المغسلة الخاصة بك. لكل متجر مناطقه ومندوبو التوصيل والأسعار والموظفون وتسلسل الفواتير الخاص به.
+Areas	المناطق
+e.g. Dubai Marina	مثال: دبي مارينا
+Al Barsha	البرشاء
+Assign areas to this store on the Serviceable Areas page; online orders from those areas come here.	عيّن المناطق لهذا المتجر في صفحة مناطق الخدمة؛ تصل إليه الطلبات عبر الإنترنت من تلك المناطق.
+Enter the area and choose its emirate	أدخل المنطقة واختر إمارتها
+Choose the store that serves this area	اختر المتجر الذي يخدم هذه المنطقة
+Area added	تمت إضافة المنطقة
+Area updated	تم تحديث المنطقة
+Area deleted	تم حذف المنطقة
+Area not found	المنطقة غير موجودة
+Add area	إضافة منطقة
+Edit area	تعديل المنطقة
+Add a new serviceable area	إضافة منطقة خدمة جديدة
+Online orders picked up in this area go to this store and use its prices.	الطلبات عبر الإنترنت المستلمة من هذه المنطقة تذهب إلى هذا المتجر وتستخدم أسعاره.
+Update area	تحديث المنطقة
+Save area	حفظ المنطقة
+Update Pincode	تحديث الرمز البريدي
+Save Pincode	حفظ الرمز البريدي
+Area, like Al Barsha	المنطقة، مثل البرشاء
+Enter a valid mobile number, like {0}	أدخل رقم جوال صحيحًا، مثل {0}
+Phone ({0} digits)	الهاتف ({0} أرقام)
+A phone number has {0} digits; this one has {1}.	يتكون رقم الهاتف من {0} أرقام؛ عدد أرقام هذا الرقم: {1}.
+Customers are matched to a store by the area of their address (Serviceable Areas).	تتم مطابقة العملاء مع المتجر حسب منطقة عناوينهم (مناطق الخدمة).
+This area is already in the list. If another emirate has an area with the same name, write the emirate with it, like "Al Nahda (Sharjah)"	هذه المنطقة موجودة بالفعل في القائمة. إذا كانت هناك منطقة بالاسم نفسه في إمارة أخرى، فاكتب الإمارة معها، مثل «النهدة (الشارقة)»
+Enter the name of the area	أدخل اسم المنطقة
+Choose the emirate: {0}	اختر الإمارة: {0}
+Choose your area	اختر منطقتك
+We don't pick up from this area yet	لا نوفر الاستلام من هذه المنطقة بعد
+This location has orders, areas or staff. Deactivate it instead.	لهذا المتجر طلبات أو مناطق أو موظفون. قم بإلغاء تنشيطه بدلًا من ذلك.
+The customer's phone can have at most {0} digits	يمكن أن يتكون هاتف العميل من {0} أرقام كحد أقصى

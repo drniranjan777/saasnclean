@@ -93,7 +93,7 @@ class OrderAddress {
         fullName: json['fullName'] as String? ?? '',
         phone: json['phone'] as String?,
         label: json['label'] as String?,
-        lines: [json['addressLine'], json['city'], json['state'], json['pincode']].whereType<String>().where((s) => s.isNotEmpty).join(', '),
+        lines: (usesAreas ? [json['addressLine'], json['pincode'], json['city']] : [json['addressLine'], json['city'], json['state'], json['pincode']]).whereType<String>().where((s) => s.isNotEmpty).join(', '),
       );
 }
 

@@ -1,4 +1,4 @@
-import { ltr, tServer } from '../../i18n';
+import { country, ltr, tServer } from '../../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { TbAlertTriangle, TbCheck, TbPrinter, TbTag } from 'react-icons/tb';
@@ -11,7 +11,7 @@ import { FOCUS, INPUT, Kbd, countOf } from './billParts';
 /** Receipt header: the store's own address, phone and GSTIN over the business-wide GST settings */
 const receiptSettings = (gst, store) => {
   if (!store) return gst;
-  const address = [store.addressLine, store.city, store.pincode].filter(Boolean).join(', ');
+  const address = (country.regions ? [store.addressLine, store.pincode, store.city] : [store.addressLine, store.city, store.pincode]).filter(Boolean).join(', ');
   return {
     ...gst,
     businessName: gst?.businessName ? `${gst.businessName} - ${store.name}` : store.name,

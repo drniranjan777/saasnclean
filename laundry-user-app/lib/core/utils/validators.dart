@@ -1,3 +1,5 @@
+import 'format.dart';
+
 /// Same rules the backend applies (`/^(\+91)?[6-9]\d{9}$/`), so the app never sends a number it will reject.
 class Validators {
   Validators._();
@@ -5,7 +7,9 @@ class Validators {
   static const invalidMobile = 'Please enter a valid mobile number';
 
   /// 10 digits starting with 6–9. A pasted +91 / 0 prefix is ignored.
+  /// In another country: that country's digits, without its code and leading 0.
   static String normaliseMobile(String input) {
+    if (!storePhone.indian) return storePhone.national(input);
     var digits = input.replaceAll(RegExp(r'\D'), '');
     if (digits.length == 12 && digits.startsWith('91')) digits = digits.substring(2);
     if (digits.length == 11 && digits.startsWith('0')) digits = digits.substring(1);
@@ -13,10 +17,11 @@ class Validators {
   }
 
   static String? mobile(String input) =>
-      RegExp(r'^[6-9]\d{9}$').hasMatch(normaliseMobile(input)) ? null : invalidMobile;
+      RegExp('^${storePhone.mobile}\$').hasMatch(normaliseMobile(input)) ? null : invalidMobile;
 
-  static String? pincode(String input) =>
-      RegExp(r'^[1-9]\d{5}$').hasMatch(input.trim()) ? null : 'Please enter a valid 6-digit pin code';
+  static String? pincode(String input) => usesAreas
+      ? (input.trim().isEmpty ? 'Please choose your area' : null)
+      : RegExp(r'^[1-9]\d{5}$').hasMatch(input.trim()) ? null : 'Please enter a valid 6-digit pin code';
 
   static String? optionalEmail(String input) {
     final value = input.trim();

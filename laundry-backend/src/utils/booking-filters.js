@@ -1,4 +1,5 @@
 const { TIME_ZONE, UTC_OFFSET } = require('../config/store-time');
+const { searchDigits } = require('./phone');
 const { Op } = require('sequelize');
 const { isUuid, locationFilter } = require('./location-scope');
 const { isBranchRole } = require('./roles');
@@ -65,7 +66,7 @@ const staffOrderFilters = (req, { stage: withStage = true } = {}) => {
       { invoiceNumber: { [Op.iLike]: like } },
       { customerName: { [Op.iLike]: like } },
       // Mobiles are stored as 10 digits: a pasted +91 / 0 prefix is dropped
-      ...(digits.length >= 3 ? [{ customerPhone: { [Op.like]: `%${digits.slice(-10)}%` } }] : []),
+      ...(digits.length >= 3 ? [{ customerPhone: { [Op.like]: `%${searchDigits(s)}%` } }] : []),
     ];
   }
 

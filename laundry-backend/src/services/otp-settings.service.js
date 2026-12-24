@@ -4,6 +4,8 @@ const { IntegrationSetting, AuthAuditLog } = require('../models/billing.model');
 const { AdminAuditLog } = require('../models/pickup.model');
 const env = require('../config/env');
 const logger = require('../utils/logger');
+const { IN_INDIA, PHONE } = require('../config/store-country');
+const { normalisePhone, isMobile } = require('../utils/phone');
 
 /**
  * OTP settings the Super Admin changes in the admin panel (OTP & SMS page), kept in integration_settings under
@@ -100,6 +102,7 @@ const smsLimits = async () => {
 // Indian mobile numbers (last 10 digits, starting 6-9) from a list or text with commas / new lines. A number may
 // contain spaces ("+91 98765 43210"); a line with several full numbers separated by spaces is split.
 const mobileOf = (digits) => {
+  if (!IN_INDIA) return isMobile(normalisePhone(digits)) ? normalisePhone(digits) : null;
   const phone = digits.slice(-10);
   const prefix = digits.slice(0, -10);
   return /^[6-9]\d{9}$/.test(phone) && (prefix === '' || /^(91|091|0)$/.test(prefix)) ? phone : null;
@@ -109,7 +112,7 @@ const parsePhones = (input) => {
   const chunks = Array.isArray(input) ? input.map(String) : String(input || '').split(/[\r\n,;]+/);
   const phones = [];
   const add = (phone) => { if (!phones.includes(phone)) phones.push(phone); };
-  const bad = (raw) => settingsError(422, `"${String(raw).trim().slice(0, 24)}" is not a 10-digit Indian mobile number`);
+  const bad = (raw) => settingsError(422, `"${String(raw).trim().slice(0, 24)}" is not a ${IN_INDIA ? '10-digit Indian mobile number' : `mobile number of this country (like ${PHONE.example})`}`);
   for (const chunk of chunks) {
     const digits = chunk.replace(/\D/g, '');
     if (!digits) continue;
@@ -119,8 +122,8 @@ const parsePhones = (input) => {
     let buffer = '';
     for (const piece of chunk.trim().split(/\s+/)) {
       buffer += piece.replace(/\D/g, '');
-      const phone = buffer.length >= 10 ? mobileOf(buffer) : null;
-      if (phone) { add(phone); buffer = ''; } else if (buffer.length > 13) throw bad(chunk);
+      const phone = buffer.length >= PHONE.digits ? mobileOf(buffer) : null;
+      if (phone) { add(phone); buffer = ''; } else if (buffer.length > (IN_INDIA ? 13 : PHONE.digits + 5)) throw bad(chunk);
     }
     if (buffer) throw bad(chunk);
   }

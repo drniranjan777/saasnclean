@@ -148,7 +148,7 @@ String areaOf(Order o, String store) {
 
 String placeOf(Order o) {
   final a = asMap(o['address']);
-  return [a['addressLine'], a['landmark'], a['city'], a['pincode']].map(str).where((s) => s.isNotEmpty).join(', ');
+  return [a['addressLine'], a['landmark'], if (usesAreas) a['pincode'], a['city'], if (!usesAreas) a['pincode']].map(str).where((s) => s.isNotEmpty).join(', ');
 }
 
 /// Pieces on a line, as the store has them: counted on receiving, else at pickup, else ordered
@@ -228,7 +228,7 @@ String whatsappLink(Order o, String store) {
   final msg = const ['ready', 'ready_for_pickup', 'out_for_delivery'].contains(s)
       ? '$hello, your ${Server.name} order #${o['orderNumber']} is cleaned$where.${isUnbilled(o) ? '' : ' Order total: ${rupees(o['total'])}.'} Thank you!'
       : '$hello, this is ${Server.name} about your order #${o['orderNumber']}.';
-  return 'https://wa.me/91$m?text=${Uri.encodeComponent(msg)}';
+  return 'https://wa.me/${waNumber(m)}?text=${Uri.encodeComponent(msg)}';
 }
 
 /// The bill's lines, adding up to the total as the server works it out
@@ -239,7 +239,7 @@ String whatsappLink(Order o, String store) {
   final added = gst > 0 && (rest - gst).abs() < rest.abs();
   final other = rest - (added ? gst : 0);
   final rate = toNum(o['gstRate']);
-  final gstLabel = rate > 0 ? 'GST (${rate == rate.roundToDouble() ? rate.toInt() : rate}%)' : 'GST';
+  final gstLabel = rate > 0 ? '${storeTax.name} (${rate == rate.roundToDouble() ? rate.toInt() : rate}%)' : storeTax.name;
   String t(int p) => rupees(fromPaise(p), exact: true);
   return (
     lines: [

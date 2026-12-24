@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/forms.dart';
 import '../../core/widgets/kit.dart';
+import '../business/business_rules.dart' show trimNum;
 import 'gst_math.dart';
 
 final gstSettingsProvider = FutureProvider.autoDispose((ref) async => (await ref.watch(apiProvider).get('/admin/gst')).map);
@@ -22,7 +23,7 @@ class GstScreen extends ConsumerWidget {
     return value.hasValue
         ? _GstForm(key: ValueKey(str(value.value!['updated_at'])), saved: value.value!)
         : Scaffold(
-            appBar: AppBar(title: const Text('GST')),
+            appBar: AppBar(title: Text(storeTax.name)),
             body: AsyncBody(value: value, onRefresh: () => ref.refresh(gstSettingsProvider.future), data: (_) => const SizedBox()),
           );
   }
@@ -45,7 +46,7 @@ class _GstFormState extends ConsumerState<_GstForm> {
 
   String _initial(String k) {
     final v = str(widget.saved[k]);
-    if (k == 'gstRate') return v.isEmpty ? '18' : v.replaceFirst(RegExp(r'\.0+$'), '');
+    if (k == 'gstRate') return v.isEmpty ? trimNum(storeTax.rate) : v.replaceFirst(RegExp(r'\.0+$'), '');
     return v.isEmpty && k == 'hsnCode' ? '9971' : v;
   }
 
@@ -76,7 +77,7 @@ class _GstFormState extends ConsumerState<_GstForm> {
         'invoicePrefix': str(widget.saved['invoicePrefix']).isEmpty ? 'INV' : str(widget.saved['invoicePrefix']),
       });
       if (!mounted) return;
-      toast(context, 'GST settings saved');
+      toast(context, taxText('GST settings saved'));
       ref.invalidate(gstSettingsProvider);
       // Stay busy until the saved copy is back: the form is built again from it
       await ref.read(gstSettingsProvider.future);
@@ -101,7 +102,7 @@ class _GstFormState extends ConsumerState<_GstForm> {
         if (leave && context.mounted) Navigator.of(context).pop();
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('GST')),
+        appBar: AppBar(title: Text(storeTax.name)),
         bottomNavigationBar: Material(
           color: Colors.white,
           elevation: 8,
@@ -115,28 +116,28 @@ class _GstFormState extends ConsumerState<_GstForm> {
         body: PageList(children: [
           SectionCard(title: 'Tax', icon: Icons.percent_rounded, children: [
             SwitchRow(
-              title: 'Charge GST',
-              subtitle: _enabled ? 'GST is worked out on every bill' : 'No tax is added to bills',
+              title: taxText('Charge GST'),
+              subtitle: _enabled ? taxText('GST is worked out on every bill') : 'No tax is added to bills',
               value: _enabled,
               onChanged: (v) => setState(() => _enabled = v),
             ),
             gap,
-            Labeled('Your prices', Segmented(value: _inclusive, options: const {false: 'GST added on top', true: 'GST included'}, onChanged: (v) => setState(() => _inclusive = v))),
+            Labeled('Your prices', Segmented(value: _inclusive, options: {false: taxText('GST added on top'), true: taxText('GST included')}, onChanged: (v) => setState(() => _inclusive = v))),
             gap,
             FieldRow([
-              _field('gstRate', 'GST rate', hint: '18', kind: FieldKind.number, suffix: const Icon(Icons.percent_rounded, size: 18, color: AppColors.muted)),
-              _field('hsnCode', 'HSN code', hint: '9971', max: 10),
+              _field('gstRate', taxText('GST rate'), hint: trimNum(storeTax.rate), kind: FieldKind.number, suffix: const Icon(Icons.percent_rounded, size: 18, color: AppColors.muted)),
+              if (storeTax.split) _field('hsnCode', 'HSN code', hint: '9971', max: 10),
             ]),
             gap,
-            _field('gstin', 'GSTIN', hint: '29ABCDE1234F1ZP', max: 15, caps: true),
+            _field('gstin', storeTax.id, hint: storeTax.idDigits > 0 ? '100123456700003' : '29ABCDE1234F1ZP', kind: storeTax.idDigits > 0 ? FieldKind.integer : FieldKind.text, max: 15, caps: true),
           ]),
           _example(context),
           SectionCard(title: 'Business details', icon: Icons.storefront_rounded, children: [
             _field('businessName', 'Business name', hint: 'Your business name', max: 255),
             gap,
-            _field('businessPhone', 'Business phone', hint: '9876543210', max: 20),
+            _field('businessPhone', 'Business phone', hint: storePhone.example.isEmpty ? '9876543210' : storePhone.example, max: 20),
             gap,
-            _field('businessAddress', 'Business address', hint: 'Shop No. 5, MG Road, Bangalore 560001', lines: 3),
+            _field('businessAddress', 'Business address', hint: usesAreas ? 'Shop 12, Al Barsha, Dubai' : 'Shop No. 5, MG Road, Bangalore 560001', lines: 3),
           ]),
           Banner2('Each store has its own invoice numbers. Set their prefix in Locations.',
               tone: Tone.blue, action: 'Open Locations', onAction: () => context.push(Routes.locations)),
@@ -156,16 +157,15 @@ class _GstFormState extends ConsumerState<_GstForm> {
       if (rate == 0)
         Text('No tax. The customer pays ${currencySymbol}1,000.', style: context.text.bodyMedium?.copyWith(color: AppColors.muted))
       else ...[
-        KeyValue(_inclusive ? 'Price before GST' : 'Subtotal', r(g.taxable)),
-        KeyValue('CGST ($half%)', r(g.cgst)),
-        KeyValue('SGST ($half%)', r(g.sgst)),
+        KeyValue(_inclusive ? taxText('Price before GST') : 'Subtotal', r(g.taxable)),
+        if (storeTax.split) ...[KeyValue('CGST ($half%)', r(g.cgst)), KeyValue('SGST ($half%)', r(g.sgst))] else KeyValue('${storeTax.name} (${trimNum(rate)}%)', r(g.tax)),
         const Padding(padding: EdgeInsets.symmetric(vertical: 4), child: Divider()),
         KeyValue('Customer pays', r(g.total), bold: true),
         const SizedBox(height: 6),
         Text(
           _inclusive
-              ? 'With GST added on top, the customer would pay ${r(other.total)}.'
-              : 'With GST included, the customer would pay ${r(other.total)} and ${r(other.tax)} of it is GST.',
+              ? taxText('With GST added on top, the customer would pay ${r(other.total)}.')
+              : taxText('With GST included, the customer would pay ${r(other.total)} and ${r(other.tax)} of it is GST.'),
           style: context.text.bodySmall?.copyWith(color: AppColors.muted),
         ),
       ],

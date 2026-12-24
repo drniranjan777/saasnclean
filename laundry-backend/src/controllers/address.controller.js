@@ -1,3 +1,4 @@
+const { REGIONS, COUNTRY_NAME } = require('../config/store-country');
 const Address = require('../models/address.model');
 const { sendSuccess, sendError } = require('../utils/response');
 
@@ -29,9 +30,9 @@ const addAddress = async (req, res, next) => {
       phone,
       addressLine,
       city,
-      state,
+      state: state || (REGIONS ? city : state),
       pincode,
-      country: country || 'India',
+      country: (REGIONS ? null : country) || COUNTRY_NAME,
       lat,
       lng,
       label: label || 'Home',

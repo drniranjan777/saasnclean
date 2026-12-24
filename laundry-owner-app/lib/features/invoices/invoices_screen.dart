@@ -110,7 +110,7 @@ class _Summary extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(gradient: AppColors.heroGradient, borderRadius: BorderRadius.circular(16)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (final (label, amount) in [('Invoiced', s['invoiced']), ('GST', s['gst']), if (toNum(s['toCollect']) > 0) ('To collect', s['toCollect'])])
+          for (final (label, amount) in [('Invoiced', s['invoiced']), (taxText('GST'), s['gst']), if (toNum(s['toCollect']) > 0) ('To collect', s['toCollect'])])
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.bodySmall?.copyWith(color: Colors.white)),

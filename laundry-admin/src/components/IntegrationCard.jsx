@@ -34,6 +34,14 @@ export const SPEC = {
     ],
     secrets: [['authToken', 'Auth Token']],
   },
+  infobip: {
+    title: 'Infobip (OTP by SMS)',
+    config: [
+      ['baseUrl', 'Account address (API base URL)', 'abc123.api.infobip.com'], ['senderId', 'Sender ID (registered with Infobip)', 'FreshWash'],
+      ['testPhone', 'Test mobile', ''], ['messageTemplate', 'Message ({otp} = the code; blank for the usual text)', 'Your verification code is {otp}', true],
+    ],
+    secrets: [['apiKey', 'API key']],
+  },
   bulksms: {
     title: 'YourBulkSMS (OTP by SMS, DLT)',
     config: [
@@ -55,7 +63,7 @@ export const GATEWAY_HELP = {
 const GATEWAYS = ['razorpay', 'platform_razorpay', ...Object.keys(GATEWAY_HELP)];
 
 // Providers whose test sends an OTP to the test number and checks the code
-export const OTP_PROVIDERS = ['twilio', 'bulksms'];
+export const OTP_PROVIDERS = ['twilio', 'bulksms', 'infobip'];
 
 /** What an OTP template will send, its length and SMS credits per OTP */
 function TemplatePreview({ template }) {
@@ -89,7 +97,7 @@ export function RazorpayWebhook({ razorpay }) {
 }
 
 /** client and path: the panel's API client and the provider's address there (default: the Super Admin's) */
-export default function IntegrationCard({ provider, view, onSaved, extra, client: api = superApi, path = `/integrations/${provider}` }) {
+export default function IntegrationCard({ provider, view, onSaved, extra, phone, client: api = superApi, path = `/integrations/${provider}` }) {
   const spec = SPEC[provider];
   const [env, setEnv] = useState(view.environment || 'test');
   const [config, setConfig] = useState({});
@@ -165,12 +173,12 @@ export default function IntegrationCard({ provider, view, onSaved, extra, client
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {spec.config.map(([k, t, ph, wide]) => (
-          <label key={k} className={`block text-xs text-gray-500 ${wide ? 'sm:col-span-2' : ''}`}>{t}
+        {spec.config.map(([k, t, hint, wide]) => [k, t, k === 'defaultCountryCode' && phone ? `+${phone.dial}` : hint, wide]).map(([k, t, ph, wide]) => (
+          <label key={k} className={`block text-xs text-gray-500 ${wide ? 'sm:col-span-2' : ''}`}>{k === 'testPhone' && phone?.example ? `Test mobile (like ${phone.example})` : t}
             {wide
               ? <textarea rows={3} value={config[env]?.[k] ?? ''} placeholder={ph} onChange={(e) => setConfig(c => ({ ...c, [env]: { ...(c[env] || {}), [k]: e.target.value } }))} className="mt-1 w-full border rounded-lg px-3 py-2 text-sm font-mono text-gray-800" />
               : <input value={config[env]?.[k] ?? ''} placeholder={ph} onChange={(e) => setConfig(c => ({ ...c, [env]: { ...(c[env] || {}), [k]: e.target.value } }))} className="mt-1 w-full border rounded-lg px-3 py-2 text-sm font-mono text-gray-800" autoComplete="off" />}
-            {provider === 'bulksms' && k === 'messageTemplate' && <TemplatePreview template={config[env]?.[k]} />}
+            {['bulksms', 'infobip'].includes(provider) && k === 'messageTemplate' && <TemplatePreview template={config[env]?.[k]} />}
           </label>
         ))}
         {spec.secrets.map(([k, t]) => (

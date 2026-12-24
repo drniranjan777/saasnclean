@@ -21,6 +21,9 @@ class PincodesScreen extends ConsumerStatefulWidget {
   ConsumerState<PincodesScreen> createState() => _PincodesScreenState();
 }
 
+String get _one => usesAreas ? 'area' : 'pincode';
+String get _oneCapital => usesAreas ? 'Area' : 'Pincode';
+
 class _PincodesScreenState extends ConsumerState<PincodesScreen> {
   String _query = '';
   AreaFilter _filter = AreaFilter.all;
@@ -45,17 +48,28 @@ class _PincodesScreenState extends ConsumerState<PincodesScreen> {
     if (!mounted) return;
     final saved = await showFormSheet(
       context,
-      title: area == null ? 'New pincode' : 'Edit pincode',
-      subtitle: 'Online orders from this pincode go to the store you choose and use its prices.',
-      action: area == null ? 'Add pincode' : 'Save changes',
+      title: area == null ? 'New $_one' : 'Edit $_one',
+      subtitle: 'Online orders from this $_one go to the store you choose and use its prices.',
+      action: area == null ? 'Add $_one' : 'Save changes',
       problem: () => pincodeProblem(pincode: pincode, city: city, storeId: storeId, days: days, minOrder: minOrder),
       fields: (c, set) => [
-        AppField(label: 'Pincode', hint: '560001', initial: pincode, kind: FieldKind.integer, maxLength: 6, enabled: area == null, onChanged: (v) => pincode = v),
-        AppField(label: 'Area name', hint: 'Indiranagar', initial: name, maxLength: 255, onChanged: (v) => name = v),
-        FieldRow([
-          AppField(label: 'City', hint: 'Bangalore', initial: city, maxLength: 255, onChanged: (v) => city = v),
-          AppField(label: 'State', hint: 'Karnataka', initial: state, maxLength: 255, onChanged: (v) => state = v),
-        ]),
+        if (usesAreas) ...[
+          AppField(label: 'Area', hint: 'Al Barsha', initial: pincode, maxLength: 60, enabled: area == null, onChanged: (v) => pincode = v),
+          AppDropdown<String>(
+            label: 'Emirate',
+            hint: 'Choose the emirate',
+            value: city,
+            options: {if (city.isNotEmpty) city: city, for (final r in storeRegions) r: r},
+            onChanged: (v) => set(() => city = state = v ?? ''),
+          ),
+        ] else ...[
+          AppField(label: 'Pincode', hint: '560001', initial: pincode, kind: FieldKind.integer, maxLength: 6, enabled: area == null, onChanged: (v) => pincode = v),
+          AppField(label: 'Area name', hint: 'Indiranagar', initial: name, maxLength: 255, onChanged: (v) => name = v),
+          FieldRow([
+            AppField(label: 'City', hint: 'Bangalore', initial: city, maxLength: 255, onChanged: (v) => city = v),
+            AppField(label: 'State', hint: 'Karnataka', initial: state, maxLength: 255, onChanged: (v) => state = v),
+          ]),
+        ],
         FieldRow([
           AppField(label: 'Delivery days', hint: '2', initial: days, kind: FieldKind.integer, maxLength: 3, onChanged: (v) => days = v),
           AppField(label: 'Minimum order', prefix: currencyPrefix, hint: '99', initial: minOrder, kind: FieldKind.number, onChanged: (v) => minOrder = v),
@@ -70,16 +84,16 @@ class _PincodesScreenState extends ConsumerState<PincodesScreen> {
       ],
       onSave: () async {
         final body = {
-          'pincode': pincode,
+          'pincode': pincode.trim(),
           'city': city.trim(),
           'state': state.trim(),
-          'area': name.trim(),
+          'area': usesAreas ? pincode.trim() : name.trim(),
           'deliveryDays': days.isEmpty ? 2 : int.parse(days),
           'minimumOrder': minOrder.isEmpty ? 99 : toNum(minOrder),
           'locationId': storeId,
         };
         area == null ? await api.post('/admin/pincodes', body) : await api.put('/admin/pincodes/${area['id']}', body);
-        return area == null ? 'Pincode added' : 'Pincode updated';
+        return area == null ? '$_oneCapital added' : '$_oneCapital updated';
       },
     );
     if (saved && mounted) ref.invalidate(pincodesProvider);
@@ -111,7 +125,7 @@ class _PincodesScreenState extends ConsumerState<PincodesScreen> {
       context,
       title: 'Delete ${str(a['pincode'])}?',
       message: "Customers there won't be able to book a pickup. To stop for a while, switch it off instead.",
-      done: 'Pincode deleted',
+      done: '$_oneCapital deleted',
       run: () => ref.read(apiProvider).delete('/admin/pincodes/${a['id']}'),
     );
     if (gone && mounted) ref.invalidate(pincodesProvider);
@@ -127,7 +141,7 @@ class _PincodesScreenState extends ConsumerState<PincodesScreen> {
         heroTag: 'add-pincode',
         onPressed: _edit,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Add pincode'),
+        label: Text('Add $_one'),
       ),
       body: AsyncBody(
         value: ref.watch(pincodesProvider),
@@ -137,7 +151,7 @@ class _PincodesScreenState extends ConsumerState<PincodesScreen> {
           int n(AreaFilter f) => filterAreas(mine, filter: f).length;
           final shown = filterAreas(mine, query: _query, filter: _filter);
           return PageList(padding: pagePad.copyWith(bottom: 96), gap: 10, children: [
-            SearchBox(hint: 'Search pincode, area or city', initial: _query, onChanged: (q) => setState(() => _query = q)),
+            SearchBox(hint: usesAreas ? 'Search area or emirate' : 'Search pincode, area or city', initial: _query, onChanged: (q) => setState(() => _query = q)),
             ChipRow(
               value: _filter,
               options: {
@@ -149,8 +163,8 @@ class _PincodesScreenState extends ConsumerState<PincodesScreen> {
             ),
             if (shown.isEmpty)
               mine.isEmpty
-                  ? const EmptyState(icon: Icons.pin_drop_outlined, title: 'No areas yet', message: 'Add the pincodes where you pick up and deliver.')
-                  : const EmptyState(icon: Icons.search_off_rounded, title: 'Nothing found', message: 'Try another pincode, area or filter.'),
+                  ? EmptyState(icon: Icons.pin_drop_outlined, title: 'No areas yet', message: 'Add the ${_one}s where you pick up and deliver.')
+                  : EmptyState(icon: Icons.search_off_rounded, title: 'Nothing found', message: usesAreas ? 'Try another area or filter.' : 'Try another pincode, area or filter.'),
             for (final a in shown) _card(a, stores),
           ]);
         },
@@ -161,7 +175,7 @@ class _PincodesScreenState extends ConsumerState<PincodesScreen> {
   Widget _card(Map<String, dynamic> a, Map<Object?, String> stores) {
     final on = a['isActive'] != false;
     final store = stores[a['locationId']];
-    final place = [str(a['city']), str(a['state'])].where((x) => x.isNotEmpty).join(', ');
+    final place = [str(a['city']), if (!usesAreas) str(a['state'])].where((x) => x.isNotEmpty).join(', ');
     final busy = _switching.contains(str(a['id']));
     return AppCard(
       key: ValueKey(a['id']),
@@ -174,7 +188,7 @@ class _PincodesScreenState extends ConsumerState<PincodesScreen> {
             child: Text.rich(
               TextSpan(children: [
                 TextSpan(text: str(a['pincode']), style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5, color: on ? AppColors.navy : AppColors.muted)),
-                if (str(a['area']).isNotEmpty) TextSpan(text: '  ${str(a['area'])}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                if (str(a['area']).isNotEmpty && !usesAreas) TextSpan(text: '  ${str(a['area'])}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
               ]),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,

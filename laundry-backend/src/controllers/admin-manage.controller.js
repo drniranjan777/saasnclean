@@ -6,6 +6,9 @@ const ServiceablePincode = require('../models/serviceable-pincode.model');
 const { Location } = require('../models/location.model');
 const { Content, FAQ } = require('../models/content.model');
 const { sendSuccess, sendError } = require('../utils/response');
+const Address = require('../models/address.model');
+const { Op, fn, col, where: sqlWhere } = require('sequelize');
+const { REGIONS, PLACE, areaProblem } = require('../utils/place');
 
 // ========== CATEGORIES ==========
 
@@ -311,6 +314,14 @@ const deletePromo = async (req, res, next) => {
 
 // ========== SERVICEABLE PINCODES ==========
 
+// Without pincodes (the UAE) an area is kept by its name, once in the whole list, with its emirate as the city
+const AREA_TAKEN = 'This area is already in the list. If another emirate has an area with the same name, write the emirate with it, like "Al Nahda (Sharjah)"';
+const sameArea = (name) => sqlWhere(fn('lower', col('pincode')), name.toLowerCase());
+const asArea = (body) => {
+  for (const key of ['pincode', 'city']) if (body[key] !== undefined) body[key] = String(body[key] ?? '').trim().replace(/\s+/g, ' ');
+  if (body.city) body.state = body.city;
+};
+
 // The admin list: every pincode, inactive ones too, with the store that serves it.
 // (The public /location/serviceable-areas list leaves out the store and inactive pincodes.)
 const listPincodes = async (req, res, next) => {
@@ -324,12 +335,14 @@ const listPincodes = async (req, res, next) => {
 
 const createPincode = async (req, res, next) => {
   try {
+    if (REGIONS) asArea(req.body);
     const { pincode, city, state, area, deliveryDays, minimumOrder, locationId } = req.body;
-    if (!pincode || !city) return sendError(res, 422, 'Pincode and city are required');
+    if (!pincode || !city) return sendError(res, 422, REGIONS ? 'Enter the area and choose its emirate' : 'Pincode and city are required');
+    if (REGIONS && areaProblem(pincode, city)) return sendError(res, 422, areaProblem(pincode, city));
     if (locationId && !(await Location.findByPk(locationId))) return sendError(res, 404, 'Location not found');
 
-    const exists = await ServiceablePincode.findOne({ where: { pincode } });
-    if (exists) return sendError(res, 409, 'Pincode already exists');
+    const exists = await ServiceablePincode.findOne({ where: REGIONS ? sameArea(pincode) : { pincode } });
+    if (exists) return sendError(res, 409, REGIONS ? AREA_TAKEN : 'Pincode already exists');
 
     const record = await ServiceablePincode.create({
       pincode, city, state, area,
@@ -338,7 +351,7 @@ const createPincode = async (req, res, next) => {
       minimumOrder: parseFloat(minimumOrder) || 99,
       isActive: true,
     });
-    return sendSuccess(res, 201, 'Pincode added', record);
+    return sendSuccess(res, 201, `${PLACE.One} added`, record);
   } catch (error) {
     next(error);
   }
@@ -347,14 +360,23 @@ const createPincode = async (req, res, next) => {
 const updatePincode = async (req, res, next) => {
   try {
     const record = await ServiceablePincode.findByPk(req.params.id);
-    if (!record) return sendError(res, 404, 'Pincode not found');
+    if (!record) return sendError(res, 404, `${PLACE.One} not found`);
 
+    if (REGIONS) {
+      asArea(req.body);
+      const problem = areaProblem(req.body.pincode ?? record.pincode, req.body.city ?? record.city);
+      if (problem) return sendError(res, 422, problem);
+      if (req.body.pincode && await ServiceablePincode.findOne({ where: { [Op.and]: [sameArea(req.body.pincode), { id: { [Op.ne]: record.id } }] } })) return sendError(res, 409, AREA_TAKEN);
+    }
+    const before = record.pincode;
     const { pincode, city, state, area, deliveryDays, minimumOrder, isActive, locationId } = req.body;
     if (locationId && !(await Location.findByPk(locationId))) return sendError(res, 404, 'Location not found');
     const changes = { pincode, city, state, area, deliveryDays, minimumOrder, isActive };
     if (locationId !== undefined) changes.locationId = locationId || null;
     await record.update(changes);
-    return sendSuccess(res, 200, 'Pincode updated', record);
+    // An area is found by its name: the addresses in it get the new one too
+    if (REGIONS && record.pincode !== before) await Address.update({ pincode: record.pincode }, { where: { pincode: before } });
+    return sendSuccess(res, 200, `${PLACE.One} updated`, record);
   } catch (error) {
     next(error);
   }
@@ -363,10 +385,10 @@ const updatePincode = async (req, res, next) => {
 const deletePincode = async (req, res, next) => {
   try {
     const record = await ServiceablePincode.findByPk(req.params.id);
-    if (!record) return sendError(res, 404, 'Pincode not found');
+    if (!record) return sendError(res, 404, `${PLACE.One} not found`);
 
     await record.destroy();
-    return sendSuccess(res, 200, 'Pincode deleted');
+    return sendSuccess(res, 200, `${PLACE.One} deleted`);
   } catch (error) {
     next(error);
   }

@@ -5,10 +5,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/format.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../auth/application/session_controller.dart';
 import '../../location/data/location_repository.dart';
+import '../../location/presentation/area_field.dart';
 import '../data/address_repository.dart';
 import '../../../core/theme/brand_text.dart';
 
@@ -62,10 +64,10 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
     try {
       final place = await ref.read(locationRepositoryProvider).detectPlace();
       setState(() {
-        _pincode.text = place.pincode;
+        if (!usesAreas) _pincode.text = place.pincode;
         if (place.street.isNotEmpty && _line.text.trim().isEmpty) _line.text = place.street;
-        if (place.city.isNotEmpty) _city.text = place.city;
-        if (place.state.isNotEmpty) _state.text = place.state;
+        if (!usesAreas && place.city.isNotEmpty) _city.text = place.city;
+        if (!usesAreas && place.state.isNotEmpty) _state.text = place.state;
         _lat = place.lat;
         _lng = place.lng;
         _pincodeError = null;
@@ -81,7 +83,9 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
 
   Future<void> _save() async {
     setState(() => _pincodeError = null);
-    if (!_form.currentState!.validate()) return;
+    final area = usesAreas ? Validators.pincode(_pincode.text) : null;
+    if (area != null) setState(() => _pincodeError = area);
+    if (!_form.currentState!.validate() || area != null) return;
     setState(() => _saving = true);
     try {
       // Only addresses we can pick up from
@@ -145,12 +149,25 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
             TextFormField(
               controller: _phone,
               keyboardType: TextInputType.phone,
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')), LengthLimitingTextInputFormatter(14)],
-              decoration: const InputDecoration(prefixText: '+91  '),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')), LengthLimitingTextInputFormatter(storePhone.indian ? 14 : 18)],
+              decoration: InputDecoration(prefixText: '+${storePhone.dial}  '),
               validator: (v) => Validators.mobile(v ?? ''),
             ),
-            label('House / flat, street, area'),
+            label(usesAreas ? 'Villa / flat, building, street' : 'House / flat, street, area'),
             TextFormField(controller: _line, maxLines: 2, textCapitalization: TextCapitalization.sentences, validator: (v) => required(v, 'the address')),
+            if (usesAreas) ...[
+              label('Area'),
+              AreaField(
+                area: _pincode.text,
+                city: _city.text,
+                error: _pincodeError,
+                onPicked: (a) => setState(() {
+                  _pincode.text = a.pincode;
+                  _city.text = _state.text = a.city ?? '';
+                  _pincodeError = null;
+                }),
+              ),
+            ] else ...[
             Row(children: [
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 label('City'),
@@ -170,6 +187,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
               decoration: InputDecoration(errorText: _pincodeError),
               validator: (v) => Validators.pincode(v ?? ''),
             ),
+            ],
             label('Save as'),
             Wrap(spacing: 8, children: [
               for (final l in const ['Home', 'Work', 'Other'])

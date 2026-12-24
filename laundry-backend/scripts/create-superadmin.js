@@ -12,6 +12,7 @@ const { Op } = require('sequelize');
 const { sequelize } = require('../src/config/db');
 require('../src/models/index');
 const User = require('../src/models/user.model');
+const { DIAL } = require('../src/utils/phone');
 
 const email = String(process.env.SUPERADMIN_EMAIL || '').trim().toLowerCase();
 const password = process.env.SUPERADMIN_PASSWORD || '';
@@ -34,7 +35,7 @@ async function main() {
     // (customer or partner app) can ever reach this account
     const phone = `000${crypto.randomInt(0, 10 ** 7).toString().padStart(7, '0')}`;
     user = await User.create({
-      name: 'Super Admin', email, phone, countryCode: '+91', password: hashed, role: 'superadmin',
+      name: 'Super Admin', email, phone, countryCode: DIAL, password: hashed, role: 'superadmin',
       isVerified: true, isActive: true, isProfileComplete: true,
     });
     console.log('Super Admin created');

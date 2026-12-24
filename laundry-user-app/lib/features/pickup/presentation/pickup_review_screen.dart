@@ -60,7 +60,7 @@ class _PickupReviewScreenState extends ConsumerState<PickupReviewScreen> {
               Text('Your store', style: Theme.of(c).textTheme.branded.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               Text(
-                '${config.store?.name ?? 'The nearest store'} serves pincode ${draft.address?.pincode ?? ''}. To be served by another store, choose a pickup address in its area.',
+                '${config.store?.name ?? 'The nearest store'} serves ${usesAreas ? '' : 'pincode '}${draft.address?.pincode ?? ''}. To be served by another store, choose a pickup address in its area.',
                 style: Theme.of(c).textTheme.branded.bodyMedium?.copyWith(color: AppColors.textMuted),
               ),
               const SizedBox(height: 16),

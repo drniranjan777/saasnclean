@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { businessName } from '../api/company';
+import { country } from '../i18n';
+import { formatPhone } from '../utils/phone';
 
 /**
  * The receipt fills the width a thermal printer can print on: 72 mm of an 80 mm roll, 48 mm of a 58 mm roll. On a roll
@@ -66,7 +68,7 @@ export default function InvoicePrint({ order, gstSettings }) {
         {/* Customer */}
         <div style={{ marginBottom: '8px', borderBottom: '1px dashed #000', paddingBottom: '6px', fontSize: '11px' }}>
           <p style={{ margin: '2px 0' }}>Customer: {booking.customerName || '—'}</p>
-          <p style={{ margin: '2px 0' }}>Phone: {booking.customerPhone || '—'}</p>
+          <p style={{ margin: '2px 0' }}>Phone: {(country.code === 'IN' ? booking.customerPhone : formatPhone(booking.customerPhone)) || '—'}</p>
           {booking.estimatedDeliveryDate && <p style={{ margin: '2px 0' }}>Delivery: {booking.estimatedDeliveryDate}</p>}
         </div>
 
@@ -104,6 +106,7 @@ export default function InvoicePrint({ order, gstSettings }) {
             </div>
           )}
           {parseFloat(booking.gstAmount || booking.gst_amount || 0) > 0 && (
+            country.tax.split ? (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px' }}>
                 <span>CGST ({parseFloat(booking.gstRate || booking.gst_rate || 0) / 2}%):</span><span>₹{parseFloat(booking.cgst || 0).toFixed(2)}</span>
@@ -112,6 +115,11 @@ export default function InvoicePrint({ order, gstSettings }) {
                 <span>SGST ({parseFloat(booking.gstRate || booking.gst_rate || 0) / 2}%):</span><span>₹{parseFloat(booking.sgst || 0).toFixed(2)}</span>
               </div>
             </>
+            ) : (
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px' }}>
+                <span>GST ({parseFloat(booking.gstRate || booking.gst_rate || 0)}%):</span><span>₹{parseFloat(booking.gstAmount || booking.gst_amount).toFixed(2)}</span>
+              </div>
+            )
           )}
           <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 'bold', fontSize: '14px', borderTop: '1px solid #000', marginTop: '4px', paddingTop: '4px' }}>
             <span>TOTAL:</span><span>₹{parseFloat(booking.total || 0).toFixed(0)}</span>
@@ -122,7 +130,7 @@ export default function InvoicePrint({ order, gstSettings }) {
         <div style={{ marginTop: '8px', fontSize: '10px', borderTop: '1px dashed #000', paddingTop: '6px' }}>
           <p style={{ margin: '2px 0' }}>Payment: {booking.paymentMethodDetail || booking.payment_method_detail || booking.paymentMethod || 'Cash'}</p>
           <p style={{ margin: '2px 0' }}>Status: {booking.paymentStatus === 'paid' || booking.payment_status === 'paid' ? 'PAID' : 'PENDING'}</p>
-          {gstSettings?.hsnCode && <p style={{ margin: '2px 0' }}>HSN: {gstSettings.hsnCode}</p>}
+          {country.tax.split && gstSettings?.hsnCode && <p style={{ margin: '2px 0' }}>HSN: {gstSettings.hsnCode}</p>}
         </div>
 
         {/* Footer */}

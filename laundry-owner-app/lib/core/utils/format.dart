@@ -18,9 +18,32 @@ String storeOffset = '+05:30';
 bool get inIndiaCountry => currencySymbol == '₹';
 
 void useCountry(Map<String, dynamic> c) {
-  if (str(c['symbol']).isNotEmpty) currencySymbol = str(c['symbol']);
+  if (str(c['symbol']).isNotEmpty) {
+    currencySymbol = str(c['symbol']);
+    // Phone numbers, tax and places; a server that says nothing about them is an Indian one
+    final p = asMap(c['phone']), t = asMap(c['tax']);
+    storePhone = str(p['dial']).isEmpty ? _indiaPhone : (dial: str(p['dial']), digits: toInt(p['digits']), mobile: str(p['mobile']), trunk: str(p['trunk']), example: str(p['example']), groups: [for (final g in p['groups'] is List ? p['groups'] as List : const []) toInt(g)]);
+    storeTax = str(t['name']).isEmpty ? _indiaTax : (name: str(t['name']), id: str(t['id']), rate: toNum(t['rate']), split: t['split'] != false, idDigits: toInt(t['idDigits']));
+    storeRegions = c['regions'] is List ? [for (final r in c['regions'] as List) str(r)] : const [];
+  }
   if (RegExp(r'^[+-]\d{2}:\d{2}$').hasMatch(str(c['utcOffset']))) storeOffset = str(c['utcOffset']);
 }
+
+// As the server has them (laundry-backend/src/config/countries.js)
+typedef PhoneRule = ({String dial, int digits, String mobile, String trunk, String example, List<int> groups});
+typedef TaxRule = ({String name, String id, double rate, bool split, int idDigits});
+const PhoneRule _indiaPhone = (dial: '91', digits: 10, mobile: r'[6-9]\d{9}', trunk: '', example: '', groups: [5, 5]);
+const TaxRule _indiaTax = (name: 'GST', id: 'GSTIN', rate: 18, split: true, idDigits: 0);
+PhoneRule storePhone = _indiaPhone;
+TaxRule storeTax = _indiaTax;
+/// The emirates of a UAE store: there an area is its name and its emirate, kept as the pincode and the city. Empty in India.
+List<String> storeRegions = const [];
+bool get usesAreas => storeRegions.isNotEmpty;
+bool get _indianPhones => storePhone.dial == '91';
+
+/// A text written for GST, in the words of the store's own tax ("VAT", "TRN")
+String taxText(String s) =>
+    storeTax.name == 'GST' ? s : s.replaceAll(RegExp(r'\bA GSTIN\b'), 'A ${storeTax.id}').replaceAll(RegExp(r'\bGSTIN\b'), storeTax.id).replaceAll(RegExp(r'\bGST\b'), storeTax.name);
 
 String _group(String digits) {
   if (!inIndiaCountry) return digits.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
@@ -149,8 +172,23 @@ String timeAgo(Object? v, [DateTime? now]) {
 }
 
 // ---- People ----
-/// The 10-digit Indian mobile in a phone, or ''
+/// A phone of another country without +971, 00971 or the 0 in front
+String _national(String phone) {
+  final typed = phone.trim();
+  var d = typed.replaceAll(RegExp(r'\D'), '');
+  final abroad = typed.startsWith('+') || d.startsWith('00');
+  if (d.startsWith('00')) d = d.substring(2);
+  if (d.startsWith(storePhone.dial) && (abroad || d.length > storePhone.digits)) d = d.substring(storePhone.dial.length);
+  if (storePhone.trunk.isNotEmpty && d.startsWith(storePhone.trunk)) d = d.substring(storePhone.trunk.length);
+  return d;
+}
+
+/// The mobile in a phone as the server keeps it (10 digits in India), or ''
 String mobileDigits(Object? phone) {
+  if (!_indianPhones) {
+    final n = _national(str(phone));
+    return n.length == storePhone.digits ? n : '';
+  }
   final d = str(phone).replaceAll(RegExp(r'\D'), '');
   final ten = d.length > 10 && (d.startsWith('91') || d.startsWith('0')) ? d.substring(d.length - 10) : d;
   return ten.length == 10 ? ten : '';
@@ -158,8 +196,27 @@ String mobileDigits(Object? phone) {
 
 String formatPhone(Object? phone) {
   final m = mobileDigits(phone);
-  return m.isEmpty ? str(phone) : '+91 ${m.substring(0, 5)} ${m.substring(5)}';
+  if (m.isEmpty) return str(phone);
+  var at = 0;
+  return '+${storePhone.dial} ${[for (final n in storePhone.groups) m.substring(at, at += n)].join(' ')}';
 }
+
+/// What may stay in a phone box: digits of a whole number at most
+String phoneBox(String typed) {
+  final d = _indianPhones ? typed.replaceAll(RegExp(r'\D'), '') : _national(typed);
+  return d.length > storePhone.digits ? d.substring(0, storePhone.digits) : d;
+}
+
+/// In front of a phone box: "+91 "
+String get phonePrefix => '+${storePhone.dial} ';
+String waNumber(String mobile) => '${storePhone.dial}$mobile';
+
+/// A mobile number that can sign in
+bool isMobile(String phone) => RegExp('^${storePhone.mobile}\$').hasMatch(phone);
+/// A phone the counter takes: any 10 digits in India, elsewhere a mobile number
+bool isCounterPhone(String phone) => _indianPhones ? RegExp(r'^\d{10}$').hasMatch(phone) : isMobile(phone);
+/// [india] in India, else what a number of the country looks like
+String phoneNeeded(String india) => _indianPhones ? india : 'Enter a valid mobile number, like ${storePhone.example}';
 
 String initials(Object? name) {
   final w = str(name).trim().split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();

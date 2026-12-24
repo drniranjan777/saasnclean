@@ -35,7 +35,7 @@ const Address = sequelize.define('Address', {
     allowNull: true,
   },
   pincode: {
-    type: DataTypes.STRING(6),
+    type: DataTypes.STRING(60),
     allowNull: false,
   },
   country: {

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/utils/format.dart';
 import '../../auth/application/session_controller.dart';
 
 /// A pickup / delivery address (GET /addresses).
@@ -33,7 +34,7 @@ class Address {
   final double? lng;
   final bool isDefault;
 
-  String get oneLine => [addressLine, city, pincode].where((s) => s.isNotEmpty).join(', ');
+  String get oneLine => (usesAreas ? [addressLine, pincode, city] : [addressLine, city, pincode]).where((s) => s.isNotEmpty).join(', ');
 
   factory Address.fromJson(Map<String, dynamic> json) => Address(
         id: json['id'] as String,

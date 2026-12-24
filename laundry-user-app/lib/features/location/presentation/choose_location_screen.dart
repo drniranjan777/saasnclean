@@ -6,10 +6,12 @@ import 'package:go_router/go_router.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/format.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../data/location_models.dart';
 import '../data/location_repository.dart';
+import 'area_field.dart';
 import '../../../core/theme/brand_text.dart';
 
 /// "Choose Your location" from the designs: pin code, or the phone's current location.
@@ -22,6 +24,7 @@ class ChooseLocationScreen extends ConsumerStatefulWidget {
 
 class _ChooseLocationScreenState extends ConsumerState<ChooseLocationScreen> {
   final _pincode = TextEditingController();
+  late String _city = ref.read(serviceAreaProvider)?.city ?? '';
   String? _error;
   PincodeCheck? _notServed;
   bool _checking = false;
@@ -97,8 +100,21 @@ class _ChooseLocationScreenState extends ConsumerState<ChooseLocationScreen> {
             Text('Select a Pickup location to See Order Availability and Pickup option',
                 textAlign: TextAlign.center, style: text.bodyLarge?.copyWith(color: AppColors.textMuted, height: 1.4)),
             const SizedBox(height: 48),
-            Text('Indian Pin Code', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w500)),
+            Text(usesAreas ? 'Your area' : 'Indian Pin Code', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w500)),
             const SizedBox(height: 10),
+            if (usesAreas)
+              AreaField(
+                area: _pincode.text,
+                city: _city,
+                error: _error,
+                onPicked: (a) => setState(() {
+                  _pincode.text = a.pincode;
+                  _city = a.city ?? '';
+                  _error = null;
+                  _notServed = null;
+                }),
+              )
+            else
             TextField(
               controller: _pincode,
               keyboardType: TextInputType.number,
@@ -120,6 +136,7 @@ class _ChooseLocationScreenState extends ConsumerState<ChooseLocationScreen> {
             ],
             const SizedBox(height: 28),
             PrimaryButton(label: 'Apply', loading: _checking && !_locating, onPressed: _locating ? null : _apply),
+            if (!usesAreas) ...[
             const SizedBox(height: 14),
             Text('Or', textAlign: TextAlign.center, style: text.bodyLarge?.copyWith(color: AppColors.textMuted)),
             const SizedBox(height: 14),
@@ -129,6 +146,7 @@ class _ChooseLocationScreenState extends ConsumerState<ChooseLocationScreen> {
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))
                   : const Text('Use my Current location'),
             ),
+            ],
           ],
         ),
       ),
@@ -158,7 +176,7 @@ class _NotServedCard extends StatelessWidget {
               children: [
                 Text("We're not in ${check.pincode} yet", style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 4),
-                Text(check.message ?? 'We are expanding soon. Try another pin code.',
+                Text(check.message ?? 'We are expanding soon. Try another ${usesAreas ? 'area' : 'pin code'}.',
                     style: text.bodyMedium?.copyWith(color: AppColors.textMuted)),
               ],
             ),

@@ -7,6 +7,7 @@ const { sendSuccess, sendError } = require('../utils/response');
 const { isUuid } = require('../utils/location-scope');
 const { generateOrderNumber } = require('../utils/helpers');
 const { findLocationByPincode } = require('../services/location.service');
+const { PLACE } = require('../utils/place');
 const { getSettings, listDates, listSlots, assertBookable, addDays, isDay } = require('../services/pickup-availability.service');
 const { ruleFor, summarise, describe } = require('../services/delivery-charge.service');
 const { memberBenefits } = require('../services/subscription.service');
@@ -105,7 +106,7 @@ const getQuote = async (req, res, next) => {
   try {
     const { address, location } = await addressAndStore(req, req.body.addressId);
     if (!address) return sendError(res, 404, 'Address not found');
-    if (!location) return sendError(res, 400, 'We don\'t pick up from this pincode yet');
+    if (!location) return sendError(res, 400, `We don't pick up from this ${PLACE.one} yet`);
     const rule = await ruleFor(location.id);
     const membership = await memberBenefits(req.user.id);
     const r = summarise(rule);
@@ -181,7 +182,7 @@ const createPickup = async (req, res, next) => {
 
     const { address, location } = await addressAndStore(req, addressId, t);
     if (!address) return fail(404, 'Address not found');
-    if (!location) return fail(400, 'We don\'t pick up from this pincode yet');
+    if (!location) return fail(400, `We don't pick up from this ${PLACE.one} yet`);
     if (location.pickupEnabled === false) return fail(400, `${location.name} isn't taking pickups right now`);
 
     let timeSlot;

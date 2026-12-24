@@ -2,14 +2,18 @@
  * Twilio Verify over its REST API (no SDK). Twilio generates, sends, expires and rate-limits the codes; we
  * never see or store them. Set the Verify service's code length to 4 to match the apps' 4-box OTP screen.
  */
+const { IN_INDIA } = require('../config/store-country');
+const { DIAL, normalisePhone } = require('../utils/phone');
+
 const VERIFY_API = 'https://verify.twilio.com/v2';
 
 const twilioError = (statusCode, message, code) => Object.assign(new Error(message), { statusCode, providerCode: code });
 
-/** +91XXXXXXXXXX from a 10-digit Indian number (or any number already in + form) */
-const toE164 = (phone, defaultCountryCode = '+91') => {
+/** +91XXXXXXXXXX from a 10-digit Indian number, +971XXXXXXXXX from a UAE one (or any number already in + form) */
+const toE164 = (phone, defaultCountryCode = DIAL) => {
   const raw = String(phone || '').trim();
   if (raw.startsWith('+')) return `+${raw.replace(/\D/g, '')}`;
+  if (!IN_INDIA) return `+${String(defaultCountryCode || DIAL).replace(/\D/g, '')}${normalisePhone(raw)}`;
   const digits = raw.replace(/\D/g, '');
   const cc = String(defaultCountryCode || '+91').replace(/\D/g, '');
   if (digits.length === 10) return `+${cc}${digits}`;

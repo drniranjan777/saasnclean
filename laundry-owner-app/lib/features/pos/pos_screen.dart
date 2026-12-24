@@ -547,7 +547,7 @@ class _Review extends ConsumerWidget {
           KeyValue('Subtotal', rupees(fromPaise(totals.subtotal), exact: true)),
           if (totals.discount > 0) KeyValue(b.percent ? 'Discount (${b.discount}%)' : 'Discount', '− ${rupees(fromPaise(totals.discount), exact: true)}', color: AppColors.green),
           if (totals.tax > 0)
-            KeyValue('GST (${totals.rate == totals.rate.roundToDouble() ? totals.rate.toInt() : totals.rate}%${totals.inclusive ? ', included' : ''})', rupees(fromPaise(totals.tax), exact: true)),
+            KeyValue('${storeTax.name} (${totals.rate == totals.rate.roundToDouble() ? totals.rate.toInt() : totals.rate}%${totals.inclusive ? ', included' : ''})', rupees(fromPaise(totals.tax), exact: true)),
           if (totals.roundOff != 0) KeyValue('Round off', rupees(fromPaise(totals.roundOff), exact: true)),
           const Divider(),
           KeyValue('Total', rupees(fromPaise(totals.total), exact: true), bold: true),

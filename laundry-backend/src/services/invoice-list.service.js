@@ -1,4 +1,5 @@
 const { UTC_OFFSET } = require('../config/store-time');
+const { searchDigits } = require('../utils/phone');
 const { QueryTypes } = require('sequelize');
 const { sequelize } = require('../config/db');
 const { scopedLocationId } = require('../utils/location-scope');
@@ -68,7 +69,7 @@ const filtersOf = (req) => {
     const digits = term.replace(/\D/g, '');
     if (digits.length >= 3 && /^[+\d\s()-]+$/.test(term)) {
       any.push(`regexp_replace(${CUSTOMER_PHONE}, '[^0-9]', '', 'g') LIKE :phone`);
-      values.phone = `%${digits.slice(-10)}%`;
+      values.phone = `%${searchDigits(term)}%`;
     }
     sql.push(`(${any.join(' OR ')})`);
   }

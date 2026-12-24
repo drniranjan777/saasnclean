@@ -1,7 +1,9 @@
 const crypto = require('crypto');
 const env = require('../config/env');
 const logger = require('../utils/logger');
-const { activeTwilio, activeBulkSms } = require('./integration.service');
+const { activeTwilio, activeBulkSms, activeInfobip, PAID_SMS, SMS_LABELS } = require('./integration.service');
+const infobip = require('./infobip.service');
+const { toE164 } = require('../utils/phone');
 const twilio = require('./twilio.service');
 const bulkSms = require('./yourbulksms.service');
 const otpSettings = require('./otp-settings.service');
@@ -11,7 +13,7 @@ const otpSettings = require('./otp-settings.service');
  * stored as a keyed hash marked 'static:', and stops working as soon as the static OTP is switched off. With
  * Twilio Verify enabled, Twilio sends and checks the code and the database only marks that a verification is
  * pending. Otherwise a 4-digit code is generated here and stored only as a keyed hash: YourBulkSMS delivers it
- * through the DLT template when configured (OTP & SMS page, or .env as a fallback), and in development without a
+ * through the DLT template when configured (OTP & SMS page, or .env as a fallback), Infobip outside India, and in development without a
  * provider it is written to the server log. In production without a provider, sending fails loudly.
  */
 const PROVIDER_MARK = 'provider:twilio';
@@ -37,7 +39,7 @@ const maskPhone = (phone) => {
 };
 
 /**
- * Paid-SMS budget: refuse to send once the hourly or daily number of YourBulkSMS OTPs is reached, so scripted
+ * Paid-SMS budget: refuse to send once the hourly or daily number of paid OTP SMS is reached, so scripted
  * sign-up attempts can't drain the balance (and lock out real customers) unnoticed. Counts successful sends
  * recorded in auth_audit_logs (indexed by created_at), so it holds across restarts and server instances.
  */
@@ -48,7 +50,7 @@ const assertWithinSmsBudget = async () => {
   const limits = [['hour', 60 * 60 * 1000, hourly], ['day', 24 * 60 * 60 * 1000, daily]];
   for (const [label, ms, limit] of limits) {
     if (!(limit > 0)) continue;
-    const used = await AuthAuditLog.count({ where: { action: 'otp_send', outcome: 'sent', provider: 'bulksms', created_at: { [Op.gte]: new Date(Date.now() - ms) } } });
+    const used = await AuthAuditLog.count({ where: { action: 'otp_send', outcome: 'sent', provider: PAID_SMS, created_at: { [Op.gte]: new Date(Date.now() - ms) } } });
     if (used >= limit) {
       logger.error(`OTP SMS budget reached: ${used} sent in the last ${label} (limit ${limit}; Super Admin → OTP & SMS → SMS limits). Check for abuse before raising it.`);
       throw Object.assign(new Error('OTP service is busy right now. Please try again later.'), { statusCode: 503 });
@@ -73,30 +75,33 @@ const dispatchOtp = async (phone) => {
     return { provider: 'twilio', storedValue: PROVIDER_MARK };
   }
   const otp = generateOtp();
+  // YourBulkSMS in India, Infobip elsewhere
   const bulk = activeBulkSms();
-  if (bulk) {
+  const abroad = activeInfobip();
+  if (bulk || abroad) {
+    const name = SMS_LABELS[PAID_SMS];
     await assertWithinSmsBudget();
     try {
-      const { messageId, recognised, raw } = await bulkSms.sendOtp(bulk, phone, otp);
-      if (recognised) logger.info(`OTP sent via YourBulkSMS to ${maskPhone(phone)}${messageId ? ` (id ${messageId})` : ''}`);
+      const { messageId, recognised, raw } = await (bulk ? bulkSms.sendOtp(bulk, phone, otp) : infobip.sendOtp(abroad, toE164(phone), otp));
+      if (recognised) logger.info(`OTP sent via ${name} to ${maskPhone(phone)}${messageId ? ` (id ${messageId})` : ''}`);
       // The success reply isn't documented: keep its shape in the log so it can be confirmed
-      else logger.warn(`OTP to ${maskPhone(phone)} accepted by YourBulkSMS with an unrecognised reply: ${raw || '(empty)'}`);
+      else logger.warn(`OTP to ${maskPhone(phone)} accepted by ${name} with an unrecognised reply: ${raw || '(empty)'}`);
     } catch (error) {
       if (!error.timedOut) {
-        logger.error(`YourBulkSMS OTP to ${maskPhone(phone)} failed: ${error.providerDetail || error.message}`);
+        logger.error(`${name} OTP to ${maskPhone(phone)} failed: ${error.providerDetail || error.message}`);
         throw error;
       }
       // No reply in time: the SMS may still arrive, so keep its hash usable (the customer can resend after the cooldown)
-      logger.warn(`YourBulkSMS OTP to ${maskPhone(phone)} may not have been sent: ${error.providerDetail}`);
+      logger.warn(`${name} OTP to ${maskPhone(phone)} may not have been sent: ${error.providerDetail}`);
     }
-    return { provider: 'bulksms', storedValue: hashOtp(phone, otp) };
+    return { provider: PAID_SMS, storedValue: hashOtp(phone, otp) };
   }
   if (env.NODE_ENV !== 'production') {
     // Development only: the code is shown in the server log instead of being sent
     logger.info(`[DEV] OTP for ${phone}: ${otp}`);
     return { provider: 'console', storedValue: hashOtp(phone, otp) };
   }
-  logger.error('OTP requested but no SMS provider is enabled (Super Admin → OTP & SMS → Twilio or YourBulkSMS)');
+  logger.error('OTP requested but no SMS provider is enabled (Super Admin → OTP & SMS)');
   throw Object.assign(new Error('OTP service is not available right now. Please try again later.'), { statusCode: 503 });
 };
 

@@ -2,6 +2,7 @@ const { sendSuccess, sendError } = require('../utils/response');
 const ServiceablePincode = require('../models/serviceable-pincode.model');
 const { findLocationByPincode } = require('../services/location.service');
 const { Op } = require('sequelize');
+const { REGIONS } = require('../config/store-country');
 
 /**
  * POST /api/v1/location/check-pincode
@@ -63,7 +64,7 @@ const checkCoordinates = async (req, res, next) => {
       isServiceable: false,
       lat,
       lng,
-      message: 'Geocoding integration pending. Please enter pincode manually.',
+      message: 'Geocoding integration pending. ' + `Please ${REGIONS ? 'choose your area' : 'enter pincode manually'}.`,
     });
   } catch (error) {
     next(error);
@@ -82,7 +83,7 @@ const getServiceableAreas = async (req, res, next) => {
     if (city) where.city = city;
     if (search) {
       where[Op.or] = [
-        { pincode: { [Op.like]: `${search}%` } },
+        { pincode: REGIONS ? { [Op.iLike]: `%${search}%` } : { [Op.like]: `${search}%` } },
         { area: { [Op.iLike]: `%${search}%` } },
         { city: { [Op.iLike]: `%${search}%` } },
       ];

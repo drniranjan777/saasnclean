@@ -9,7 +9,11 @@ import { createElement, Fragment } from 'react';
 const SUPER = window.location.pathname.startsWith('/superadmin');
 const LANGUAGE_KEY = 'admin_language';
 const COUNTRY_KEY = SUPER ? 'superadmin_country' : 'admin_country';
-const INDIA = { code: 'IN', currency: 'INR', symbol: '₹', arabic: false, timeZone: 'Asia/Kolkata', utcOffset: '+05:30' };
+const INDIA = {
+  code: 'IN', currency: 'INR', symbol: '₹', arabic: false, timeZone: 'Asia/Kolkata', utcOffset: '+05:30',
+  // Phone numbers, tax and places (laundry-backend/src/config/countries.js); regions: a country without pincodes
+  phone: { dial: '91', digits: 10, mobile: '[6-9]\\d{9}', groups: [5, 5] }, tax: { name: 'GST', id: 'GSTIN', rate: 18, split: true }, regions: null,
+};
 
 const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const write = (key, value) => { try { localStorage.setItem(key, value); } catch { /* storage may be blocked */ } };
@@ -34,7 +38,9 @@ export const setLanguage = (language) => { write(LANGUAGE_KEY, language); window
 export const learnCountry = (c) => {
   if (!c?.code) return;
   const next = { code: c.code, currency: c.currency, symbol: c.symbol, arabic: !!c.arabic, timeZone: c.timeZone, utcOffset: c.utcOffset };
-  const stale = ['code', 'symbol', 'timeZone', 'utcOffset'].some((k) => next[k] !== country[k]);
+  for (const k of ['phone', 'tax', 'regions']) next[k] = c[k] || INDIA[k]; // a server from before these is an Indian one
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const stale = ['code', 'symbol', 'timeZone', 'utcOffset', 'phone', 'tax', 'regions'].some((k) => !same(next[k], country[k]));
   const value = JSON.stringify(next);
   const known = read(COUNTRY_KEY) === value;
   write(COUNTRY_KEY, value);
@@ -53,7 +59,19 @@ export const loadLanguage = async () => {
   if (isArabic) words = (await import('virtual:arabic')).default;
 };
 
-const money = (text) => (country.symbol === '₹' || !text.includes('₹') ? text : text.split('₹').join(country.symbol));
+// Texts are written with ₹, GST and GSTIN; a store elsewhere reads its own currency and tax (VAT and TRN in the UAE)
+const { tax } = country;
+const TAX_WORDS = tax.name === 'GST' ? null
+  : isArabic ? [[/(ضريبة )?\bGST\b/g, 'ضريبة القيمة المضافة'], [/\bGSTIN\b/g, `رقم التسجيل الضريبي (${tax.id})`]]
+    : [[/\bGST\b/g, tax.name], [/\bGSTIN\b/g, tax.id]];
+const taxWords = (text) => (TAX_WORDS && text.includes('GST') ? TAX_WORDS.reduce((t, [from, to]) => t.replace(from, to), text) : text);
+const money = (text) => taxWords(country.symbol === '₹' || !text.includes('₹') ? text : text.split('₹').join(country.symbol));
+/** A server's text as it is in the dictionary: with ₹ and GST again */
+const asWritten = (text) => {
+  let out = country.symbol === '₹' ? text : text.split(country.symbol).join('₹');
+  if (TAX_WORDS) out = out.replace(new RegExp(`\\b${tax.name}\\b`, 'g'), 'GST').replace(new RegExp(`\\b${tax.id}\\b`, 'g'), 'GSTIN');
+  return out;
+};
 const lookup = (text) => {
   if (!words) return text;
   const known = text.trim();
@@ -76,9 +94,10 @@ export const _tx = (text, values) => {
 };
 
 /** A message made by the server: a known one, or one that fits a known text with values in it ("Order {0} billed") */
-export const tServer = (message) => {
-  if (!words || typeof message !== 'string' || !message) return message;
-  if (Object.hasOwn(words, message.trim())) return lookup(message);
+export const tServer = (said) => {
+  if (!words || typeof said !== 'string' || !said) return said;
+  const message = asWritten(said);
+  if (Object.hasOwn(words, message.trim())) return money(lookup(message));
   if (!patterns) {
     const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     patterns = Object.keys(words).filter((k) => /\{\d+\}/.test(k) && k.replace(/\{\d+\}/g, '').trim().length > 5)
@@ -89,11 +108,11 @@ export const tServer = (message) => {
     const m = message.match(p.re);
     if (m) {
       const values = [];
-      p.order.forEach((n, i) => { values[n] = tServer(m[i + 1]); }); // a value may be a known text itself
+      p.order.forEach((n, i) => { values[n] = money(tServer(m[i + 1])); }); // a value may be a known text itself
       return money(p.arabic).replace(/\{(\d+)\}/g, (x, i) => values[i] ?? '');
     }
   }
-  return message;
+  return said;
 };
 
 // one, two, 3 to 10, more (and 0)
@@ -125,7 +144,8 @@ export const tReport = (value, key) => {
     if (period && (period[1] || period[3])) return periodLabel(period);
     if (REPORT_TEXT.has(key) || key === 'notes') return tServer(value);
     // A cell such as a status or "Walk-in"; codes (lower case) and ids stay
-    return /^[A-Z]/.test(value) && Object.hasOwn(words, value) && !['key', 'id', 'type'].includes(key) ? lookup(value) : value;
+    const written = asWritten(value);
+    return /^[A-Z]/.test(value) && Object.hasOwn(words, written) && !['key', 'id', 'type'].includes(key) ? money(lookup(written)) : value;
   }
   if (Array.isArray(value)) return value.map((v) => tReport(v, key));
   if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, tReport(v, k)]));

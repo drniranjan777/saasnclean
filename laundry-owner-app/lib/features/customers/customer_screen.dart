@@ -85,7 +85,7 @@ class CustomerScreen extends ConsumerWidget {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(str(a['fullName']), style: context.text.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
-                    Text([str(a['addressLine']), '${str(a['city'])} ${str(a['pincode'])}'.trim()].where((x) => x.isNotEmpty).join(', '),
+                    Text([str(a['addressLine']), (usesAreas ? '${str(a['pincode'])} ${str(a['city'])}' : '${str(a['city'])} ${str(a['pincode'])}').trim()].where((x) => x.isNotEmpty).join(', '),
                         style: context.text.bodySmall?.copyWith(color: AppColors.muted)),
                   ]),
                 ),
@@ -148,7 +148,7 @@ class _Hero extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: FilledButton.icon(
-                  style: button, onPressed: () => openLink(context, 'https://wa.me/91$phone'), icon: const Icon(Icons.chat_rounded, size: 18), label: const FittedBox(child: Text('WhatsApp'))),
+                  style: button, onPressed: () => openLink(context, 'https://wa.me/${waNumber(phone)}'), icon: const Icon(Icons.chat_rounded, size: 18), label: const FittedBox(child: Text('WhatsApp'))),
             ),
           ]),
         ],

@@ -561,7 +561,7 @@ class _BillCard extends StatelessWidget {
           KeyValueRow('Item total', rupees(order.subtotal)),
           if (!order.isStoreOrder) KeyValueRow('Pickup & delivery', order.deliveryFee == 0 ? 'Free' : rupees(order.deliveryFee)),
           if (order.discount > 0) KeyValueRow('Discount', '- ${rupees(order.discount)}', valueColor: green),
-          if (order.gstAmount > 0) KeyValueRow('GST', rupees(order.gstAmount)),
+          if (order.gstAmount > 0) KeyValueRow(taxName, rupees(order.gstAmount)),
           const Divider(height: 18),
           KeyValueRow('Total', rupees(order.total), bold: true),
           // Part payments (an advance at the store, or a balance after the clothes were re-counted)

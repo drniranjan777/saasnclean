@@ -175,8 +175,8 @@ Next:
  3. In laundry-directory:  node client.js add ${code} "${env.APP_NAME}" ${env.PUBLIC_BASE_URL}/api/v1
  4. Super Admin: set the SMS provider (until then customers get no OTP); under Store subscription set the Monthly and
     Yearly prices and your Razorpay keys, so the owner can renew. The 7-day trial has started
- 5. Owner, in the panel or the owner app: check the sample PRICES, add the pincodes served, the store's address,
-    GST, the app pages (terms, privacy, about) and the payment gateway keys`);
+ 5. Owner, in the panel or the owner app: check the sample PRICES, add the pincodes (in the UAE: areas) served, the
+    store's address, GST or VAT, the app pages (terms, privacy, about) and the payment gateway keys`);
 };
 
 if (require.main === module) {

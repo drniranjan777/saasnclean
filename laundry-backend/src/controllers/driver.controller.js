@@ -26,7 +26,7 @@ const { recordPayment, paymentSummary } = require('../services/payment-ledger.se
 // ========== ADMIN: DELIVERY BOY MANAGEMENT ==========
 
 // Delivery boys sign in to the driver app with an OTP to this number, so it must be a valid Indian mobile
-const isMobile = (phone) => /^[6-9]\d{9}$/.test(phone);
+const { isMobile, MOBILE_NEEDED } = require('../utils/phone');
 const isEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 // '' or missing email = none (email + password is only for the older login)
 const cleanEmail = (email) => (typeof email === 'string' && email.trim() ? email.trim() : null);
@@ -55,7 +55,7 @@ const createDeliveryBoy = async (req, res, next) => {
     if (!name || !req.body.phone) {
       return sendError(res, 422, 'Name and phone are required');
     }
-    if (!isMobile(phone)) return sendError(res, 422, 'Enter a valid 10-digit mobile number');
+    if (!isMobile(phone)) return sendError(res, 422, MOBILE_NEEDED);
     if (email && !isEmail(email)) return sendError(res, 422, 'Enter a valid email or leave it blank');
 
     const location = await pickDriverLocation(req, locationId);
@@ -136,7 +136,7 @@ const updateDeliveryBoy = async (req, res, next) => {
     const { name, password, isActive, locationId } = req.body;
     const phone = req.body.phone ? authService.normalisePhone(req.body.phone) : undefined;
     const email = req.body.email === undefined ? undefined : cleanEmail(req.body.email);
-    if (phone !== undefined && !isMobile(phone)) return sendError(res, 422, 'Enter a valid 10-digit mobile number');
+    if (phone !== undefined && !isMobile(phone)) return sendError(res, 422, MOBILE_NEEDED);
     if (email && !isEmail(email)) return sendError(res, 422, 'Enter a valid email or leave it blank');
     const conflict = await accountConflict({ phone, email, exceptId: driver.id });
     if (conflict) return sendError(res, 409, conflict);

@@ -1,24 +1,14 @@
-import { ltr } from '../../i18n';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { TbSearch, TbUserPlus } from 'react-icons/tb';
 import api from '../../api/axios';
 import { initials } from '../orders/helpers';
+import { MOBILE_NEEDED, PHONE_DIGITS, allDigits, formatPhone, isCounterPhone, lastDigits, maskPhone, phoneDigits } from '../../utils/phone';
 import { FOCUS, INPUT, Kbd, countOf } from './billParts';
 
 const MIN_CHARS = 3;
 const NOBODY = { name: '', phone: '', userId: null, source: null };
 
-/** The digits of a phone number, without +91 or a leading 0 */
-const allDigits = (text) => {
-  const d = String(text || '').replace(/\D/g, '');
-  return /^(91\d{10}|0\d{10})$/.test(d) ? d.slice(-10) : d;
-};
-
-/** What may stay in the phone box: digits, at most 10; a pasted +91… or 0… number loses its prefix */
-export const phoneDigits = (text) => allDigits(text).slice(0, 10);
-const complete = (c) => Boolean(c.name.trim()) && /^\d{10}$/.test(c.phone);
-const spaced = (phone) => ltr(`+91 ${phone.slice(0, 5)} ${phone.slice(5)}`);
-const masked = (phone) => ltr(`+91 ••••• ${phone.slice(5)}`);
+const complete = (c) => Boolean(c.name.trim()) && isCounterPhone(c.phone);
 
 /**
  * Whose bill it is. Without a customer: a search box over app customers and earlier walk-ins; a new number or name
@@ -109,8 +99,8 @@ const CustomerBox = forwardRef(function CustomerBox({ customer, storeId, onChang
     else { setQuery(''); openForm(next.name ? 'phone' : 'name'); } // an app customer who never gave a name
   };
   const number = /^\+?[\d\s-]+$/.test(q) ? allDigits(q) : null; // digits only: a phone number, finished or not
-  const typedPhone = number?.length === 10 ? number : '';
-  const tooLong = number?.length > 10; // whose digit is the extra one? Not for us to guess
+  const typedPhone = number?.length === PHONE_DIGITS ? number : '';
+  const tooLong = number?.length > PHONE_DIGITS; // whose digit is the extra one? Not for us to guess
   /** Someone who isn't in the list: what was typed is the phone number or the name */
   const startNew = () => {
     if (!q || tooLong) return;
@@ -159,7 +149,7 @@ const CustomerBox = forwardRef(function CustomerBox({ customer, storeId, onChang
     if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.target.tagName === 'BUTTON') return;
     e.preventDefault();
     if (!customer.name.trim()) nameRef.current?.focus();
-    else if (customer.phone.length !== 10) phoneRef.current?.focus();
+    else if (!isCounterPhone(customer.phone)) phoneRef.current?.focus();
     else finish();
   };
 
@@ -173,11 +163,11 @@ const CustomerBox = forwardRef(function CustomerBox({ customer, storeId, onChang
             <button
               type="button"
               onClick={() => setShown(s => !s)}
-              aria-label={shown ? `Phone ${spaced(customer.phone)}. Hide the number` : `Phone ending in ${customer.phone.slice(5)}. Show the number`}
+              aria-label={shown ? `Phone ${formatPhone(customer.phone)}. Hide the number` : `Phone ending in ${lastDigits(customer.phone)}. Show the number`}
               title={shown ? 'Hide the number' : 'Show the number'}
               className={`rounded tabular-nums ${FOCUS}`}
             >
-              {shown ? spaced(customer.phone) : masked(customer.phone)}
+              {shown ? formatPhone(customer.phone) : maskPhone(customer.phone)}
             </button>
             {customer.source === 'app' && <span className="px-1.5 py-0.5 rounded-full bg-white/80 text-primary-dark text-xs font-semibold whitespace-nowrap">App customer</span>}
           </p>
@@ -188,7 +178,8 @@ const CustomerBox = forwardRef(function CustomerBox({ customer, storeId, onChang
   }
 
   if (view === 'form') {
-    const short = customer.phone.length > 0 && customer.phone.length < 10;
+    const short = customer.phone.length > 0 && customer.phone.length < PHONE_DIGITS;
+    const wrong = customer.phone.length === PHONE_DIGITS && !isCounterPhone(customer.phone);
     return (
       <div role="group" aria-label="Customer" onKeyDown={onFormKey} className="px-3 py-2.5 rounded-xl bg-[#E4F7F3]">
         <div className="flex flex-wrap items-end gap-2">
@@ -204,13 +195,13 @@ const CustomerBox = forwardRef(function CustomerBox({ customer, storeId, onChang
             />
           </label>
           <label className="flex-1 min-w-[8rem] text-xs font-semibold text-slate-700">
-            Phone (10 digits)
+            {`Phone (${PHONE_DIGITS} digits)`}
             <input
               ref={phoneRef}
               value={customer.phone}
               inputMode="numeric"
               autoComplete="off"
-              aria-describedby={short ? 'pos-phone-hint' : undefined}
+              aria-describedby={short || wrong ? 'pos-phone-hint' : undefined}
               // Another number is another person: the link to the app account goes with the old one
               onChange={(e) => onChange({ ...customer, phone: phoneDigits(e.target.value), userId: null, source: null })}
               className={`mt-1 w-full h-10 px-3 text-sm font-normal tabular-nums ${INPUT}`}
@@ -220,7 +211,8 @@ const CustomerBox = forwardRef(function CustomerBox({ customer, storeId, onChang
         </div>
         <div className="mt-1.5 flex items-center gap-3 text-xs">
           <button type="button" onClick={openSearch} className={`font-medium text-primary-dark hover:underline rounded ${FOCUS}`}>Search again</button>
-          {short && <span id="pos-phone-hint" className="text-slate-700">{countOf(10 - customer.phone.length, 'digit')} to go</span>}
+          {short && <span id="pos-phone-hint" className="text-slate-700">{countOf(PHONE_DIGITS - customer.phone.length, 'digit')} to go</span>}
+          {wrong && <span id="pos-phone-hint" className="text-amber-800">{MOBILE_NEEDED}</span>}
         </div>
       </div>
     );
@@ -253,7 +245,7 @@ const CustomerBox = forwardRef(function CustomerBox({ customer, storeId, onChang
         {showPanel && (
           <div className="absolute z-20 left-0 right-0 top-full mt-1 max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg py-1">
             {!rows.length && (
-              <p role="status" className="px-3.5 pt-2 pb-1 text-sm text-slate-600">{tooLong ? `A phone number has 10 digits; this one has ${number.length}.` : fresh.failed ? 'The customer list could not be searched. You can still add them here.' : 'No customer found.'}</p>
+              <p role="status" className="px-3.5 pt-2 pb-1 text-sm text-slate-600">{tooLong ? `A phone number has ${PHONE_DIGITS} digits; this one has ${number.length}.` : fresh.failed ? 'The customer list could not be searched. You can still add them here.' : 'No customer found.'}</p>
             )}
             <ul id="pos-customers" role="listbox" aria-label="Customers found">
               {rows.map((row, i) => (

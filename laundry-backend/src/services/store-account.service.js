@@ -3,6 +3,7 @@ const { sequelize } = require('../config/db');
 const { StoreAccount, StorePlan, StorePlanPayment } = require('../models/store-account.model');
 const { countryOf, symbolOf, COUNTRIES } = require('../config/countries');
 const { TIME_ZONE, UTC_OFFSET } = require('../config/store-time');
+const { PHONE, TAX, REGIONS } = require('../config/store-country');
 const paymentService = require('./payment.service');
 const integrations = require('./integration.service');
 const logger = require('../utils/logger');
@@ -76,9 +77,13 @@ const statusOf = (account, now = Date.now()) => {
 
 const isLocked = async () => statusOf(await readAccount()).locked;
 
+// Phone numbers, tax and places follow STORE_COUNTRY, like the clock
+const STORE_RULES = { phone: PHONE, tax: TAX, regions: REGIONS };
 const countryView = (account) => {
   const c = countryOf(account.country);
-  return { code: account.country, name: c.name, currency: c.currency, symbol: c.symbol, locale: c.locale, arabic: !!account.arabicEnabled, timeZone: TIME_ZONE, utcOffset: UTC_OFFSET };
+  return {
+    code: account.country, name: c.name, currency: c.currency, symbol: c.symbol, locale: c.locale, arabic: !!account.arabicEnabled, timeZone: TIME_ZONE, utcOffset: UTC_OFFSET, ...STORE_RULES,
+  };
 };
 
 /** Locked row for a change (made on first use) */

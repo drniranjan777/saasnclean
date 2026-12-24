@@ -81,13 +81,25 @@ Future<void> editStore(BuildContext context, WidgetRef ref, [Map<String, dynamic
           _CodeField(label: 'Invoice prefix', hint: f['code']!.isEmpty ? 'Same as code' : f['code'], initial: f['invoicePrefix']!, helper: 'Bills: $prefix-00001', onChanged: (v) => set(() => f['invoicePrefix'] = v)),
         ]),
         field('addressLine', 'Address', hint: 'Shop no., street, landmark'),
-        FieldRow([field('city', 'City'), field('state', 'State')]),
-        FieldRow([field('pincode', 'Pincode', kind: FieldKind.integer, max: 6), _phone(f['phone']!, (v) => f['phone'] = v)]),
+        if (usesAreas) ...[
+          field('pincode', 'Area', hint: 'Al Barsha', max: 60),
+          AppDropdown<String>(
+            label: 'Emirate',
+            hint: 'Choose the emirate',
+            value: f['city'],
+            options: {if (f['city']!.isNotEmpty) f['city']!: f['city']!, for (final r in storeRegions) r: r},
+            onChanged: (v) => set(() => f['city'] = f['state'] = v ?? ''),
+          ),
+          _phone(f['phone']!, (v) => f['phone'] = v),
+        ] else ...[
+          FieldRow([field('city', 'City'), field('state', 'State')]),
+          FieldRow([field('pincode', 'Pincode', kind: FieldKind.integer, max: 6), _phone(f['phone']!, (v) => f['phone'] = v)]),
+        ],
         field('email', 'Email', kind: FieldKind.email),
-        field('gstin', 'GSTIN', max: 15, caps: true, helper: 'Blank uses the GSTIN in GST settings'),
+        field('gstin', storeTax.id, kind: storeTax.idDigits > 0 ? FieldKind.integer : FieldKind.text, max: 15, caps: true, helper: taxText('Blank uses the GSTIN in GST settings')),
         AppField(label: 'Place in the list', kind: FieldKind.integer, maxLength: 4, initial: order, onChanged: (v) => order = v),
         SwitchRow(title: 'Active', subtitle: 'Takes orders, and its staff can sign in', value: on, onChanged: (v) => set(() => on = v)),
-        const Banner2('Online orders come to a store by pincode. Give this store its pincodes on the Pincodes page.', tone: Tone.blue),
+        Banner2(usesAreas ? 'Online orders come to a store by area. Give this store its areas on the Areas page.' : 'Online orders come to a store by pincode. Give this store its pincodes on the Pincodes page.', tone: Tone.blue),
       ];
     },
     problem: () {
@@ -120,7 +132,7 @@ Future<void> editManager(BuildContext context, WidgetRef ref,
     fields: (c, set) => [
       AppField(label: 'Name', initial: name, onChanged: (v) => name = v),
       AppField(label: 'Email (to sign in)', kind: FieldKind.email, initial: email, onChanged: (v) => email = v),
-      AppField(label: 'Phone', kind: FieldKind.phone, prefix: '+91 ', initial: phone, onChanged: (v) => phone = v),
+      AppField(label: 'Phone', kind: FieldKind.phone, prefix: phonePrefix, initial: phone, onChanged: (v) => phone = v),
       Labeled(
         m == null ? 'Password' : 'New password',
         TextFormField(
@@ -150,7 +162,7 @@ Future<void> editManager(BuildContext context, WidgetRef ref,
     ],
     problem: () {
       if (name.trim().isEmpty || email.trim().isEmpty) return 'Enter the name and email';
-      if (mobileDigits(phone).isEmpty) return 'Enter a 10-digit mobile number';
+      if (mobileDigits(phone).isEmpty) return phoneNeeded('Enter a 10-digit mobile number');
       if (m == null && password.isEmpty) return 'Set a password for the new manager';
       if (password.isNotEmpty && password.length < 8) return 'The password needs at least 8 characters';
       return null;

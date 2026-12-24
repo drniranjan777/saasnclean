@@ -87,7 +87,7 @@ class AccountScreen extends ConsumerWidget {
                         const Icon(Icons.workspace_premium, size: 20, color: AppColors.primary),
                       ],
                     ]),
-                    Text('+91 ${user?.phone ?? ''}', style: text.bodyMedium?.copyWith(color: AppColors.textMuted)),
+                    Text(storePhone.label(user?.phone ?? ''), style: text.bodyMedium?.copyWith(color: AppColors.textMuted)),
                     if ((user?.email ?? '').isNotEmpty) Text(user!.email!, overflow: TextOverflow.ellipsis, style: text.bodyMedium?.copyWith(color: AppColors.textMuted)),
                   ]),
                 ),
@@ -153,7 +153,7 @@ class AccountScreen extends ConsumerWidget {
                 _MenuRow(
                   icon: Icons.location_on_outlined,
                   title: 'Service area',
-                  subtitle: area == null ? 'Not set' : '${area.pincode} · ${area.label}',
+                  subtitle: area == null ? 'Not set' : (usesAreas ? area.label : '${area.pincode} · ${area.label}'),
                   onTap: () => context.push(Routes.location),
                 ),
                 const _RowDivider(),

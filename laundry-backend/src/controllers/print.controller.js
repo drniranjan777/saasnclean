@@ -38,7 +38,7 @@ const readToken = (req, ...types) => {
   }
 };
 
-const passQuery = (req) => new URLSearchParams(Object.fromEntries(Object.entries(req.query).filter(([k]) => k === 'print'))).toString();
+const passQuery = (req) => new URLSearchParams(Object.fromEntries(Object.entries(req.query).filter(([k]) => k === 'print' || k === 'lang'))).toString();
 
 /** GET /api/v1/print/invoice/:token?size=a4|a5|80mm|58mm&print=1 */
 const invoicePage = async (req, res, next) => {
@@ -48,7 +48,7 @@ const invoicePage = async (req, res, next) => {
     const invoice = await Invoice.findByPk(payload.id);
     if (!invoice) return errorPage(res, 404, 'Invoice not found');
     const nonce = crypto.randomBytes(12).toString('base64');
-    const html = print.renderInvoiceHtml(await invoiceView(invoice), { size: req.query.size, autoPrint: req.query.print === '1', query: passQuery(req), nonce });
+    const html = print.renderInvoiceHtml(await invoiceView(invoice), { size: req.query.size, autoPrint: req.query.print === '1', query: passQuery(req), nonce, lang: req.query.lang });
     return sendPage(res, 200, html, nonce);
   } catch (error) {
     next(error);

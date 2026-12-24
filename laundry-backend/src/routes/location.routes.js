@@ -4,10 +4,14 @@ const locationController = require('../controllers/location.controller');
 const { authenticate } = require('../middlewares/auth.middleware');
 const { body, query } = require('express-validator');
 const { validate } = require('../middlewares/validation.middleware');
+const { REGIONS } = require('../config/store-country');
+
+// Without pincodes (the UAE) the area's name comes in their place
+const AREA = body('pincode').trim().notEmpty().isLength({ max: 60 }).withMessage('Choose your area');
 
 // Public - check serviceability
 router.post('/check-pincode', [
-  body('pincode')
+  REGIONS ? AREA : body('pincode')
     .trim()
     .notEmpty().withMessage('Pincode is required')
     .isLength({ min: 6, max: 6 }).withMessage('Pincode must be 6 digits')
@@ -24,7 +28,7 @@ router.get('/serviceable-areas', locationController.getServiceableAreas);
 
 // Authenticated - save user location
 router.post('/save', authenticate, [
-  body('pincode')
+  REGIONS ? AREA : body('pincode')
     .trim()
     .notEmpty().withMessage('Pincode is required')
     .isLength({ min: 6, max: 6 }).withMessage('Pincode must be 6 digits'),

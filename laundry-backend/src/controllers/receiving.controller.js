@@ -1,4 +1,5 @@
 const { Op } = require('sequelize');
+const { searchDigits } = require('../utils/phone');
 const { sequelize } = require('../config/db');
 const { Booking, BookingItem } = require('../models/booking.model');
 const BookingEvent = require('../models/booking-event.model');
@@ -56,7 +57,7 @@ const search = async (req, res, next) => {
           { orderNumber: q.replace(/^#/, '') },
           { invoiceNumber: { [Op.iLike]: q } },
           { customerName: { [Op.iLike]: `%${q}%` } },
-          ...(digits.length >= 4 ? [{ customerPhone: { [Op.like]: `%${digits.slice(-10)}%` } }] : []),
+          ...(digits.length >= 4 ? [{ customerPhone: { [Op.like]: `%${searchDigits(q)}%` } }] : []),
           ...(ids.size ? [{ id: [...ids] }] : []),
         ],
       };

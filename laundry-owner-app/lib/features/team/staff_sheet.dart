@@ -16,7 +16,7 @@ String? staffProblem({required String name, required String email, required Stri
   final n = name.trim();
   if (n.length < 2 || n.length > 100) return 'Enter a name (2 to 100 characters)';
   if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email.trim())) return 'Enter a valid email; it is their login';
-  if (!RegExp(r'^[6-9]\d{9}$').hasMatch(phone)) return 'Enter a valid 10-digit mobile number';
+  if (!isMobile(phone)) return phoneNeeded('Enter a valid 10-digit mobile number');
   if (isNew && password.isEmpty) return 'Set a password for the new account';
   if (password.isNotEmpty && password.length < 8) return 'The password needs at least 8 characters';
   if (!storeOk) return 'Choose the store they work at';
@@ -55,7 +55,7 @@ Future<void> editStaff(BuildContext context, WidgetRef ref, {Map<String, dynamic
     fields: (c, set) => [
       AppField(label: 'Name *', initial: name, maxLength: 100, onChanged: (v) => name = v),
       AppField(label: 'Email (login) *', initial: email, kind: FieldKind.email, onChanged: (v) => email = v),
-      AppField(label: 'Mobile *', initial: phone, kind: FieldKind.phone, prefix: '+91 ', onChanged: (v) => phone = v),
+      AppField(label: 'Mobile *', initial: phone, kind: FieldKind.phone, prefix: phonePrefix, onChanged: (v) => phone = v),
       PasswordField(
         label: isNew ? 'Password *' : 'New password',
         helper: isNew ? 'At least 8 characters. Share it with them in person.' : 'Leave blank to keep the current password (at least 8 characters if you change it).',

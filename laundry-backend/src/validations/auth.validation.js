@@ -1,11 +1,12 @@
 const { body } = require('express-validator');
+const { isMobileInput } = require('../utils/phone');
 
 const authValidation = {
   sendOtp: [
     body('phone')
       .trim()
       .notEmpty().withMessage('Mobile number is required')
-      .matches(/^(\+91)?[6-9]\d{9}$/).withMessage('Please enter a valid mobile number'),
+      .custom(isMobileInput).withMessage('Please enter a valid mobile number'),
     body('countryCode')
       .optional()
       .matches(/^\+\d{1,4}$/).withMessage('Invalid country code'),
@@ -14,7 +15,7 @@ const authValidation = {
     body('phone')
       .trim()
       .notEmpty().withMessage('Mobile number is required')
-      .matches(/^(\+91)?[6-9]\d{9}$/).withMessage('Please enter a valid mobile number'),
+      .custom(isMobileInput).withMessage('Please enter a valid mobile number'),
     body('otp')
       .trim()
       .notEmpty().withMessage('OTP is required')

@@ -4,6 +4,7 @@
 const { TIME_ZONE } = require('../../config/store-time');
 const { sequelize } = require('../../config/db');
 const { rupees } = require('../../utils/money');
+const { DIGITS, formatPhone } = require('../../utils/phone');
 
 /** Runs a read-only SELECT with :named replacements and returns the rows */
 const select = (sql, replacements = {}) => sequelize.query(sql, {
@@ -82,15 +83,11 @@ const CANCEL_AT = (b = 'b') => `COALESCE(`
   + `AND wt.reference_type = 'refund' AND wt.description LIKE 'Refund for cancelled order%'), `
   + `${b}.updated_at)`;
 
-/** Customer key: the last 10 digits of the account phone or the walk-in phone, else the user id */
-const CUSTOMER_KEY = (b = 'b', u = 'u') => `COALESCE(NULLIF(right(regexp_replace(COALESCE(${u}.phone, ${b}.customer_phone, ''), '\\D', '', 'g'), 10), ''), ${b}.user_id::text)`;
+/** Customer key: the last digits (10 in India) of the account phone or the walk-in phone, else the user id */
+const CUSTOMER_KEY = (b = 'b', u = 'u') => `COALESCE(NULLIF(right(regexp_replace(COALESCE(${u}.phone, ${b}.customer_phone, ''), '\\D', '', 'g'), ${DIGITS}), ''), ${b}.user_id::text)`;
 
-/** '+91 98765 43210' for a phone. Reports show phones only where the list is for contacting the customer (dues,
- *  top customers); the owner and manager already see these numbers on the Customers page. */
-const formatPhone = (phone) => {
-  const digits = String(phone || '').replace(/\D/g, '').slice(-10);
-  return digits.length === 10 ? `+91 ${digits.slice(0, 5)} ${digits.slice(5)}` : (phone || '');
-};
+// formatPhone: reports show phones only where the list is for contacting the customer (dues, top customers); the owner
+// and manager already see these numbers on the Customers page.
 
 /** Caps a table's rows so a huge range can't build a huge page; the table says when rows were left out */
 const ROW_CAP = 5000;

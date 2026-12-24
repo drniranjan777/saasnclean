@@ -6,6 +6,7 @@
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
 const { v4: uuid } = require('uuid');
 const { sequelize } = require('../src/config/db');
+const { TAX } = require('../src/config/store-country');
 
 const SLOTS = [['08:00', '10:00', '08:00 AM - 10:00 AM'], ['10:00', '12:00', '10:00 AM - 12:00 PM'], ['12:00', '14:00', '12:00 PM - 02:00 PM'], ['18:00', '21:00', '06:00 PM - 09:00 PM']];
 const CATALOGUE = [
@@ -29,7 +30,7 @@ const main = () => sequelize.transaction(async (transaction) => {
   }
   // GST stays off until the owner puts in the GSTIN and switches it on (the table's own default is on, at 18%)
   if (await empty('gst_settings')) {
-    await qi.bulkInsert('gst_settings', [{ id: uuid(), is_enabled: false, created_at: now, updated_at: now }], { transaction });
+    await qi.bulkInsert('gst_settings', [{ id: uuid(), is_enabled: false, ...(TAX.split ? {} : { gst_rate: TAX.rate, hsn_code: null }), created_at: now, updated_at: now }], { transaction });
   }
   if (await empty('categories') && await empty('items')) {
     const items = [];

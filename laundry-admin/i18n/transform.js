@@ -9,7 +9,7 @@ import { parseAst } from 'vite';
  *   toLocaleString('en-IN')            →  toLocaleString(_loc)
  *
  * _t looks the text up in the Arabic dictionary (i18n/ar.tsv) and puts the store's currency sign for ₹
- * (src/i18n.js). A text is wrapped when it is in the dictionary or has a ₹; everything else is left exactly as it is.
+ * (src/i18n.js), and its tax for GST. A text is wrapped when it is in the dictionary or has a ₹ or GST; everything else is left exactly as it is.
  * A text used as data, not shown (saved or compared), is marked with a comment before it: i18n-ignore
  */
 const LETTER = /\p{L}/u;
@@ -95,7 +95,7 @@ export const transform = (source, known) => {
     // Addresses, classes and formats are not texts
     if (/^(\/|https?:|Bearer |#|\{0\}[\/|:_-])|^[\w-]*[-:\[][\w\[\]./:%()-]*( [\w\[\]./:%()!-]+)*$/.test(t) && !/^[A-Z][a-z]+(-[a-z]+)?( |$)/.test(t)) return false;
     found.push(t);
-    return t.includes('₹') || known(t);
+    return /₹|\bGST(IN)?\b/.test(t) || known(t);
   };
 
   const children = (node) => {

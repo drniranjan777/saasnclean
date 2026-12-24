@@ -20,6 +20,10 @@ const { baseUrl } = require('../utils/base-url');
 const checkout = require('../services/gateway-checkout.service');
 const storeAccount = require('../services/store-account.service');
 const { isAmount, toPaise, fromPaise } = require('../utils/money');
+const { TAX, IN_INDIA } = require('../config/store-country');
+const { taxIdProblem } = require('../utils/tax');
+const { isMobile, normalisePhone, toE164, MOBILE_NEEDED } = require('../utils/phone');
+const infobip = require('../services/infobip.service');
 
 const clean = (v, max) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, max) : '');
 const fail = (res, code, message) => sendError(res, code, message);
@@ -228,6 +232,7 @@ const saveInvoiceSettings = async (req, res, next) => {
       return sendSuccess(res, 200, target.locationId ? 'Store override removed' : 'Settings restored to defaults', { effective: await settingsService.getEffectiveSettings(target.locationId) });
     }
     let clean = settingsService.sanitize(req.body?.settings || {});
+    if (taxIdProblem(clean.gstin)) return fail(res, 422, taxIdProblem(clean.gstin));
     // Every branch user is limited to the manager keys (the route lets only the owner and the manager save)
     if (isBranchRole(req.user.role)) clean = settingsService.managerSubset(clean);
     const merged = target.locationId ? clean : settingsService.deepMerge(before, clean);
@@ -239,10 +244,21 @@ const saveInvoiceSettings = async (req, res, next) => {
   }
 };
 
+// What the sample shows in India, and what is different where the tax isn't split in two (the UAE)
+const SAMPLE = TAX.split ? {
+  gstRate: 18, cgst: 16.2, sgst: 16.2, taxTotal: 32.4, roundOff: 0.4, total: 213, due: 113,
+  address: '12 Sample Road, Bengaluru, Karnataka 560001', phone: '+91 90000 00000', gstin: '29ABCDE1234F1Z5', hsnCode: '9971',
+  customer: { phone: '98XXXXXX21', address: 'Flat 4B, Green Residency, Bengaluru 560034', state: 'Karnataka' }, method: 'upi', reference: 'UPI-SAMPLE',
+} : {
+  gstRate: 5, cgst: 4.5, sgst: 4.5, taxTotal: 9, roundOff: 0, total: 189, due: 89,
+  address: 'Shop 12, Al Barsha, Dubai', phone: '+971 4 000 0000', gstin: '100000000000003', hsnCode: '',
+  customer: { phone: '+971 50 000 0000', address: 'Flat 4B, Marina Residence, Dubai Marina, Dubai', state: 'Dubai' }, method: 'card', reference: '',
+};
+
 /** Sample order for the live preview and test prints */
 const sampleInvoice = (settings, locationName = 'Main Store', code = 'MAIN') => ({
   invoiceNumber: 'INV-00042', revision: 1, status: 'issued', issuedAt: new Date(), taxMode: 'exclusive',
-  subtotal: 190, discount: 10, deliveryFee: 0, taxableAmount: 180, gstRate: 18, cgst: 16.2, sgst: 16.2, igst: 0, taxTotal: 32.4, roundOff: 0.4, total: 213,
+  subtotal: 190, discount: 10, deliveryFee: 0, taxableAmount: 180, gstRate: SAMPLE.gstRate, cgst: SAMPLE.cgst, sgst: SAMPLE.sgst, igst: 0, taxTotal: SAMPLE.taxTotal, roundOff: SAMPLE.roundOff, total: SAMPLE.total,
   totalGarments: 3,
   lines: [
     { sn: 1, name: 'Shirt', service: 'Dry Cleaning', description: 'White · Raymond', quantity: 1, unitPrice: 50, discount: 0, lineTotal: 50, tags: ['NCL-MAIN-0042-001'] },
@@ -251,17 +267,17 @@ const sampleInvoice = (settings, locationName = 'Main Store', code = 'MAIN') => 
   ],
   seller: {
     companyName: settings.companyName, legalName: settings.legalName, branchName: locationName, branchCode: code,
-    address: settings.address || '12 Sample Road, Bengaluru, Karnataka 560001', phone: settings.phone || '+91 90000 00000', email: settings.email, website: settings.website,
-    gstin: settings.gstin || '29ABCDE1234F1Z5', hsnCode: '9971', logoUrl: settings.logoUrl, signatureUrl: settings.signatureUrl, sealUrl: settings.sealUrl,
+    address: settings.address || SAMPLE.address, phone: settings.phone || SAMPLE.phone, email: settings.email, website: settings.website,
+    gstin: settings.gstin || SAMPLE.gstin, hsnCode: SAMPLE.hsnCode, logoUrl: settings.logoUrl, signatureUrl: settings.signatureUrl, sealUrl: settings.sealUrl,
   },
-  customer: { name: 'Sample Customer', phone: '98XXXXXX21', address: 'Flat 4B, Green Residency, Bengaluru 560034', state: 'Karnataka' },
+  customer: { name: 'Sample Customer', ...SAMPLE.customer },
   meta: {
     ...Object.fromEntries(['template', 'paperSize', 'copies', 'fontSize', 'marginMm', 'dateFormat', 'header', 'footer', 'terms', 'instructions', 'thankYou', 'show'].map(k => [k, settings[k]])),
-    title: settings.invoiceTitle, orderNumber: '0042', orderSource: 'Store counter', paymentMethod: 'UPI', pickupDate: null,
-    deliveryDate: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10), placeOfSupply: 'Karnataka',
+    title: settings.invoiceTitle, orderNumber: '0042', orderSource: 'Store counter', paymentMethod: SAMPLE.method === 'upi' ? 'UPI' : 'Card', pickupDate: null,
+    deliveryDate: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10), placeOfSupply: SAMPLE.customer.state,
   },
-  payment: { total: 213, amountPaid: 100, balanceDue: 113, creditDue: 0, paymentState: 'partially_paid' },
-  payments: [{ kind: 'payment', amount: 100, method: 'upi', reference: 'UPI-SAMPLE', at: new Date() }],
+  payment: { total: SAMPLE.total, amountPaid: 100, balanceDue: SAMPLE.due, creditDue: 0, paymentState: 'partially_paid' },
+  payments: [{ kind: 'payment', amount: 100, method: SAMPLE.method, reference: SAMPLE.reference, at: new Date() }],
 });
 
 /** POST /admin/invoice-settings/preview { locationId?, settings?, size?, kind?: 'invoice' | 'tags' } — HTML of a sample */
@@ -281,7 +297,7 @@ const previewSettings = async (req, res, next) => {
       }));
       html = print.renderTagsHtml(tags, effective.tag, { size: req.body?.size, title: 'Test tags' });
     } else {
-      html = print.renderInvoiceHtml(sampleInvoice(effective, location?.name, location?.code), { size: req.body?.size });
+      html = print.renderInvoiceHtml(sampleInvoice(effective, location?.name, location?.code), { size: req.body?.size, lang: req.body?.lang });
     }
     return sendSuccess(res, 200, 'Preview', { html });
   } catch (error) {
@@ -357,7 +373,7 @@ const getPaymentGateway = async (req, res, next) => {
 /** GET /superadmin/integrations */
 const getIntegrations = async (req, res, next) => {
   try {
-    const [rzp, platform, tw, bulk] = await Promise.all(['razorpay', 'platform_razorpay', 'twilio', 'bulksms'].map(integrations.getRow));
+    const [rzp, platform, tw, bulk, info] = await Promise.all(['razorpay', 'platform_razorpay', 'twilio', 'bulksms', 'infobip'].map(integrations.getRow));
     // The server .env YourBulkSMS settings (the fallback), so the admin can see and copy them; the key only masked
     const envBulk = integrations.envBulkSms();
     const envSettings = envBulk ? {
@@ -370,6 +386,8 @@ const getIntegrations = async (req, res, next) => {
       platform_razorpay: { ...integrations.publicView('platform_razorpay', platform), webhookUrl: `${baseUrl(req)}/api/v1/payments/platform/webhook` },
       twilio: integrations.publicView('twilio', tw),
       bulksms: { ...integrations.publicView('bulksms', bulk), activeSource: integrations.bulkSmsSource(), twilioEnabled: !!tw?.enabled, envSettings },
+      ...(IN_INDIA ? {} : { infobip: { ...integrations.publicView('infobip', info), twilioEnabled: !!tw?.enabled } }),
+      smsProviders: ['twilio', integrations.PAID_SMS], // what delivers in the store's country
       encryptionKeySet: !!process.env.SETTINGS_ENCRYPTION_KEY,
     });
   } catch (error) {
@@ -392,6 +410,7 @@ const refuseIncomplete = async (provider, body) => {
 const saveIntegration = async (req, res, next) => {
   const { provider } = req.params;
   if (!integrations.PROVIDERS[provider]) return fail(res, 404, 'Unknown integration');
+  if (integrations.notForCountry(provider)) return fail(res, 422, `${integrations.SMS_LABELS[provider]} doesn't deliver SMS in this store's country`);
   try {
     const before = integrations.publicView(provider, await integrations.getRow(provider));
     if (checkout.GATEWAYS[provider]) await refuseIncomplete(provider, req.body || {});
@@ -482,6 +501,7 @@ const razorpayTest = async (creds) => {
 const testIntegration = async (req, res, next) => {
   const { provider } = req.params;
   if (!integrations.PROVIDERS[provider]) return fail(res, 404, 'Unknown integration');
+  if (integrations.notForCountry(provider)) return fail(res, 422, `${integrations.SMS_LABELS[provider]} doesn't deliver SMS in this store's country`);
   try {
     const row = await integrations.getRow(provider);
     if (!row) return fail(res, 422, 'Save the settings first');
@@ -549,8 +569,14 @@ const testIntegration = async (req, res, next) => {
       }
       message = ok ? `Twilio ${environment} verified end to end` : error;
     } else {
-      const creds = integrations.bulkSmsCredentials(row, environment);
+      const abroad = provider === 'infobip';
+      const name = integrations.SMS_LABELS[provider];
+      const creds = abroad ? integrations.infobipCredentials(row, environment) : integrations.bulkSmsCredentials(row, environment);
       const action = req.body?.action || 'connection';
+      if (action === 'connection' && abroad) {
+        const missing = infobip.missingSettings(creds);
+        return missing.length ? fail(res, 422, `Still missing: ${missing.join(', ')}`) : sendSuccess(res, 200, 'The settings are complete. Send a test OTP to check them with Infobip.');
+      }
       if (action === 'connection') {
         try {
           const { balance } = await bulkSms.fetchBalance(creds);
@@ -560,13 +586,13 @@ const testIntegration = async (req, res, next) => {
           return fail(res, e.statusCode || 502, e.providerDetail || e.message);
         }
       }
-      const testPhone = String(creds.testPhone || '').replace(/\D/g, '').slice(-10);
-      if (testPhone.length !== 10) return fail(res, 422, 'Enter a 10-digit test mobile number first');
+      const testPhone = normalisePhone(creds.testPhone);
+      if (IN_INDIA ? testPhone.length !== 10 : !isMobile(testPhone)) return fail(res, 422, IN_INDIA ? 'Enter a 10-digit test mobile number first' : MOBILE_NEEDED);
       if (action === 'send') {
         const otp = smsService.generateOtp();
         let reply = null;
         try {
-          reply = await bulkSms.sendOtp(creds, testPhone, otp);
+          reply = await (abroad ? infobip.sendOtp(creds, toE164(testPhone), otp) : bulkSms.sendOtp(creds, testPhone, otp));
         } catch (e) {
           if (!e.timedOut) {
             // Only the environment in use gets a 'failed' status (a test-tab failure must not switch live off)
@@ -579,9 +605,9 @@ const testIntegration = async (req, res, next) => {
         row.config = { ...(row.config || {}), _test: tests };
         row.changed('config', true);
         await row.save();
-        const note = !reply ? ' YourBulkSMS did not answer in time, so it may arrive late (or not at all).'
+        const note = !reply ? ` ${name} did not answer in time, so it may arrive late (or not at all).`
           : (reply.recognised ? '' : ` Provider reply: "${reply.raw || '(empty)'}".`);
-        const { length, parts } = bulkSms.smsParts(bulkSms.renderOtpMessage(creds.messageTemplate, otp));
+        const { length, parts } = bulkSms.smsParts(bulkSms.renderOtpMessage(creds.messageTemplate || infobip.DEFAULT_TEMPLATE, otp));
         const cost = ` The message is ${length} characters: ${parts} SMS credit${parts === 1 ? '' : 's'} per OTP.`;
         return sendSuccess(res, 200, `Test OTP sent to ${smsService.maskPhone(testPhone)}. Enter it to finish the check.${cost}${note}`);
       }
@@ -596,7 +622,7 @@ const testIntegration = async (req, res, next) => {
       if (ok) delete tests[environment]; else tests[environment] = { ...pending, attempts: pending.attempts + 1 };
       row.config = { ...row.config, _test: tests };
       row.changed('config', true);
-      message = ok ? `YourBulkSMS ${environment} verified end to end` : error;
+      message = ok ? `${name} ${environment} verified end to end` : error;
     }
 
     const verified = { ...(row.config?._verified || {}) };

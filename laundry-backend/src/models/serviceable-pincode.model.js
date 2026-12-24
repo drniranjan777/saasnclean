@@ -7,8 +7,8 @@ const ServiceablePincode = sequelize.define('ServiceablePincode', {
     defaultValue: DataTypes.UUIDV4,
     primaryKey: true,
   },
-  pincode: {
-    type: DataTypes.STRING(6),
+  pincode: { // the area's name in a country without pincodes
+    type: DataTypes.STRING(60),
     allowNull: false,
     unique: true,
   },

@@ -6,6 +6,8 @@ const { isBranchRole } = require('../utils/roles');
 const { generateToken, generateRefreshToken } = require('../config/jwt');
 const smsService = require('./sms.service');
 const otpSettings = require('./otp-settings.service');
+const { IN_INDIA } = require('../config/store-country');
+const { DIAL, normalisePhone, isMobile } = require('../utils/phone');
 
 const OTP_EXPIRY_MINUTES = 5;
 const MAX_OTP_ATTEMPTS = 5;
@@ -48,9 +50,6 @@ const audienceFor = (name) => {
   return audience;
 };
 
-// Indian mobile number as stored on users.phone: the last 10 digits
-const normalisePhone = (phone = '') => String(phone).replace(/\D/g, '').slice(-10);
-
 const assertActive = (user) => {
   if (!user.isActive) {
     throw httpError(403, 'Your account has been blocked. Please contact support.');
@@ -68,12 +67,11 @@ const findAccount = async (cleanPhone, audience) => {
  * Send OTP to mobile number
  * The customer app creates the account if it doesn't exist (auto-registration); the driver app never does.
  */
-const sendOtp = async ({ phone, countryCode = '+91' }, audienceName = 'customer', meta = {}) => {
+const sendOtp = async ({ phone, countryCode = DIAL }, audienceName = 'customer', meta = {}) => {
   const audience = audienceFor(audienceName);
 
-  // Validate Indian mobile number (10 digits)
   const cleanPhone = normalisePhone(phone);
-  if (cleanPhone.length !== 10) {
+  if (IN_INDIA ? cleanPhone.length !== 10 : !isMobile(cleanPhone)) {
     throw httpError(422, 'Please enter a valid mobile number');
   }
 
@@ -98,7 +96,7 @@ const sendOtp = async ({ phone, countryCode = '+91' }, audienceName = 'customer'
     try {
       user = await User.create({
         phone: cleanPhone,
-        countryCode,
+        countryCode: IN_INDIA ? countryCode : DIAL,
         role: audience.role,
       });
     } catch (error) {
@@ -270,7 +268,7 @@ const verifyOtp = async ({ phone, otp }, audienceName = 'customer', meta = {}) =
 /**
  * Resend OTP (same as sendOtp but with explicit intent)
  */
-const resendOtp = async ({ phone, countryCode = '+91' }, audienceName = 'customer', meta = {}) => {
+const resendOtp = async ({ phone, countryCode = DIAL }, audienceName = 'customer', meta = {}) => {
   return sendOtp({ phone, countryCode }, audienceName, meta);
 };
 

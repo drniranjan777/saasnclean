@@ -1,5 +1,5 @@
 // Shared pieces of the Orders page: status tabs, date ranges (India time), and how a card shows a customer.
-import { ltr } from '../../i18n';
+import { formatPhone, mobileDigits, waNumber } from '../../utils/phone';
 import { rupees, timeLabel } from '../../utils/orderStatus';
 import { businessName } from '../../api/company';
 import { can, canMove } from '../../utils/roles';
@@ -89,17 +89,7 @@ export const timeAgo = (iso, now = Date.now()) => {
 };
 
 // ---- Customer ----
-/** The 10-digit Indian mobile in a phone, or '' */
-export const mobileDigits = (phone) => {
-  const d = String(phone || '').replace(/\D/g, '');
-  const ten = d.length > 10 && (d.startsWith('91') || d.startsWith('0')) ? d.slice(-10) : d;
-  return ten.length === 10 ? ten : '';
-};
-/** +91 98765 43210 (or the phone as stored when it isn't a 10-digit mobile) */
-export const formatPhone = (phone) => {
-  const m = mobileDigits(phone);
-  return m ? ltr(`+91 ${m.slice(0, 5)} ${m.slice(5)}`) : (phone || '');
-};
+export { formatPhone, mobileDigits };
 
 export const initials = (name) => {
   const words = String(name || '').trim().split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w));
@@ -327,5 +317,5 @@ export const whatsappLink = (booking, storeName) => {
   const msg = ['ready', 'ready_for_pickup', 'out_for_delivery'].includes(booking.status)
     ? `${hello}, your ${businessName()} order #${booking.orderNumber} is cleaned${where}.${isUnbilled(booking) ? '' : ` Order total: ${rupees(booking.total)}.`} Thank you!`
     : `${hello}, this is ${businessName()} about your order #${booking.orderNumber}.`;
-  return `https://wa.me/91${m}?text=${encodeURIComponent(msg)}`;
+  return `https://wa.me/${waNumber(m)}?text=${encodeURIComponent(msg)}`;
 };

@@ -33,7 +33,7 @@ Future<void> openLink(BuildContext context, String url) async {
   if (!ok && context.mounted) toast(context, "Couldn't open this on your phone", error: true);
 }
 
-Future<void> callPhone(BuildContext context, Object? phone) => openLink(context, 'tel:+91${mobileDigits(phone)}');
+Future<void> callPhone(BuildContext context, Object? phone) => openLink(context, 'tel:+${waNumber(mobileDigits(phone))}');
 
 // ---- Questions ----
 Future<bool> confirm(BuildContext context, {required String title, String? message, String action = 'Yes', bool danger = false}) async =>
@@ -309,12 +309,26 @@ class AppField extends StatelessWidget {
           inputFormatters: [
             if (kind == FieldKind.number) FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
             if (kind == FieldKind.integer) FilteringTextInputFormatter.digitsOnly,
-            if (kind == FieldKind.phone) ...[FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+            if (kind == FieldKind.phone) ...[
+              if (storePhone.dial != '91') const _PhoneBox(),
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(storePhone.digits),
+            ],
             if (maxLength != null) LengthLimitingTextInputFormatter(maxLength),
           ],
           decoration: InputDecoration(hintText: hint, helperText: helper, prefixText: prefix, suffixIcon: suffix, fillColor: enabled ? Colors.white : AppColors.bg),
         ),
       );
+}
+
+/// A pasted +971… or 0… number loses its prefix
+class _PhoneBox extends TextInputFormatter {
+  const _PhoneBox();
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final clean = phoneBox(newValue.text);
+    return clean == newValue.text ? newValue : TextEditingValue(text: clean, selection: TextSelection.collapsed(offset: clean.length));
+  }
 }
 
 /// Choice from a short list. [options]: value → text.

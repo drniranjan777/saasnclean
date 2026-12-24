@@ -8,6 +8,7 @@ import 'package:pinput/pinput.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/format.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../application/session_controller.dart';
 import '../data/auth_repository.dart';
@@ -119,7 +120,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('+91 ${widget.phone}', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                  Text(storePhone.label(widget.phone), style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
                   TextButton(onPressed: () => context.pop(), child: const Text('Change')),
                 ],
               ),

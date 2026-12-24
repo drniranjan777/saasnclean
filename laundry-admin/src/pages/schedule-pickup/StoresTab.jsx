@@ -1,3 +1,4 @@
+import { country } from '../../i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -35,7 +36,7 @@ export default function StoresTab({ isAdmin, onChanged }) {
   return (
     <div>
       {!isAdmin && <ReadOnlyNote />}
-      <Card title="Stores" subtitle="Customers are matched to a store by their address pincode (Serviceable Areas).">
+      <Card title="Stores" subtitle={country.regions ? 'Customers are matched to a store by the area of their address (Serviceable Areas).' : 'Customers are matched to a store by their address pincode (Serviceable Areas).'}>
         {stores.length === 0 ? <Empty>No stores yet.</Empty> : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {stores.map(s => {

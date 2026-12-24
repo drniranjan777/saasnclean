@@ -222,14 +222,14 @@ class _InvoiceSettingsScreenState extends ConsumerState<InvoiceSettingsScreen> {
             : 'What $store does differently. Everything else follows the all-stores settings.';
     final sections = [
       Banner2(about, tone: Tone.blue),
-      SectionCard(title: 'Business details', icon: Icons.storefront_outlined, subtitle: 'At the top of the invoice. Blank: the store\'s own address, phone and GSTIN.', children: _gaps([
+      SectionCard(title: 'Business details', icon: Icons.storefront_outlined, subtitle: taxText('At the top of the invoice. Blank: the store\'s own address, phone and GSTIN.'), children: _gaps([
         _text('companyName', 'Company / brand name', max: 120),
         _text('legalName', 'Legal name', max: 160),
         _text('address', 'Address', lines: 2, max: 400),
         _text('phone', 'Phone', max: 40),
         _text('email', 'Email', max: 120, kind: FieldKind.email),
         _text('website', 'Website', max: 120),
-        _text('gstin', 'GSTIN', max: 15, caps: true, hint: 'From the store or GST settings when blank'),
+        _text('gstin', storeTax.id, max: 15, caps: true, hint: taxText('From the store or GST settings when blank')),
       ])),
       SectionCard(title: 'Logo, signature and seal', icon: Icons.image_outlined, subtitle: 'PNG or JPG under 2 MB', children: [
         for (final k in const ['logo', 'signature', 'seal']) _picture(k),
@@ -255,7 +255,7 @@ class _InvoiceSettingsScreenState extends ConsumerState<InvoiceSettingsScreen> {
         _text('instructions', 'Care / collection instructions', lines: 2, max: 500),
         _text('thankYou', 'Thank-you message', lines: 2, max: 200),
       ])),
-      SectionCard(title: 'Show on the invoice', icon: Icons.checklist_rounded, subtitle: 'Invoice number and date, GSTIN (when GST applies), taxes and totals are always printed.', children: [
+      SectionCard(title: 'Show on the invoice', icon: Icons.checklist_rounded, subtitle: taxText('Invoice number and date, GSTIN (when GST applies), taxes and totals are always printed.'), children: [
         for (final e in _show.entries) _switch('show.${e.key}', e.value),
       ]),
       SectionCard(title: 'Garment tags', icon: Icons.sell_outlined, children: [

@@ -1,4 +1,6 @@
 const { InvoiceSettings } = require('../models/billing.model');
+const { TAX } = require('../config/store-country');
+const { cleanTaxId } = require('../utils/tax');
 
 // Each client runs its own copy of this server: its name comes from the .env until the owner sets one
 const BUSINESS = process.env.APP_NAME || 'N Clean Laundry';
@@ -21,7 +23,7 @@ const DEFAULTS = Object.freeze({
   sealUrl: '',
   invoiceTitle: 'Tax Invoice',
   dateFormat: 'DD MMM YYYY', // DD MMM YYYY | DD/MM/YYYY | YYYY-MM-DD
-  financialYearStartMonth: 4, // April (Indian financial year)
+  financialYearStartMonth: TAX.split ? 4 : 1, // April (Indian financial year); January with VAT
   template: 'standard', // standard | compact
   paperSize: 'a4', // a4 | a5 | 80mm | 58mm
   copies: 1,
@@ -102,7 +104,7 @@ const sanitize = (input = {}) => {
     phone: str(input.phone, 40),
     email: str(input.email, 120),
     website: str(input.website, 120),
-    gstin: typeof input.gstin === 'string' ? input.gstin.trim().toUpperCase().slice(0, 15) : undefined,
+    gstin: typeof input.gstin === 'string' ? cleanTaxId(input.gstin.trim().toUpperCase()).slice(0, 15) : undefined,
     logoUrl: str(input.logoUrl, 255),
     signatureUrl: str(input.signatureUrl, 255),
     sealUrl: str(input.sealUrl, 255),

@@ -1,3 +1,5 @@
+const { normalisePhone } = require('../utils/phone');
+
 /**
  * Small fixed-window rate limiter kept in memory (no extra dependency). Good for one server instance; with
  * several instances behind a load balancer, move the counters to Redis or rate-limit at the proxy.
@@ -33,7 +35,7 @@ const otpSendLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, message: '
 const otpPhoneLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 6,
-  keyOf: (req) => `phone:${String(req.body?.phone || '').replace(/\D/g, '').slice(-10)}`,
+  keyOf: (req) => `phone:${normalisePhone(req.body?.phone || '')}`,
   message: 'Too many OTP requests for this number. Please try again later.',
 });
 const otpVerifyLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, message: 'Too many attempts. Please try again later.' });

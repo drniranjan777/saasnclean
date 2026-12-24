@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/format.dart';
 import '../data/address_repository.dart';
 import '../../../core/theme/brand_text.dart';
 
@@ -92,7 +93,7 @@ class AddressesScreen extends ConsumerWidget {
                               const SizedBox(height: 4),
                               Text(a.fullName, style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w500)),
                               Text(a.oneLine, style: text.bodyMedium?.copyWith(color: AppColors.textMuted)),
-                              if ((a.phone ?? '').isNotEmpty) Text('+91 ${a.phone}', style: text.bodySmall?.copyWith(color: AppColors.textMuted)),
+                              if ((a.phone ?? '').isNotEmpty) Text(storePhone.label(a.phone!), style: text.bodySmall?.copyWith(color: AppColors.textMuted)),
                             ]),
                           ),
                           PopupMenuButton<String>(

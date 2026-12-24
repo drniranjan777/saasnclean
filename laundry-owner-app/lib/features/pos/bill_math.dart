@@ -285,7 +285,7 @@ Map<String, dynamic> orderPayload(Bill b, Totals t) {
   if (b.isEmpty) return (field: 'garments', message: 'Add at least one garment');
   if (b.name.trim().isEmpty && b.phone.isEmpty) return (field: 'customer', message: 'Add the customer first');
   if (b.name.trim().isEmpty) return (field: 'customer', message: "Enter the customer's name");
-  if (!RegExp(r'^\d{10}$').hasMatch(b.phone)) return (field: 'customer', message: 'Enter a 10-digit phone number');
+  if (!isCounterPhone(b.phone)) return (field: 'customer', message: phoneNeeded('Enter a 10-digit phone number'));
   final gone = services.isEmpty ? null : b.garments.where((g) => g.serviceId != null && !services.any((s) => s['id'] == g.serviceId)).firstOrNull;
   if (gone != null) return (field: 'garments', message: 'The service of ${gone.name} is no longer offered. Choose another one for it.');
   if (b.percent && toNum(b.discount) > 100) return (field: 'discount', message: 'The discount can be at most 100%');

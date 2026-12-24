@@ -1,3 +1,6 @@
+import { country } from '../i18n';
+import RegionSelect from '../components/RegionSelect';
+import { phoneDigits } from '../utils/phone';
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/axios';
@@ -154,7 +157,7 @@ export default function LocationsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
           <h2 className="text-2xl font-bold text-gray-800">Locations</h2>
-          <p className="text-sm text-gray-500">Your laundry stores. Each store has its own pincodes, delivery partners, prices, staff and invoice series.</p>
+          <p className="text-sm text-gray-500">{country.regions ? 'Your laundry stores. Each store has its own areas, delivery partners, prices, staff and invoice series.' : 'Your laundry stores. Each store has its own pincodes, delivery partners, prices, staff and invoice series.'}</p>
         </div>
         <button onClick={openNewLocation} className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary-dark">
           <HiPlus className="w-4 h-4" /> Add Location
@@ -198,7 +201,7 @@ export default function LocationsPage() {
 
               <div className="mt-3 space-y-1 text-sm text-gray-600">
                 <p className="flex items-start gap-1.5"><HiOutlineLocationMarker className="w-4 h-4 mt-0.5 text-gray-400 flex-shrink-0" />
-                  {[l.addressLine, l.city, l.state, l.pincode].filter(Boolean).join(', ') || <span className="text-gray-400">No address yet</span>}
+                  {(country.regions ? [l.addressLine, l.pincode, l.city] : [l.addressLine, l.city, l.state, l.pincode]).filter(Boolean).join(', ') || <span className="text-gray-400">No address yet</span>}
                 </p>
                 <p className="flex items-center gap-1.5"><HiOutlinePhone className="w-4 h-4 text-gray-400" />{l.phone || <span className="text-gray-400">No phone</span>}
                   {l.gstin && <span className="ml-3 text-xs text-gray-500">GSTIN <span className="font-mono">{l.gstin}</span></span>}
@@ -207,7 +210,7 @@ export default function LocationsPage() {
 
               {/* Staff: every level at the store (a store with any of these can't be deleted, only deactivated) */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
-                {[['Orders', l.counts.orders], ['Pincodes', l.counts.pincodes], ['Delivery boys', l.counts.drivers], ['Staff', l.counts.staff ?? 0]].map(([label, value]) => (
+                {[['Orders', l.counts.orders], [country.regions ? 'Areas' : 'Pincodes', l.counts.pincodes], ['Delivery boys', l.counts.drivers], ['Staff', l.counts.staff ?? 0]].map(([label, value]) => (
                   <div key={label} className="rounded-lg bg-gray-50 px-3 py-2">
                     <p className="text-lg font-bold text-gray-800 leading-tight">{value}</p>
                     <p className="text-[11px] text-gray-500">{label}</p>
@@ -267,7 +270,7 @@ export default function LocationsPage() {
           )}
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label="Store name *" className="sm:col-span-2"><input value={locationForm.name} onChange={setLoc('name')} placeholder="e.g. Koramangala" className={inputClass} /></Field>
+            <Field label="Store name *" className="sm:col-span-2"><input value={locationForm.name} onChange={setLoc('name')} placeholder={country.regions ? 'e.g. Dubai Marina' : 'e.g. Koramangala'} className={inputClass} /></Field>
             <Field label="Short code *" hint="2-10 letters/digits, e.g. KRM">
               <input value={locationForm.code} onChange={(e) => setLocationForm({ ...locationForm, code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) })} className={`${inputClass} font-mono`} />
             </Field>
@@ -275,9 +278,18 @@ export default function LocationsPage() {
               <input value={locationForm.invoicePrefix} onChange={(e) => setLocationForm({ ...locationForm, invoicePrefix: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) })} placeholder={locationForm.code || 'Same as code'} className={`${inputClass} font-mono`} />
             </Field>
             <Field label="Address" className="sm:col-span-2"><input value={locationForm.addressLine} onChange={setLoc('addressLine')} placeholder="Shop no., street, landmark" className={inputClass} /></Field>
+            {country.regions ? (
+              <>
+                <Field label="Area"><input value={locationForm.pincode} maxLength={60} onChange={setLoc('pincode')} placeholder="Al Barsha" className={inputClass} /></Field>
+                <Field label="Emirate"><RegionSelect value={locationForm.city} onChange={(city) => setLocationForm({ ...locationForm, city, state: city })} className={inputClass} /></Field>
+              </>
+            ) : (
+              <>
             <Field label="City"><input value={locationForm.city} onChange={setLoc('city')} className={inputClass} /></Field>
             <Field label="State"><input value={locationForm.state} onChange={setLoc('state')} className={inputClass} /></Field>
             <Field label="Pincode"><input value={locationForm.pincode} inputMode="numeric" onChange={(e) => setLocationForm({ ...locationForm, pincode: e.target.value.replace(/\D/g, '').slice(0, 6) })} className={inputClass} /></Field>
+              </>
+            )}
             <Field label="Phone"><input value={locationForm.phone} onChange={setLoc('phone')} className={inputClass} /></Field>
             <Field label="Email"><input value={locationForm.email} type="email" onChange={setLoc('email')} className={inputClass} /></Field>
             <Field label="GSTIN" hint="Blank uses the GSTIN in GST settings">
@@ -288,7 +300,7 @@ export default function LocationsPage() {
               <input type="checkbox" checked={locationForm.isActive} onChange={setLoc('isActive')} className="w-4 h-4 accent-secondary" /> Active (takes orders, its staff can log in)
             </label>
           </div>
-          <p className="mt-4 text-xs text-gray-500">Assign pincodes to this store on the <span className="font-medium">Serviceable Areas</span> page; online orders from those pincodes come here.</p>
+          <p className="mt-4 text-xs text-gray-500">{country.regions ? 'Assign areas to this store on the Serviceable Areas page; online orders from those areas come here.' : <>Assign pincodes to this store on the <span className="font-medium">Serviceable Areas</span> page; online orders from those pincodes come here.</>}</p>
         </Modal>
       )}
 
@@ -307,7 +319,7 @@ export default function LocationsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="Name *" className="sm:col-span-2"><input value={managerForm.name} onChange={setMgr('name')} className={inputClass} /></Field>
             <Field label="Email (login) *"><input value={managerForm.email} type="email" onChange={setMgr('email')} className={inputClass} /></Field>
-            <Field label="Phone *"><input value={managerForm.phone} inputMode="numeric" onChange={(e) => setManagerForm({ ...managerForm, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })} className={inputClass} /></Field>
+            <Field label="Phone *"><input value={managerForm.phone} inputMode="numeric" onChange={(e) => setManagerForm({ ...managerForm, phone: country.code === 'IN' ? e.target.value.replace(/\D/g, '').slice(0, 10) : phoneDigits(e.target.value) })} className={inputClass} /></Field>
             <Field label={managerForm.id ? 'New password' : 'Password *'} hint={managerForm.id ? 'Leave blank to keep the current password' : 'At least 8 characters'} className="sm:col-span-2">
               <div className="relative">
                 <input value={managerForm.password} type={showPassword ? 'text' : 'password'} autoComplete="new-password" onChange={setMgr('password')} className={`${inputClass} pr-10`} />

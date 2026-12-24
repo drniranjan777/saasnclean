@@ -18,6 +18,9 @@ class AppConfig {
     this.currencySymbol = '₹',
     this.onlinePayment = true,
     this.gateway = 'razorpay',
+    this.phone = const PhoneRule(),
+    this.taxName = 'GST',
+    this.regions = const [],
   });
 
   final String minimumAppVersion;
@@ -33,6 +36,11 @@ class AppConfig {
   final bool onlinePayment;
   final String gateway;
 
+  /// The country's phone numbers, tax, and emirates instead of pincodes
+  final PhoneRule phone;
+  final String taxName;
+  final List<String> regions;
+
   factory AppConfig.fromJson(Map<String, dynamic> json) => AppConfig(
         minimumAppVersion: json['minimumAppVersion'] as String? ?? '1.0.0',
         forceUpdate: json['forceUpdate'] as bool? ?? false,
@@ -45,6 +53,9 @@ class AppConfig {
         currencySymbol: json['currencySymbol'] as String? ?? '₹',
         onlinePayment: json['payment']?['online'] as bool? ?? true,
         gateway: json['payment']?['gateway'] as String? ?? 'razorpay',
+        phone: PhoneRule.of(json['phone'], json['country']),
+        taxName: json['tax']?['name'] as String? ?? 'GST',
+        regions: [for (final r in json['regions'] as List? ?? const []) '$r'],
       );
 }
 
@@ -117,6 +128,9 @@ class AppConfigController extends Notifier<AppConfig?> {
   Future<AppConfig> load() async {
     final config = await ref.read(onboardingRepositoryProvider).appConfig();
     currencySymbol = config.currencySymbol;
+    storePhone = config.phone;
+    taxName = config.taxName;
+    storeRegions = config.regions;
     return state = config;
   }
 }

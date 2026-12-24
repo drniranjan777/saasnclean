@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/forms.dart';
 import '../../core/widgets/kit.dart';
+import '../business/business_rules.dart' show trimNum;
 import 'settings_logic.dart';
 
 /// A sample invoice or tag drawn from the unsaved settings, and the server's exact page to open or print elsewhere.
@@ -101,6 +102,7 @@ class _Invoice extends StatelessWidget {
         );
     const rule = Divider(height: 14, color: Color(0xFFB9C0CE));
     final today = istToday();
+    final total = 180 + 180 * storeTax.rate / 100; // of the sample below, with a single tax
 
     return Center(
       child: Container(
@@ -112,7 +114,7 @@ class _Invoice extends StatelessWidget {
           Text(s('companyName'), textAlign: TextAlign.center, style: b.copyWith(fontSize: 16)),
           for (final x in [s('legalName'), store, s('address').isEmpty ? 'The store\'s address' : s('address'), [s('phone'), s('email'), s('website')].where((x) => x.isNotEmpty).join(' · ')])
             if (x.isNotEmpty) Text(x, textAlign: TextAlign.center, style: p),
-          Text('GSTIN ${s('gstin').isEmpty ? '29ABCDE1234F1Z5' : s('gstin')}', textAlign: TextAlign.center, style: p),
+          Text('${storeTax.id} ${s('gstin').isEmpty ? (storeTax.idDigits > 0 ? '100123456700003' : '29ABCDE1234F1Z5') : s('gstin')}', textAlign: TextAlign.center, style: p),
           if (s('header').isNotEmpty) Text(s('header'), textAlign: TextAlign.center, style: p.copyWith(fontStyle: FontStyle.italic)),
           rule,
           Text(s('invoiceTitle'), textAlign: TextAlign.center, style: b.copyWith(fontSize: 13)),
@@ -121,8 +123,8 @@ class _Invoice extends StatelessWidget {
           if (on('deliveryDate')) line('Delivery', _day(f, addDays(today, 2))),
           const SizedBox(height: 4),
           Text('Sample Customer', style: b),
-          if (on('customerPhone')) Text('98XXXXXX21', style: p),
-          if (on('customerAddress')) Text('Flat 4B, Green Residency, Bengaluru 560034', style: p),
+          if (on('customerPhone')) Text(usesAreas ? '50XXXXX21' : '98XXXXXX21', style: p),
+          if (on('customerAddress')) Text(usesAreas ? 'Villa 4, Al Barsha, Dubai' : 'Flat 4B, Green Residency, Bengaluru 560034', style: p),
           rule,
           item(1, 'White · Raymond', '${currencySymbol}50'),
           item(2, 'Blue', '${currencySymbol}60'),
@@ -130,12 +132,15 @@ class _Invoice extends StatelessWidget {
           rule,
           line('Subtotal', '${currencySymbol}190'),
           if (on('discount')) line('Discount', '−${currencySymbol}10'),
-          line('CGST 9%', '${currencySymbol}16.20'),
-          line('SGST 9%', '${currencySymbol}16.20'),
-          line('Round off', '${currencySymbol}0.60'),
-          line('Total', '${currencySymbol}213', bold: true),
+          if (storeTax.split) ...[
+            line('CGST 9%', '${currencySymbol}16.20'),
+            line('SGST 9%', '${currencySymbol}16.20'),
+            line('Round off', '${currencySymbol}0.60'),
+          ] else
+            line('${storeTax.name} ${trimNum(storeTax.rate)}%', rupees(180 * storeTax.rate / 100, exact: true)),
+          line('Total', storeTax.split ? '${currencySymbol}213' : rupees(total, exact: true), bold: true),
           if (on('paymentHistory')) line('Paid by UPI', '${currencySymbol}100'),
-          if (on('balance')) line('Balance due', '${currencySymbol}113', bold: true),
+          if (on('balance')) line('Balance due', storeTax.split ? '${currencySymbol}113' : rupees(total - 100, exact: true), bold: true),
           if (on('barcode')) const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Center(child: _Bars())),
           if (on('signature') || on('seal')) Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [if (on('seal')) image('seal', 40) else const SizedBox(), if (on('signature')) image('signature', 34)]),
           if (s('instructions').isNotEmpty) Text(s('instructions'), style: p),

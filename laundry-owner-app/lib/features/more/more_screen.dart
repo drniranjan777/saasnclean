@@ -10,6 +10,7 @@ import '../../core/session/store_scope.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/roles.dart';
 import '../../core/widgets/forms.dart';
+import '../../core/utils/format.dart';
 import '../../core/widgets/kit.dart';
 import '../alerts/new_orders.dart';
 import '../pos/bill_controller.dart';
@@ -129,7 +130,7 @@ class MoreScreen extends ConsumerWidget {
                   child: Column(children: [
                     IconTile(icon, tone: tone, size: 44),
                     const SizedBox(height: 8),
-                    Text(label, textAlign: TextAlign.center, maxLines: 2, style: t.labelMedium?.copyWith(fontWeight: FontWeight.w700, color: AppColors.navy, height: 1.25)),
+                    Text(usesAreas && label == 'Pincodes' ? 'Areas' : taxText(label), textAlign: TextAlign.center, maxLines: 2, style: t.labelMedium?.copyWith(fontWeight: FontWeight.w700, color: AppColors.navy, height: 1.25)),
                   ]),
                 ),
             ]),

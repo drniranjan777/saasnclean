@@ -241,7 +241,7 @@ export default function OrderDetailsModal({
             <p className="text-xs text-slate-400 mb-1">Customer</p>
             <p className="font-semibold text-secondary">{order.customerName || (order.orderType === 'offline' ? 'Walk-in customer' : '—')}</p>
             <p className="text-sm text-slate-500">{order.customerPhone ? formatPhone(order.customerPhone) : '—'}</p>
-            {place && <p className="text-xs text-slate-500 mt-1">{place}{order.address?.pincode ? ` – ${order.address.pincode}` : ''}{order.area ? ` · ${order.area}` : ''}</p>}
+            {place && <p className="text-xs text-slate-500 mt-1">{place}{order.address?.pincode ? ` – ${order.address.pincode}` : ''}{order.area && order.area !== order.address?.pincode ? ` · ${order.area}` : ''}</p>}
             {order.customerNote && <p className="text-xs text-slate-400 mt-1 italic">Note: {order.customerNote}</p>}
           </div>
 

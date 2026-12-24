@@ -32,6 +32,8 @@ export default function OtpSmsPage() {
   const otpSaved = (data) => { setOtp(data); window.dispatchEvent(new Event(OTP_SETTINGS_CHANGED)); };
 
   if (!integrations || !otp) return <p className="text-gray-400 text-center py-12">Loading…</p>;
+  // YourBulkSMS delivers in India only; elsewhere the server offers Infobip
+  const bulk = !integrations.infobip;
   return (
     <div className="max-w-5xl space-y-4">
       <div>
@@ -47,11 +49,12 @@ export default function OtpSmsPage() {
       <DeliveryStatus otp={otp} />
       <StaticOtpCard data={otp} onSaved={otpSaved} onStale={loadOtp} />
       <SmsLimitsCard data={otp} onSaved={otpSaved} />
-      <IntegrationCard provider="bulksms" view={integrations.bulksms} onSaved={loadAll} extra={({ env, busy, setBusy }) => (
+      {integrations.infobip && <IntegrationCard provider="infobip" view={integrations.infobip} onSaved={loadAll} phone={otp.phone} extra={<InfobipHelp data={integrations.infobip} />} />}
+      {bulk && <IntegrationCard provider="bulksms" view={integrations.bulksms} onSaved={loadAll} extra={({ env, busy, setBusy }) => (
         <BulkSmsHelp data={integrations.bulksms} env={env} busy={busy} setBusy={setBusy} onSaved={loadAll} />
-      )} />
-      <IntegrationCard provider="twilio" view={integrations.twilio} onSaved={loadAll} extra={(
-        <p className="text-xs text-gray-500">Twilio Verify sends and checks its own codes. While it is enabled it is used instead of YourBulkSMS.</p>
+      )} />}
+      <IntegrationCard provider="twilio" view={integrations.twilio} onSaved={loadAll} phone={otp.phone} extra={(
+        <p className="text-xs text-gray-500">Twilio Verify sends and checks its own codes. While it is enabled it is used instead of {bulk ? 'YourBulkSMS' : 'Infobip'}.</p>
       )} />
     </div>
   );
@@ -63,8 +66,9 @@ function DeliveryStatus({ otp }) {
   const text = {
     twilio: 'Twilio Verify',
     bulksms: `YourBulkSMS, using ${sourceLabel(delivery.source)}`,
+    infobip: 'Infobip, using the settings below',
     console: 'No SMS: this development server writes codes to its log',
-    none: 'Nobody: no SMS provider is set up, so OTP logins fail. Set up YourBulkSMS below.',
+    none: `Nobody: no SMS provider is set up, so OTP logins fail. Set up ${otp.phone?.example ? 'Infobip' : 'YourBulkSMS'} below.`,
   }[delivery.provider];
   return (
     <section className={`rounded-xl p-4 text-sm border ${delivery.provider === 'none' ? 'bg-red-50 border-red-200 text-red-800' : 'bg-white border-gray-100 shadow-sm text-gray-700'}`}>
@@ -81,6 +85,7 @@ function DeliveryStatus({ otp }) {
 
 function StaticOtpCard({ data, onSaved, onStale }) {
   const s = data.staticOtp;
+  const otpPhone = data.phone || {}; // the country's numbers; India's have no example
   const [on, setOn] = useState(false);
   const [code, setCode] = useState('1234');
   const [scope, setScope] = useState('listed');
@@ -189,8 +194,8 @@ function StaticOtpCard({ data, onSaved, onStale }) {
             <span className="block mt-1 text-gray-400">Saving while it is on restarts this timer.</span>
           </label>
         </div>
-        <label className={`block text-xs ${scope === 'all' ? 'text-gray-300' : 'text-gray-500'}`}>Test numbers (10 digits, one per line; at most {data.maxStaticPhones})
-          <textarea rows={7} value={phones} disabled={scope === 'all'} onChange={(e) => setPhones(e.target.value)} placeholder={'9876543210\n9123456780'} className="mt-1 w-full border rounded-lg px-3 py-2 text-sm font-mono text-gray-800 disabled:bg-gray-50" />
+        <label className={`block text-xs ${scope === 'all' ? 'text-gray-300' : 'text-gray-500'}`}>Test numbers ({otpPhone.example ? `like ${otpPhone.example}` : '10 digits'}, one per line; at most {data.maxStaticPhones})
+          <textarea rows={7} value={phones} disabled={scope === 'all'} onChange={(e) => setPhones(e.target.value)} placeholder={otpPhone.example ? otpPhone.example.replace(/ /g, '') : '9876543210\n9123456780'} className="mt-1 w-full border rounded-lg px-3 py-2 text-sm font-mono text-gray-800 disabled:bg-gray-50" />
         </label>
       </div>
 
@@ -224,7 +229,7 @@ function SmsLimitsCard({ data, onSaved }) {
     <section className="bg-white rounded-xl shadow-sm p-5">
       <h3 className="font-semibold text-gray-800 mb-1">SMS limits</h3>
       <p className="text-xs text-gray-500 mb-3">
-        OTP SMS sent through YourBulkSMS: <span className="font-medium text-gray-700">{usage.smsLastHour}</span> in the last hour (limit {cap(limits.inForce.hourly)}),
+        OTP SMS sent through {data.phone?.example ? 'Infobip' : 'YourBulkSMS'}: <span className="font-medium text-gray-700">{usage.smsLastHour}</span> in the last hour (limit {cap(limits.inForce.hourly)}),
         {' '}<span className="font-medium text-gray-700">{usage.smsLast24h}</span> in the last 24 hours (limit {cap(limits.inForce.daily)}).
         At a limit, new OTP requests are refused until the count drops, so scripted sign-ups can't use up the balance. 0 = no limit; blank = the server default.
       </p>
@@ -238,6 +243,17 @@ function SmsLimitsCard({ data, onSaved }) {
         <button disabled={busy} onClick={save} className="px-4 py-2 bg-secondary text-white rounded-lg text-sm font-medium disabled:opacity-50">Save limits</button>
       </div>
     </section>
+  );
+}
+
+/** Infobip help */
+function InfobipHelp({ data }) {
+  return (
+    <div className="text-xs text-gray-500 space-y-2">
+      <p>In the Infobip portal: the account address is under API keys (each account has its own), with a key that may send SMS. The networks of most countries, the UAE among them, only deliver from a sender ID registered for your business: ask Infobip to register it first.</p>
+      <p>To go live: on each tab save the settings, send a test OTP and verify the code, then click Go live. Up to 160 plain characters is 1 SMS per OTP; Arabic text makes it Unicode (70 characters).</p>
+      {data.twilioEnabled && <p className="text-amber-700">Twilio Verify is enabled and takes priority: turn it off to send OTPs through Infobip.</p>}
+    </div>
   );
 }
 

@@ -1,4 +1,6 @@
-/// The pincode the customer chose and the store that serves it (its prices and slots apply to their orders).
+import '../../../core/utils/format.dart';
+
+/// The pincode the customer chose (in the UAE: the name of their area) and the store that serves it (its prices and slots apply to their orders).
 class ServiceArea {
   const ServiceArea({
     required this.pincode,
@@ -20,7 +22,7 @@ class ServiceArea {
   final int? deliveryDays;
   final double? minimumOrder;
 
-  String get label => [area, city].where((s) => s != null && s.isNotEmpty).join(', ');
+  String get label => [usesAreas ? pincode : area, city].where((s) => s != null && s.isNotEmpty).join(', ');
 
   factory ServiceArea.fromJson(Map<String, dynamic> json) {
     final store = json['location'] as Map<String, dynamic>?;

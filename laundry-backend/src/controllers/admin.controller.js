@@ -7,6 +7,8 @@ const { Location } = require('../models/location.model');
 const { generateToken, generateRefreshToken } = require('../config/jwt');
 const { sendSuccess, sendError } = require('../utils/response');
 const { locationFilter } = require('../utils/location-scope');
+const { IN_INDIA } = require('../config/store-country');
+const { searchDigits } = require('../utils/phone');
 const { startOfIndiaDay } = require('../utils/booking-filters');
 const { STORE_ROLES, STAFF_ROLES: BRANCH_STAFF, isBranchRole } = require('../utils/roles');
 const { Op, fn, col, literal, cast, where: sqlWhere } = require('sequelize');
@@ -173,7 +175,7 @@ const getAllUsers = async (req, res, next) => {
     if (search) {
       where[Op.or] = [
         { name: { [Op.iLike]: `%${search}%` } },
-        { phone: { [Op.like]: `%${search}%` } },
+        { phone: { [Op.like]: `%${(!IN_INDIA && searchDigits(search)) || search}%` } },
         { email: { [Op.iLike]: `%${search}%` } },
       ];
     }

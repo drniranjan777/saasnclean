@@ -349,7 +349,7 @@ class _GarmentsScreenState extends ConsumerState<GarmentsScreen> {
             else if (toNum(b['discount']) > 0)
               KeyValue('Order discount', '− ${rupees(b['discount'], exact: true)}'),
             if (toNum(preview['deliveryFee']) > 0) KeyValue('Pickup & delivery', rupees(preview['deliveryFee'], exact: true)),
-            if (toNum(preview['gst']) > 0) KeyValue('GST', rupees(preview['gst'], exact: true)),
+            if (toNum(preview['gst']) > 0) KeyValue(taxText('GST'), rupees(preview['gst'], exact: true)),
             if (toPaise(preview['roundOff']) != 0) KeyValue('Round off', rupees(preview['roundOff'], exact: true)),
             const Divider(),
             KeyValue(finalized ? 'Total' : 'Total (preview)', rupees(preview['total'], exact: true), bold: true),

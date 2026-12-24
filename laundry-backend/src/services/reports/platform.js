@@ -2,6 +2,7 @@
  * Reports: platform (group `platform`, Super Admin only) — customer subscriptions, wallet top-ups, OTP & SMS and
  * customer sign-ups. None of these tables has a store, so these reports always cover the whole platform.
  */
+const { PAID_SMS, SMS_LABELS } = require('../integration.service');
 const { select, num, money, count, pct, where, NOT_ABANDONED, capRows } = require('./sql');
 const { bucketSql, fillSeries } = require('./range');
 
@@ -307,7 +308,7 @@ const wallet = async (ctx) => {
 // 17. OTP & SMS
 // ---------------------------------------------------------------------------------------------------------------
 const PROVIDERS = [
-  ['bulksms', 'YourBulkSMS (paid SMS)'],
+  [PAID_SMS, `${SMS_LABELS[PAID_SMS]} (paid SMS)`],
   ['twilio', 'Twilio Verify'],
   ['static', 'Static test OTP (no SMS)'],
   ['console', 'Test log (no SMS)'],
@@ -323,7 +324,7 @@ const otp = async (ctx) => {
     select(`
       SELECT ${bucketSql('a.created_at', ctx.group)} AS bucket,
         COUNT(*) FILTER (WHERE ${SENT}) AS sent,
-        COUNT(*) FILTER (WHERE ${SENT} AND a.provider = 'bulksms') AS paid_sms,
+        COUNT(*) FILTER (WHERE ${SENT} AND a.provider = '${PAID_SMS}') AS paid_sms,
         COUNT(*) FILTER (WHERE ${SENT} AND a.provider = 'twilio') AS twilio,
         COUNT(*) FILTER (WHERE ${SENT} AND a.provider = 'static') AS static_used,
         COUNT(*) FILTER (WHERE a.action = 'otp_send' AND a.outcome = 'failed') AS failed,
@@ -378,7 +379,7 @@ const otp = async (ctx) => {
   return {
     kpis: [
       kpi('sent', 'OTPs sent', t.sent, 'count'),
-      kpi('paidSms', 'Paid SMS (YourBulkSMS)', t.paidSms, 'count'),
+      kpi('paidSms', `Paid SMS (${SMS_LABELS[PAID_SMS]})`, t.paidSms, 'count'),
       kpi('twilio', 'Twilio Verify', t.twilio, 'count'),
       kpi('staticUsed', 'Static test OTP', t.staticUsed, 'count', t.staticUsed > 0 ? { tone: 'warn' } : {}),
       kpi('failedSends', 'Failed to send', t.failed, 'count', t.failed > 0 ? { tone: 'bad' } : {}),
@@ -430,7 +431,7 @@ const otp = async (ctx) => {
       ], outcomes, { totals: { outcome: 'Total', count: sum(outcomes, 'count') } }),
     ],
     notes: [
-      'Paid SMS are OTP texts sent through YourBulkSMS; the static test OTP and the test log send no SMS.',
+      `Paid SMS are OTP texts sent through ${SMS_LABELS[PAID_SMS]}; the static test OTP and the test log send no SMS.`,
       'Not logged: normal code expiry, too many wrong tries, rate-limit and cooldown refusals, and test SMS from Integrations. Sends stopped by the paid-SMS limit show as Failed to send.',
       'Covers customer and delivery partner sign-ins.',
     ],

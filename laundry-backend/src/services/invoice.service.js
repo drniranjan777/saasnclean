@@ -2,6 +2,7 @@ const { Op } = require('sequelize');
 const { sequelize } = require('../config/db');
 const { Booking, BookingItem } = require('../models/booking.model');
 const BookingEvent = require('../models/booking-event.model');
+const { TAX } = require('../config/store-country');
 const Address = require('../models/address.model');
 const User = require('../models/user.model');
 const GstSettings = require('../models/gst-settings.model');
@@ -11,6 +12,7 @@ const { nextInvoiceNumber } = require('./location.service');
 const { getEffectiveSettings } = require('./invoice-settings.service');
 const { paymentSummary, paymentHistory } = require('./payment-ledger.service');
 const { toPaise, fromPaise, gstOn } = require('../utils/money');
+const { placeText, stateOf } = require('../utils/place');
 
 const invoiceError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 
@@ -124,13 +126,13 @@ const snapshot = async (booking, transaction) => {
     legalName: settings.legalName || gst?.businessName || '',
     branchName: location?.name || '',
     branchCode: location?.code || '',
-    address: [location?.addressLine, location?.city, location?.state, location?.pincode].filter(Boolean).join(', ') || settings.address || gst?.businessAddress || '',
-    state: location?.state || '',
+    address: (location && placeText(location)) || settings.address || gst?.businessAddress || '',
+    state: stateOf(location),
     phone: location?.phone || settings.phone || gst?.businessPhone || '',
     email: location?.email || settings.email || '',
     website: settings.website || '',
     gstin: location?.gstin || settings.gstin || gst?.gstin || '',
-    hsnCode: gst?.hsnCode || '',
+    hsnCode: (TAX.split && gst?.hsnCode) || '',
     logoUrl: settings.logoUrl || '',
     signatureUrl: settings.signatureUrl || '',
     sealUrl: settings.sealUrl || '',
@@ -139,8 +141,8 @@ const snapshot = async (booking, transaction) => {
     name: booking.customerName || address?.fullName || user?.name || 'Walk-in customer',
     phone: booking.customerPhone || address?.phone || user?.phone || '',
     email: user?.email || '',
-    address: address ? [address.addressLine, address.city, address.state, address.pincode].filter(Boolean).join(', ') : '',
-    state: address?.state || '',
+    address: address ? placeText(address) : '',
+    state: stateOf(address),
   };
   const meta = {
     title: settings.invoiceTitle,

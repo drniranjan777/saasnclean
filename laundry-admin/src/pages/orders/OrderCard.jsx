@@ -1,3 +1,4 @@
+import { telLink } from '../../utils/phone';
 import { ltr, own } from '../../i18n';
 import { Link } from 'react-router-dom';
 import {
@@ -72,7 +73,7 @@ export function orderActions(booking, { isAdmin, role: roleIn, storeName, onMove
     },
     // Edit the pickup date / slot and the due date / time (the board card's pencil)
     schedule: can(role, 'orders.schedule') && !DONE.includes(s) && { key: 'schedule', label: 'Edit dates', icon: HiOutlineCalendar, onClick: () => onDialog('schedule', booking) },
-    call: talks && mobile && { key: 'call', label: 'Call', icon: HiOutlinePhone, href: `tel:+91${mobile}` },
+    call: talks && mobile && { key: 'call', label: 'Call', icon: HiOutlinePhone, href: telLink(mobile) },
     notify: talks && wa && { key: 'notify', label: 'Notify', menuLabel: 'Notify on WhatsApp', icon: FaWhatsapp, href: wa },
     correct: can(role, 'orders.correct') && CORRECTIONS[s] && { key: 'correct', label: 'Correct status', icon: HiOutlinePencilAlt, onClick: () => onDialog('correct', booking) },
     cancel: !DONE.includes(s) && canDoMove(role, s, 'cancelled') && { key: 'cancel', label: 'Cancel order', icon: HiOutlineX, danger: true, onClick: () => onDialog('reason', booking, 'cancelled') },

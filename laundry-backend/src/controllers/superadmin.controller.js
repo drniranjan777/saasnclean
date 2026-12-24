@@ -1,4 +1,5 @@
 const { TIME_ZONE } = require('../config/store-time');
+const { searchDigits } = require('../utils/phone');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { Op, fn, col } = require('sequelize');
@@ -263,7 +264,7 @@ const includes = (search) => {
   const q = String(search || '').trim().slice(0, 60);
   const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   const digits = q.replace(/\D/g, '');
-  const phoneLike = /^[\d\s()+-]+$/.test(q) && digits.length >= 4 ? [{ phone: { [Op.like]: `%${digits.slice(-10)}%` } }] : [];
+  const phoneLike = /^[\d\s()+-]+$/.test(q) && digits.length >= 4 ? [{ phone: { [Op.like]: `%${searchDigits(q)}%` } }] : [];
   const userWhere = q ? { [Op.or]: [{ name: { [Op.iLike]: like } }, { email: { [Op.iLike]: like } }, ...phoneLike] } : undefined;
   return [
     { model: User, as: 'user', attributes: ['id', 'name', 'phone', 'email'], where: userWhere, required: !!userWhere },

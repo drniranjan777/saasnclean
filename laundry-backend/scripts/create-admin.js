@@ -7,6 +7,7 @@ const bcrypt = require('bcryptjs');
 const { sequelize } = require('../src/config/db');
 require('../src/models/index');
 const User = require('../src/models/user.model');
+const { DIAL } = require('../src/utils/phone');
 
 const ADMIN_PASSWORD = requireAdminPassword();
 
@@ -38,7 +39,7 @@ async function createAdmin() {
         name: 'Admin',
         email: ADMIN_EMAIL,
         phone: '9999999999',
-        countryCode: '+91',
+        countryCode: DIAL,
         password: hashedPassword,
         role: 'admin',
         isVerified: true,

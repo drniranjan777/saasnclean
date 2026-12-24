@@ -2,7 +2,7 @@ const bcrypt = require('bcryptjs');
 const { Op, fn, col, where: sqlWhere } = require('sequelize');
 const User = require('../models/user.model');
 const { Location } = require('../models/location.model');
-const { normalisePhone } = require('./auth.service');
+const { normalisePhone, isMobile, MOBILE_NEEDED } = require('../utils/phone');
 const { isUuid } = require('../utils/location-scope');
 const { STAFF_ROLES } = require('../utils/roles');
 
@@ -16,7 +16,6 @@ const staffError = (statusCode, message) => Object.assign(new Error(message), { 
 
 // Staff sign in to the store panel with email + password; the phone is a contact number, but it is also unique
 // across every account (a customer's or partner's number can't be reused), so it is checked like the driver form does
-const isMobile = (phone) => /^[6-9]\d{9}$/.test(phone);
 const isEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 const DUPLICATE = 'A user with this email or phone already exists';
 
@@ -40,8 +39,8 @@ const staffInput = (body = {}, { partial = false } = {}) => {
     out.email = email;
   }
   if (given('phone') || !partial) {
-    const phone = normalisePhone(body.phone ?? ''); // +91 / 0 / spaces dropped: the last 10 digits
-    if (!isMobile(phone)) throw staffError(422, 'Enter a valid 10-digit mobile number');
+    const phone = normalisePhone(body.phone ?? ''); // +91 / 0 / spaces dropped
+    if (!isMobile(phone)) throw staffError(422, MOBILE_NEEDED);
     out.phone = phone;
   }
   if (given('password') || !partial) {

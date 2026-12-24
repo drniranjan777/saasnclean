@@ -22,8 +22,8 @@ const getSlides = async (req, res, next) => {
 };
 
 const storeConfig = async () => {
-  const { code, currency, symbol } = storeAccount.countryView(await storeAccount.readAccount());
-  return { country: code, currency, currencySymbol: symbol, payment: await checkout.publicGateway() };
+  const { code, currency, symbol, phone, tax, regions } = storeAccount.countryView(await storeAccount.readAccount());
+  return { country: code, currency, currencySymbol: symbol, phone, tax, regions, payment: await checkout.publicGateway() };
 };
 
 /**

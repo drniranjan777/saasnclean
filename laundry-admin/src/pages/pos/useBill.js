@@ -1,3 +1,4 @@
+import { COUNTER_NEEDED, isCounterPhone } from '../../utils/phone';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import api from '../../api/axios';
@@ -528,7 +529,7 @@ export function useBill({ storeId, config, services, priceFor, serviceId, onServ
     if (isElsewhere(bill.notice)) return Promise.resolve(false);
     if (busyRef.current) return run('save'); // not started: says what it is waiting for
     if (!props.current.config) return Promise.resolve({ field: 'config', message: 'The store\'s prices and GST settings are not loaded yet. Try again in a moment.' });
-    const problem = billProblem(bill, { totals: billTotals(bill, props.current.config), services: props.current.services, ready: readyOf(bill), today: istDay() });
+    const problem = billProblem(bill, { totals: billTotals(bill, props.current.config), services: props.current.services, ready: readyOf(bill), today: istDay(), phoneProblem: (phone) => (isCounterPhone(phone) ? null : COUNTER_NEEDED) });
     if (problem) return Promise.resolve(problem);
     return run('save', async () => {
       let order = null;

@@ -1,3 +1,5 @@
+import { country } from '../i18n';
+import { MOBILE_NEEDED, isMobile, phoneDigits } from '../utils/phone';
 import { useState, useEffect } from 'react';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
@@ -44,7 +46,7 @@ export default function DeliveryBoysPage() {
 
   const handleSave = async () => {
     if (!form.name || !form.phone) { toast.error('Name and phone are required'); return; }
-    if (!/^[6-9]\d{9}$/.test(form.phone)) { toast.error('Enter a valid 10-digit mobile number; it is their login'); return; }
+    if (!isMobile(form.phone)) { toast.error(country.code === 'IN' ? 'Enter a valid 10-digit mobile number; it is their login' : MOBILE_NEEDED); return; }
     if (!isManager && !form.locationId) { toast.error('Choose the store this delivery boy works at'); return; }
     try {
       if (editId) {
@@ -109,7 +111,7 @@ export default function DeliveryBoysPage() {
           <h3 className="font-semibold mb-4">{editId ? 'Edit Delivery Boy' : 'Create New Delivery Boy'}</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <input placeholder="Full Name *" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="px-3 py-2 border rounded-lg text-sm" />
-            <input placeholder="Mobile number (login) *" inputMode="numeric" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })} className="px-3 py-2 border rounded-lg text-sm" />
+            <input placeholder="Mobile number (login) *" inputMode="numeric" value={form.phone} onChange={(e) => setForm({ ...form, phone: country.code === 'IN' ? e.target.value.replace(/\D/g, '').slice(0, 10) : phoneDigits(e.target.value) })} className="px-3 py-2 border rounded-lg text-sm" />
             <input placeholder="Email (optional)" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="px-3 py-2 border rounded-lg text-sm" />
             <div className="relative">
               <input

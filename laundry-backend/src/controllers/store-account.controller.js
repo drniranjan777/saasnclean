@@ -1,6 +1,6 @@
 const account = require('../services/store-account.service');
 const { COUNTRIES, CURRENCIES, countryOf } = require('../config/countries');
-const { TIME_ZONE } = require('../config/store-time');
+const { CODE } = require('../config/store-country');
 const { StorePlanPayment } = require('../models/store-account.model');
 const paymentService = require('../services/payment.service');
 const { validSignature } = require('./webhook.controller');
@@ -76,8 +76,8 @@ const superView = async () => {
   const [plans, payments, creds] = await Promise.all([account.listPlans({ all: true }), account.listPayments(countryOf(a.country).offset), account.platformCredentials()]);
   return {
     ...account.statusOf(a), period: a.period, country: account.countryView(a), plans, payments, canPayOnline: !!creds, trialDays: account.TRIAL_DAYS,
-    // The clock is set by STORE_COUNTRY in the server's .env, not here
-    clockDiffers: countryOf(a.country).timeZone !== TIME_ZONE,
+    // The clock, phones and tax are set by STORE_COUNTRY in the server's .env, not here
+    clockDiffers: a.country !== CODE,
     countries: Object.entries(COUNTRIES).map(([code, c]) => ({ code, name: c.name, currency: c.currency })), currencies: CURRENCIES,
   };
 };

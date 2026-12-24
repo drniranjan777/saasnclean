@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/config/env.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/format.dart';
 import '../../../../core/widgets/brand_widgets.dart';
 import '../../../auth/application/session_controller.dart';
 import '../../../location/data/location_repository.dart';
@@ -98,7 +99,7 @@ class _DeliveringTo extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme.branded;
     final area = ref.watch(serviceAreaProvider);
-    final place = area == null ? 'Choose location' : [area.city ?? area.area, area.pincode].whereType<String>().where((s) => s.isNotEmpty).join(' ');
+    final place = area == null ? 'Choose location' : usesAreas ? area.label : [area.city ?? area.area, area.pincode].whereType<String>().where((s) => s.isNotEmpty).join(' ');
     return Material(
       color: Colors.white.withValues(alpha: 0.14),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Colors.white.withValues(alpha: 0.2))),

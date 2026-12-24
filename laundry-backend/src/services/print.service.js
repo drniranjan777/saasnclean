@@ -2,6 +2,9 @@ const { UTC_OFFSET, OFFSET_MINUTES } = require('../config/store-time');
 const jwt = require('jsonwebtoken');
 const env = require('../config/env');
 const { barcodeSvg } = require('../utils/code128');
+const { TAX, ARABIC, IN_INDIA } = require('../config/store-country');
+const { formatPhone } = require('../utils/phone');
+const { ARABIC_WORDS, ARABIC_MONTHS } = require('../config/invoice-arabic');
 
 /**
  * Printable invoice and garment-tag pages, rendered on the server so the admin panel, POS, customer app and
@@ -17,8 +20,14 @@ const esc = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&a
 const money = (n) => `₹${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+/** The invoice's own words, in Arabic when it is asked for (a store in an Arabic-speaking country); names stay as saved */
+const wordsIn = (lang) => (lang === 'ar' && ARABIC ? (text) => ARABIC_WORDS[text] ?? String(text).replace(/^Thank you for choosing (.+)!$/, 'شكراً لاختياركم \u2068$1\u2069!') : (text) => text);
+const isArabic = (t) => t('Paid') !== 'Paid';
+/** Phones print as they were typed in India, with the country code elsewhere */
+const phoneText = (phone) => (IN_INDIA ? phone : formatPhone(phone));
+
 /** Date in India time in the configured format */
-const fmtDate = (value, format = 'DD MMM YYYY') => {
+const fmtDate = (value, format = 'DD MMM YYYY', months = MONTHS) => {
   if (!value) return '';
   const d = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00${UTC_OFFSET}`) : new Date(value);
   if (Number.isNaN(d.getTime())) return '';
@@ -28,7 +37,7 @@ const fmtDate = (value, format = 'DD MMM YYYY') => {
   const yyyy = ist.getUTCFullYear();
   if (format === 'DD/MM/YYYY') return `${dd}/${mm}/${yyyy}`;
   if (format === 'YYYY-MM-DD') return `${yyyy}-${mm}-${dd}`;
-  return `${dd} ${MONTHS[ist.getUTCMonth()]} ${yyyy}`;
+  return `${dd} ${months[ist.getUTCMonth()]} ${yyyy}`;
 };
 
 /** "18:00" → "6 PM", "18:30" → "6:30 PM" */
@@ -73,24 +82,24 @@ ${roll === '58mm' ? `body { ${narrow} }` : ''}
 ${roll === '80mm' ? `@media print and (max-width: 70mm) { .sheet { max-width: ${ROLLS['58mm'].text}mm; } body { ${narrow} } }` : ''}`;
 };
 
-const toolbar = (sizes, current, extra = '') => `
+const toolbar = (sizes, current, extra = '', t = (x) => x, other = '') => `
 <div class="toolbar no-print">
-  <span>Paper:</span>
+  <span>${t('Paper:')}</span>
   ${sizes.map(s => `<a class="${s === current ? 'on' : ''}" href="?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(extra)), size: s })}">${esc(s.toUpperCase())}</a>`).join('')}
-  <button type="button" data-act="print">Print / Save as PDF</button>
-  <button type="button" data-act="share">Share</button>
+  <button type="button" data-act="print">${t('Print / Save as PDF')}</button>
+  <button type="button" data-act="share">${t('Share')}</button>${other}
 </div>`;
 
 /**
  * Toolbar actions and optional auto-print (nonce-allowed script; the page CSP blocks all other scripts).
  * roll ('80mm' | '58mm'): also makes the page exactly as long as the receipt (see receiptPage), once its logo is there.
  */
-const pageScript = (nonce, autoPrint, roll) => (!nonce ? '' : `<script nonce="${esc(nonce)}">
+const pageScript = (nonce, autoPrint, roll, t = (x) => x) => (!nonce ? '' : `<script nonce="${esc(nonce)}">
 document.querySelectorAll('[data-act]').forEach(function (b) {
   b.addEventListener('click', function () {
     if (b.dataset.act === 'print') return window.print();
     if (navigator.share) return navigator.share({ title: document.title, url: location.href }).catch(function () {});
-    if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(function () { alert('Link copied'); });
+    if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(function () { alert('${t('Link copied')}'); });
   });
 });
 ${roll ? `function fitPage() {
@@ -126,25 +135,26 @@ table { width: 100%; border-collapse: collapse; }
 const STATE_LABEL = { unpaid: 'Unpaid', partially_paid: 'Partially paid', paid: 'Paid', overpaid: 'Paid (credit due)', refunded: 'Refunded' };
 
 /** Totals rows shared by both layouts: [label, value, className] */
-const summaryRows = (inv, show) => {
-  const rows = [['Total garments', String(inv.totalGarments), '']];
-  rows.push(['Subtotal', money(inv.subtotal), '']);
-  if (show.discount && Number(inv.discount) > 0) rows.push(['Discount', `− ${money(inv.discount)}`, '']);
-  if (Number(inv.deliveryFee) > 0) rows.push(['Pickup & delivery', money(inv.deliveryFee), '']);
+const summaryRows = (inv, show, t) => {
+  const rows = [[t('Total garments'), String(inv.totalGarments), '']];
+  rows.push([t('Subtotal'), money(inv.subtotal), '']);
+  if (show.discount && Number(inv.discount) > 0) rows.push([t('Discount'), `− ${money(inv.discount)}`, '']);
+  if (Number(inv.deliveryFee) > 0) rows.push([t('Pickup & delivery'), money(inv.deliveryFee), '']);
   if (Number(inv.taxTotal) > 0) {
-    rows.push([`Taxable amount${inv.taxMode === 'inclusive' ? ' (GST included)' : ''}`, money(inv.taxableAmount), 'muted']);
-    if (Number(inv.igst) > 0) rows.push([`IGST ${Number(inv.gstRate)}%`, money(inv.igst), 'muted']);
+    rows.push([`${t('Taxable amount')}${inv.taxMode === 'inclusive' ? ` (${t(`${TAX.name} included`)})` : ''}`, money(inv.taxableAmount), 'muted']);
+    if (!TAX.split) rows.push([`${t(TAX.name)} ${Number(inv.gstRate)}%`, money(inv.taxTotal), 'muted']);
+    else if (Number(inv.igst) > 0) rows.push([`IGST ${Number(inv.gstRate)}%`, money(inv.igst), 'muted']);
     else {
       rows.push([`CGST ${Number(inv.gstRate) / 2}%`, money(inv.cgst), 'muted']);
       rows.push([`SGST ${Number(inv.gstRate) / 2}%`, money(inv.sgst), 'muted']);
     }
   }
-  if (Number(inv.roundOff) !== 0) rows.push(['Round-off', money(inv.roundOff), 'muted']);
-  rows.push(['Grand total', money(inv.total), 'b grand']);
+  if (Number(inv.roundOff) !== 0) rows.push([t('Round-off'), money(inv.roundOff), 'muted']);
+  rows.push([t('Grand total'), money(inv.total), 'b grand']);
   if (show.balance) {
-    rows.push(['Amount paid', money(inv.payment?.amountPaid), '']);
-    rows.push(['Balance due', money(inv.payment?.balanceDue), Number(inv.payment?.balanceDue) > 0 ? 'b due' : '']);
-    if (Number(inv.payment?.creditDue) > 0) rows.push(['Credit due to customer', money(inv.payment.creditDue), 'b']);
+    rows.push([t('Amount paid'), money(inv.payment?.amountPaid), '']);
+    rows.push([t('Balance due'), money(inv.payment?.balanceDue), Number(inv.payment?.balanceDue) > 0 ? 'b due' : '']);
+    if (Number(inv.payment?.creditDue) > 0) rows.push([t('Credit due to customer'), money(inv.payment.creditDue), 'b']);
   }
   return rows;
 };
@@ -158,18 +168,21 @@ const lineDesc = (l, show) => {
   return out;
 };
 
+/** A phone number: read left to right in an Arabic invoice too */
+const ltr = (text) => (ARABIC ? `<bdi dir="ltr">${esc(text)}</bdi>` : esc(text));
+
 /** Full-page invoice (A4 / A5) */
-const pageInvoice = (inv) => {
+const pageInvoice = (inv, t) => {
   const m = inv.meta || {};
   const show = m.show || {};
   const s = inv.seller || {};
   const c = inv.customer || {};
-  const fmt = m.dateFormat;
+  const date = (value, format = m.dateFormat) => fmtDate(value, format, isArabic(t) ? ARABIC_MONTHS : MONTHS);
   const lines = inv.lines || [];
   const payments = inv.payments || [];
   return `
 <div class="sheet">
-  ${inv.status === 'cancelled' ? '<div class="void">CANCELLED</div>' : ''}
+  ${inv.status === 'cancelled' ? `<div class="void">${t('CANCELLED')}</div>` : ''}
   ${m.header ? `<div class="center muted small" style="margin-bottom:4mm">${esc(m.header)}</div>` : ''}
   <table class="head"><tr>
     <td style="width:60%;vertical-align:top">
@@ -178,38 +191,38 @@ const pageInvoice = (inv) => {
       ${s.legalName && s.legalName !== s.companyName ? `<div>${esc(s.legalName)}</div>` : ''}
       ${s.branchName ? `<div>${esc(s.branchName)}${s.branchCode ? ` (${esc(s.branchCode)})` : ''}</div>` : ''}
       <div class="muted">${esc(s.address)}</div>
-      <div class="muted">${[s.phone && `Ph: ${esc(s.phone)}`, s.email && esc(s.email), s.website && esc(s.website)].filter(Boolean).join(' · ')}</div>
-      ${s.gstin ? `<div><span class="b">GSTIN:</span> ${esc(s.gstin)}</div>` : ''}
+      <div class="muted">${[s.phone && `${t('Ph:')} ${ltr(s.phone)}`, s.email && esc(s.email), s.website && esc(s.website)].filter(Boolean).join(' · ')}</div>
+      ${s.gstin ? `<div><span class="b">${t(TAX.id)}:</span> ${esc(s.gstin)}</div>` : ''}
     </td>
     <td style="vertical-align:top" class="right">
-      <div class="b" style="font-size:1.5em;letter-spacing:.04em">${esc((m.title || 'Tax Invoice').toUpperCase())}</div>
+      <div class="b" style="font-size:1.5em;letter-spacing:.04em">${esc(t(m.title || 'Tax Invoice').toUpperCase())}</div>
       <table class="kv">
-        <tr><td>Invoice no.</td><td class="b mono">${esc(inv.invoiceNumber)}${inv.revision > 1 ? ` <span class="muted">(rev ${inv.revision})</span>` : ''}</td></tr>
-        <tr><td>Invoice date</td><td>${fmtDate(inv.issuedAt, fmt)}</td></tr>
-        <tr><td>Order no.</td><td class="mono">${esc(m.orderNumber)}</td></tr>
-        ${show.orderSource ? `<tr><td>Order source</td><td>${esc(m.orderSource)}</td></tr>` : ''}
-        <tr><td>Payment</td><td>${esc(STATE_LABEL[inv.payment?.paymentState] || '')}</td></tr>
+        <tr><td>${t('Invoice no.')}</td><td class="b mono">${esc(inv.invoiceNumber)}${inv.revision > 1 ? ` <span class="muted">(${t('rev')} ${inv.revision})</span>` : ''}</td></tr>
+        <tr><td>${t('Invoice date')}</td><td>${date(inv.issuedAt)}</td></tr>
+        <tr><td>${t('Order no.')}</td><td class="mono">${esc(m.orderNumber)}</td></tr>
+        ${show.orderSource ? `<tr><td>${t('Order source')}</td><td>${esc(t(m.orderSource))}</td></tr>` : ''}
+        <tr><td>${t('Payment')}</td><td>${esc(t(STATE_LABEL[inv.payment?.paymentState] || ''))}</td></tr>
       </table>
     </td>
   </tr></table>
 
   <table class="parties"><tr>
     <td style="width:55%">
-      <div class="label">Bill to</div>
-      <div class="b">${esc(c.name)}</div>
-      ${show.customerPhone && c.phone ? `<div>${esc(c.phone)}</div>` : ''}
+      <div class="label">${t('Bill to')}</div>
+      <div class="b">${esc(t(c.name))}</div>
+      ${show.customerPhone && c.phone ? `<div>${ltr(phoneText(c.phone))}</div>` : ''}
       ${show.customerAddress && c.address ? `<div class="muted">${esc(c.address)}</div>` : ''}
     </td>
     <td>
-      ${show.pickupDate && m.pickupDate ? `<div><span class="label">Pickup date</span> ${fmtDate(m.pickupDate, fmt)}</div>` : ''}
-      ${show.deliveryDate && m.deliveryDate ? `<div><span class="label">Expected delivery</span> ${fmtDate(m.deliveryDate, fmt)}</div>` : ''}
-      ${m.placeOfSupply ? `<div><span class="label">Place of supply</span> ${esc(m.placeOfSupply)}</div>` : ''}
-      ${s.hsnCode && Number(inv.taxTotal) > 0 ? `<div><span class="label">SAC</span> ${esc(s.hsnCode)}</div>` : ''}
+      ${show.pickupDate && m.pickupDate ? `<div><span class="label">${t('Pickup date')}</span> ${date(m.pickupDate)}</div>` : ''}
+      ${show.deliveryDate && m.deliveryDate ? `<div><span class="label">${t('Expected delivery')}</span> ${date(m.deliveryDate)}</div>` : ''}
+      ${m.placeOfSupply ? `<div><span class="label">${t('Place of supply')}</span> ${esc(m.placeOfSupply)}</div>` : ''}
+      ${s.hsnCode && Number(inv.taxTotal) > 0 ? `<div><span class="label">${t('SAC')}</span> ${esc(s.hsnCode)}</div>` : ''}
     </td>
   </tr></table>
 
   <table class="items">
-    <thead><tr><th style="width:8mm">#</th><th>Description</th><th class="right" style="width:12mm">Qty</th><th class="right" style="width:22mm">Rate</th>${show.discount ? '<th class="right" style="width:20mm">Disc.</th>' : ''}<th class="right" style="width:26mm">Amount</th></tr></thead>
+    <thead><tr><th style="width:8mm">#</th><th>${t('Description')}</th><th class="right" style="width:12mm">${t('Qty')}</th><th class="right" style="width:22mm">${t('Rate')}</th>${show.discount ? `<th class="right" style="width:20mm">${t('Disc.')}</th>` : ''}<th class="right" style="width:26mm">${t('Amount')}</th></tr></thead>
     <tbody>
       ${lines.map(l => `<tr><td>${l.sn}</td><td>${lineDesc(l, show)}</td><td class="right">${l.quantity}</td><td class="right">${money(l.unitPrice)}</td>${show.discount ? `<td class="right">${Number(l.discount) > 0 ? money(l.discount) : '—'}</td>` : ''}<td class="right">${money(l.lineTotal)}</td></tr>`).join('')}
     </tbody>
@@ -218,72 +231,72 @@ const pageInvoice = (inv) => {
   <table class="bottom"><tr>
     <td style="width:52%;vertical-align:top">
       ${show.paymentHistory && payments.length ? `
-        <div class="label">Payment history</div>
-        <table class="pay">${payments.map(p => `<tr><td>${fmtDate(p.at, fmt)}</td><td>${esc(p.kind === 'refund' ? 'Refund' : p.method.toUpperCase())}${p.reference || p.gatewayPaymentId ? ` <span class="muted mono">${esc(p.reference || p.gatewayPaymentId)}</span>` : ''}</td><td class="right">${p.kind === 'refund' ? '− ' : ''}${money(p.amount)}</td></tr>`).join('')}</table>` : ''}
-      ${m.paymentMethod ? `<div class="muted small" style="margin-top:2mm">Payment method: ${esc(m.paymentMethod)}</div>` : ''}
+        <div class="label">${t('Payment history')}</div>
+        <table class="pay">${payments.map(p => `<tr><td>${date(p.at)}</td><td>${esc(t(p.kind === 'refund' ? 'Refund' : p.method.toUpperCase()))}${p.reference || p.gatewayPaymentId ? ` <span class="muted mono">${esc(p.reference || p.gatewayPaymentId)}</span>` : ''}</td><td class="right">${p.kind === 'refund' ? '− ' : ''}${money(p.amount)}</td></tr>`).join('')}</table>` : ''}
+      ${m.paymentMethod ? `<div class="muted small" style="margin-top:2mm">${t('Payment method:')} ${esc(t(m.paymentMethod))}</div>` : ''}
       ${show.barcode ? `<div style="width:55mm;margin-top:4mm">${barcodeSvg(inv.invoiceNumber, { height: '10mm' })}<div class="mono small center">${esc(inv.invoiceNumber)}</div></div>` : ''}
     </td>
     <td style="vertical-align:top">
-      <table class="sum">${summaryRows(inv, show).map(([k, v, cls]) => `<tr class="${cls}"><td>${esc(k)}</td><td class="right">${esc(v)}</td></tr>`).join('')}</table>
+      <table class="sum">${summaryRows(inv, show, t).map(([k, v, cls]) => `<tr class="${cls}"><td>${esc(k)}</td><td class="right">${esc(v)}</td></tr>`).join('')}</table>
     </td>
   </tr></table>
 
-  ${show.terms && m.terms ? `<div class="terms"><div class="label">Terms &amp; conditions</div>${esc(m.terms)}</div>` : ''}
-  ${m.instructions ? `<div class="terms"><div class="label">Instructions</div>${esc(m.instructions)}</div>` : ''}
+  ${show.terms && m.terms ? `<div class="terms"><div class="label">${t('Terms &amp; conditions')}</div>${esc(t(m.terms))}</div>` : ''}
+  ${m.instructions ? `<div class="terms"><div class="label">${t('Instructions')}</div>${esc(m.instructions)}</div>` : ''}
   <table class="sign"><tr>
-    <td>${show.thankYou && m.thankYou ? `<div class="b">${esc(m.thankYou)}</div>` : ''}</td>
+    <td>${show.thankYou && m.thankYou ? `<div class="b">${esc(t(m.thankYou))}</div>` : ''}</td>
     <td class="right">
       ${show.seal && s.sealUrl ? `<img src="${esc(s.sealUrl)}" alt="" style="max-height:20mm;margin-right:4mm">` : ''}
-      ${show.signature ? `${s.signatureUrl ? `<img src="${esc(s.signatureUrl)}" alt="" style="max-height:15mm"><br>` : '<div style="height:12mm"></div>'}<div class="muted small">Authorised signatory · ${esc(s.companyName)}</div>` : ''}
+      ${show.signature ? `${s.signatureUrl ? `<img src="${esc(s.signatureUrl)}" alt="" style="max-height:15mm"><br>` : '<div style="height:12mm"></div>'}<div class="muted small">${t('Authorised signatory')} · ${esc(s.companyName)}</div>` : ''}
     </td>
   </tr></table>
   ${m.footer ? `<div class="center muted small" style="margin-top:4mm">${esc(m.footer)}</div>` : ''}
-  <div class="center muted small" style="margin-top:2mm">This is a computer-generated invoice.</div>
+  <div class="center muted small" style="margin-top:2mm">${t('This is a computer-generated invoice.')}</div>
 </div>`;
 };
 
 /** Thermal receipt (80 mm / 58 mm) */
-const receiptInvoice = (inv) => {
+const receiptInvoice = (inv, t) => {
   const m = inv.meta || {};
   const show = m.show || {};
   const s = inv.seller || {};
   const c = inv.customer || {};
-  const fmt = m.dateFormat;
+  const date = (value, format = m.dateFormat) => fmtDate(value, format, isArabic(t) ? ARABIC_MONTHS : MONTHS);
   return `
 <div class="sheet receipt">
-  ${inv.status === 'cancelled' ? '<div class="center b">*** CANCELLED ***</div>' : ''}
+  ${inv.status === 'cancelled' ? `<div class="center b">*** ${t('CANCELLED')} ***</div>` : ''}
   ${m.header ? `<div class="center small text">${esc(m.header)}</div>` : ''}
   <div class="center">
     ${show.logo && s.logoUrl ? `<img src="${esc(s.logoUrl)}" alt="" style="max-height:12mm;max-width:40mm"><br>` : ''}
     <div class="b" style="font-size:1.2em">${esc(s.companyName)}</div>
     ${s.branchName ? `<div>${esc(s.branchName)}</div>` : ''}
     <div class="small">${esc(s.address)}</div>
-    ${s.phone ? `<div class="small">Ph: ${esc(s.phone)}</div>` : ''}
-    ${s.gstin ? `<div class="small">GSTIN: ${esc(s.gstin)}</div>` : ''}
-    <div class="b" style="margin-top:1mm">${esc((m.title || 'Tax Invoice').toUpperCase())}</div>
+    ${s.phone ? `<div class="small">${t('Ph:')} ${ltr(s.phone)}</div>` : ''}
+    ${s.gstin ? `<div class="small">${t(TAX.id)}: ${esc(s.gstin)}</div>` : ''}
+    <div class="b" style="margin-top:1mm">${esc(t(m.title || 'Tax Invoice').toUpperCase())}</div>
   </div>
   <div class="rule"></div>
   <table class="kv small">
-    <tr><td>Invoice</td><td class="right mono">${esc(inv.invoiceNumber)}</td></tr>
-    <tr><td>Date</td><td class="right">${fmtDate(inv.issuedAt, fmt)}</td></tr>
-    <tr><td>Order</td><td class="right mono">${esc(m.orderNumber)}</td></tr>
-    ${show.orderSource ? `<tr><td>Source</td><td class="right">${esc(m.orderSource)}</td></tr>` : ''}
-    <tr><td>Customer</td><td class="right">${esc(c.name)}</td></tr>
-    ${show.customerPhone && c.phone ? `<tr><td>Phone</td><td class="right">${esc(c.phone)}</td></tr>` : ''}
-    ${show.deliveryDate && m.deliveryDate ? `<tr><td>Delivery</td><td class="right">${fmtDate(m.deliveryDate, fmt)}</td></tr>` : ''}
+    <tr><td>${t('Invoice')}</td><td class="right mono">${esc(inv.invoiceNumber)}</td></tr>
+    <tr><td>${t('Date')}</td><td class="right">${date(inv.issuedAt)}</td></tr>
+    <tr><td>${t('Order')}</td><td class="right mono">${esc(m.orderNumber)}</td></tr>
+    ${show.orderSource ? `<tr><td>${t('Source')}</td><td class="right">${esc(t(m.orderSource))}</td></tr>` : ''}
+    <tr><td>${t('Customer')}</td><td class="right">${esc(t(c.name))}</td></tr>
+    ${show.customerPhone && c.phone ? `<tr><td>${t('Phone')}</td><td class="right">${ltr(phoneText(c.phone))}</td></tr>` : ''}
+    ${show.deliveryDate && m.deliveryDate ? `<tr><td>${t('Delivery')}</td><td class="right">${date(m.deliveryDate)}</td></tr>` : ''}
   </table>
   <div class="rule"></div>
   <table class="small lines">
-    <tr class="b"><td>Item</td><td class="right">Qty</td><td class="right">Amt</td></tr>
+    <tr class="b"><td>${t('Item')}</td><td class="right">${t('Qty')}</td><td class="right">${t('Amt')}</td></tr>
     ${(inv.lines || []).map(l => `<tr><td>${esc(l.name)}${show.serviceType && l.service ? ` <span class="muted">(${esc(l.service)})</span>` : ''}<div class="muted">@ ${money(l.unitPrice)}${Number(l.discount) > 0 && show.discount ? ` − ${money(l.discount)}` : ''}</div></td><td class="right">${l.quantity}</td><td class="right">${money(l.lineTotal)}</td></tr>`).join('')}
   </table>
   <div class="rule"></div>
-  <table class="small sum">${summaryRows(inv, show).map(([k, v, cls]) => `<tr class="${cls}"><td>${esc(k)}</td><td class="right">${esc(v)}</td></tr>`).join('')}</table>
-  ${show.paymentHistory && (inv.payments || []).length ? `<div class="rule"></div><table class="small">${inv.payments.map(p => `<tr><td>${fmtDate(p.at, 'DD/MM/YYYY')} ${esc(p.kind === 'refund' ? 'Refund' : p.method.toUpperCase())}</td><td class="right">${p.kind === 'refund' ? '− ' : ''}${money(p.amount)}</td></tr>`).join('')}</table>` : ''}
+  <table class="small sum">${summaryRows(inv, show, t).map(([k, v, cls]) => `<tr class="${cls}"><td>${esc(k)}</td><td class="right">${esc(v)}</td></tr>`).join('')}</table>
+  ${show.paymentHistory && (inv.payments || []).length ? `<div class="rule"></div><table class="small">${inv.payments.map(p => `<tr><td>${date(p.at, 'DD/MM/YYYY')} ${esc(t(p.kind === 'refund' ? 'Refund' : p.method.toUpperCase()))}</td><td class="right">${p.kind === 'refund' ? '− ' : ''}${money(p.amount)}</td></tr>`).join('')}</table>` : ''}
   ${show.barcode ? `<div class="keep" style="margin:2mm auto 0;width:90%">${barcodeSvg(inv.invoiceNumber, { height: '9mm' })}</div>` : ''}
-  ${show.terms && m.terms ? `<div class="rule"></div><div class="small text">${esc(m.terms)}</div>` : ''}
+  ${show.terms && m.terms ? `<div class="rule"></div><div class="small text">${esc(t(m.terms))}</div>` : ''}
   ${m.instructions ? `<div class="rule"></div><div class="small text">${esc(m.instructions)}</div>` : ''}
-  ${show.thankYou && m.thankYou ? `<div class="center b" style="margin-top:2mm">${esc(m.thankYou)}</div>` : ''}
+  ${show.thankYou && m.thankYou ? `<div class="center b" style="margin-top:2mm">${esc(t(m.thankYou))}</div>` : ''}
   ${m.footer ? `<div class="center small text">${esc(m.footer)}</div>` : ''}
 </div>`;
 };
@@ -309,20 +322,31 @@ const INVOICE_CSS = `
 .receipt .sum tr.grand td { border-top: 1px solid #000; font-size: 1.1em; }
 `;
 
+// Right to left: amounts keep their own direction, and what was on the right goes to the left
+const RTL_CSS = `
+[dir=rtl] .right { text-align: left; } [dir=rtl] .items th { text-align: right; } [dir=rtl] .items th.right { text-align: left; }
+[dir=rtl] .items td.right, [dir=rtl] .sum td.right, [dir=rtl] .pay td.right, [dir=rtl] .lines td.right, [dir=rtl] .receipt .small td.right { direction: ltr; }
+[dir=rtl] .kv td { padding: 1px 8px 1px 0; } [dir=rtl] .label { margin: 0 0 0 4px; letter-spacing: 0; } [dir=rtl] .mono { unicode-bidi: isolate; }
+[dir=rtl] .receipt .kv td:first-child { padding-right: 0; } [dir=rtl] .receipt .lines td + td, [dir=rtl] .receipt .sum td + td { padding: .6mm 2mm .6mm 0; }
+`;
+
 const SIZES = ['a4', 'a5', '80mm', '58mm'];
 
 /** Complete HTML document for an invoice view (from invoice.service invoiceView) */
-const renderInvoiceHtml = (inv, { size, autoPrint = false, query = '', nonce = '' } = {}) => {
+const renderInvoiceHtml = (inv, { size, autoPrint = false, query = '', nonce = '', lang = '' } = {}) => {
+  const t = wordsIn(lang);
+  const arabic = isArabic(t);
   const m = inv.meta || {};
   const paper = SIZES.includes(size) ? size : (SIZES.includes(m.paperSize) ? m.paperSize : 'a4');
   const roll = ROLLS[paper] ? paper : '';
   const copies = Math.max(1, Math.min(5, Number(m.copies) || 1));
-  const body = roll ? receiptInvoice(inv) : pageInvoice(inv);
+  const body = roll ? receiptInvoice(inv, t) : pageInvoice(inv, t);
   const pages = Array.from({ length: copies }, (_, i) => (i ? `<div style="page-break-before:always"></div>${body}` : body)).join('');
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>Invoice ${esc(inv.invoiceNumber)}</title>
-<style>:root { --fs: ${Number(m.fontSize) || 12}px; }${BASE_CSS}${INVOICE_CSS}${roll ? rollCss(roll) : PAGE_CSS[paper].replace('MARGIN', Number(m.marginMm ?? 10))}</style>${roll ? `<style id="receipt-page">${receiptPage(roll, 297)}</style>` : ''}</head>
-<body>${nonce ? toolbar(SIZES, paper, query) : ''}${pages}${pageScript(nonce, autoPrint, roll)}</body></html>`;
+  const other = ARABIC ? `\n  <a href="?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(query)), size: paper, lang: arabic ? 'en' : 'ar' })}">${arabic ? 'English' : 'العربية'}</a>` : '';
+  return `<!DOCTYPE html><html lang="${arabic ? 'ar" dir="rtl' : 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>${t('Invoice')} ${esc(inv.invoiceNumber)}</title>
+<style>:root { --fs: ${Number(m.fontSize) || 12}px; }${BASE_CSS}${INVOICE_CSS}${arabic ? RTL_CSS : ''}${roll ? rollCss(roll) : PAGE_CSS[paper].replace('MARGIN', Number(m.marginMm ?? 10))}</style>${roll ? `<style id="receipt-page">${receiptPage(roll, 297)}</style>` : ''}</head>
+<body>${nonce ? toolbar(SIZES, paper, query, t, other) : ''}${pages}${pageScript(nonce, autoPrint, roll, t)}</body></html>`;
 };
 
 // ----- Garment tags -----

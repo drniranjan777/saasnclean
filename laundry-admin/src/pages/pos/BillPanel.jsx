@@ -1,4 +1,4 @@
-import { tServer } from '../../i18n';
+import { country, tServer } from '../../i18n';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { TbAlertTriangle, TbHanger, TbNote, TbPencil, TbPlayerPause, TbPrinter, TbTag, TbX } from 'react-icons/tb';
@@ -328,7 +328,7 @@ const BillPanel = forwardRef(function BillPanel({
             <dl className="px-1">
               <Row label="Subtotal" value={money(totals.subtotal)} />
               {hasDiscount && <Row label={discountLabel(bill.discount)} value={money(-totals.discount)} />}
-              {totals.rate > 0 && <Row label={gstLabel(totals)} value={money(totals.tax)} title={`CGST ${money(totals.cgst)} + SGST ${money(totals.sgst)}`} />}
+              {totals.rate > 0 && <Row label={gstLabel(totals)} value={money(totals.tax)} title={country.tax.split ? `CGST ${money(totals.cgst)} + SGST ${money(totals.sgst)}` : undefined} />}
               {(!config || config.fallback) && <Row label="GST" value={config ? 'Not loaded' : 'Loading…'} />}
               {totals.roundOff !== 0 && <Row label="Round off" value={money(totals.roundOff)} />}
             </dl>

@@ -99,7 +99,7 @@ export default function SuperStorePage() {
           </label>
           <label className="flex items-center gap-2 text-sm pb-2"><input type="checkbox" checked={data.country.arabic} disabled={busy} onChange={(e) => send('put', '/country', { arabicEnabled: e.target.checked })} />Arabic can be chosen in the panel</label>
         </div>
-        {data.clockDiffers && <p className="mt-3 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">This server's clock follows another country. Set STORE_COUNTRY={data.country.code} in its .env and restart it, so reports and due dates use local time. For a new store only: it moves where old days begin and end.</p>}
+        {data.clockDiffers && <p className="mt-3 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">This server's clock, phone numbers and tax follow another country. Set STORE_COUNTRY={data.country.code} in its .env and restart it, so reports and due dates use local time, and phones and the tax on bills are the country's own. For a new store only: it moves where old days begin and end, and customers saved with the old numbers can't sign in.</p>}
       </section>
 
       {keys && <IntegrationCard provider="platform_razorpay" view={keys} onSaved={loadKeys} extra={

@@ -11,6 +11,8 @@ const { isUuid } = require('../utils/location-scope');
 const { audit } = require('../services/audit.service');
 const { STAFF_ROLES, isBranchRole } = require('../utils/roles');
 const staffService = require('../services/staff.service');
+const { cleanTaxId, taxIdProblem } = require('../utils/tax');
+const { PLACE } = require('../utils/place');
 
 const CODE_PATTERN = /^[A-Z0-9]{2,10}$/;
 const MANAGER_FIELDS = ['id', 'name', 'email', 'phone', 'isActive', 'lastLoginAt'];
@@ -27,7 +29,7 @@ const locationInput = (body) => ({
   pincode: blankToNull(body.pincode),
   phone: blankToNull(body.phone),
   email: blankToNull(body.email),
-  gstin: body.gstin !== undefined ? (String(body.gstin).trim().toUpperCase() || null) : undefined,
+  gstin: body.gstin !== undefined ? (cleanTaxId(String(body.gstin).trim().toUpperCase()) || null) : undefined,
   isActive: body.isActive,
   sortOrder: body.sortOrder !== undefined ? parseInt(body.sortOrder) || 0 : undefined,
 });
@@ -91,6 +93,7 @@ const createLocation = async (req, res, next) => {
     const code = cleanCode(req.body.code);
     const invoicePrefix = cleanCode(req.body.invoicePrefix) || code;
     if (!input.name) return sendError(res, 422, 'Location name is required');
+    if (taxIdProblem(input.gstin)) return sendError(res, 422, taxIdProblem(input.gstin));
     if (!CODE_PATTERN.test(code)) return sendError(res, 422, 'Code must be 2-10 letters or digits, e.g. KRM');
     if (!CODE_PATTERN.test(invoicePrefix)) return sendError(res, 422, 'Invoice prefix must be 2-10 letters or digits');
 
@@ -114,6 +117,7 @@ const updateLocation = async (req, res, next) => {
 
     const input = withoutUndefined(locationInput(req.body));
     if (input.name === '') return sendError(res, 422, 'Location name is required');
+    if (taxIdProblem(input.gstin)) return sendError(res, 422, taxIdProblem(input.gstin));
     if (req.body.code !== undefined) {
       input.code = cleanCode(req.body.code);
       if (!CODE_PATTERN.test(input.code)) return sendError(res, 422, 'Code must be 2-10 letters or digits, e.g. KRM');
@@ -145,7 +149,7 @@ const deleteLocation = async (req, res, next) => {
     // Staff of any level (their location_id would be cleared and they could no longer sign in) block it too
     const { counts } = await summarise(location);
     if (counts.orders || counts.pincodes || counts.drivers || counts.staff) {
-      return sendError(res, 409, 'This location has orders, pincodes or staff. Deactivate it instead.');
+      return sendError(res, 409, `This location has orders, ${PLACE.many} or staff. Deactivate it instead.`);
     }
     // Deleting the store would take them along, and their tags may be on clothes already
     const waiting = await PosDraft.count({ where: { locationId: location.id, status: ['open', 'held'], garmentCount: { [Op.gt]: 0 } } });

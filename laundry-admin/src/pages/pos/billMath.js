@@ -207,18 +207,21 @@ export const orderPayload = (bill, { locationId, totals, ready }) => {
   };
 };
 
+const notTenDigits = (phone) => (/^\d{10}$/.test(phone) ? null : 'Enter a 10-digit phone number');
+
 /**
  * The first thing that stops this bill from being saved, or null: { field, message, key? }.
  * field: garments | customer | name | phone | service | discount | ready | advance (the page puts the cursor there).
+ * phoneProblem(phone): what is wrong with it in the store's country (India's 10 digits when not given), or null.
  * ready: the due date shown; today: YYYY-MM-DD in India. A bill held since yesterday comes back with a date that passed.
  */
-export const billProblem = (bill, { totals, services = [], ready = null, today = '' }) => {
+export const billProblem = (bill, { totals, services = [], ready = null, today = '', phoneProblem = notTenDigits }) => {
   if (!bill.garments.length) return { field: 'garments', message: 'Add at least one garment' };
   const name = bill.customer.name.trim();
   const phone = bill.customer.phone;
   if (!name && !phone) return { field: 'customer', message: 'Choose the customer, or enter a name and phone' };
   if (!name) return { field: 'name', message: 'Enter the customer\'s name' };
-  if (!/^\d{10}$/.test(phone)) return { field: 'phone', message: 'Enter a 10-digit phone number' };
+  if (phoneProblem(phone)) return { field: 'phone', message: phoneProblem(phone) };
   // A held bill can come back after its service was switched off
   const gone = services.length ? bill.garments.find(g => g.serviceId && !services.some(s => s.id === g.serviceId)) : null;
   if (gone) return { field: 'service', key: gone.key, message: `The service of ${gone.name} is no longer offered. Choose another one for it.` };

@@ -10,6 +10,7 @@ import '../../../core/config/env.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/format.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/brand_widgets.dart';
 import '../data/auth_repository.dart';
@@ -103,7 +104,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                           keyboardType: TextInputType.phone,
                           textInputAction: TextInputAction.done,
                           autofillHints: const [AutofillHints.telephoneNumberNational],
-                          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')), LengthLimitingTextInputFormatter(14)],
+                          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')), LengthLimitingTextInputFormatter(storePhone.indian ? 14 : 18)],
                           style: text.bodyLarge,
                           decoration: InputDecoration(
                             hintText: 'Enter mobile number',
@@ -114,9 +115,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Text('🇮🇳', style: TextStyle(fontSize: 22)),
+                                  Text(storePhone.flag, style: const TextStyle(fontSize: 22)),
                                   const SizedBox(width: 8),
-                                  Text('+91', style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
+                                  Text('+${storePhone.dial}', style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
                                   const SizedBox(width: 12),
                                   Container(width: 1, height: 28, color: AppColors.border),
                                 ],

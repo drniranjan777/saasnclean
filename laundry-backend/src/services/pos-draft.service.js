@@ -12,6 +12,7 @@ const { isDay } = require('./pickup-availability.service');
 const { generateOrderNumber } = require('../utils/helpers');
 const { isUuid } = require('../utils/location-scope');
 const { toPaise, fromPaise, isAmount, gstOn, roundToRupee } = require('../utils/money');
+const { DIGITS } = require('../utils/phone');
 
 /**
  * Bills in progress at the counter (pos_drafts, migration 039). A draft reserves the order number its garment tags
@@ -95,7 +96,7 @@ const cleanBill = (input) => {
 
   const customer = input.customer || {};
   const phone = blank(customer.phone) ? '' : String(customer.phone).replace(/[\s-]/g, '');
-  if (!/^\d{0,10}$/.test(phone)) throw bad('The customer\'s phone can have at most 10 digits');
+  if (!/^\d*$/.test(phone) || phone.length > DIGITS) throw bad(`The customer's phone can have at most ${DIGITS} digits`);
   if (!blank(customer.userId) && !isUuid(customer.userId)) throw bad('The customer is not valid');
 
   const discount = input.discount || {};

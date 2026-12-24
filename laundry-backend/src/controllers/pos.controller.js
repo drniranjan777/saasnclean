@@ -12,6 +12,8 @@ const { generateOrderNumber } = require('../utils/helpers');
 const { Op } = require('sequelize');
 const crypto = require('crypto');
 const GstSettings = require('../models/gst-settings.model');
+const { IN_INDIA } = require('../config/store-country');
+const { normalisePhone } = require('../utils/phone');
 const drafts = require('../services/pos-draft.service');
 const { BookingGarment, Invoice } = require('../models/billing.model');
 const { createGarments, resolveService } = require('../services/garment.service');
@@ -207,7 +209,7 @@ const createOfflineOrder = async (req, res, next) => {
     const invoiceNumber = totalP > 0 ? await nextInvoiceNumber(location.id, t) : null;
 
     // Check if customer exists (link to app user if phone matches)
-    const existingUser = await User.findOne({ where: { phone: String(customerPhone).slice(-10) }, transaction: t });
+    const existingUser = await User.findOne({ where: { phone: IN_INDIA ? String(customerPhone).slice(-10) : normalisePhone(customerPhone) }, transaction: t });
 
     // Create booking
     const booking = await Booking.create({
@@ -234,7 +236,7 @@ const createOfflineOrder = async (req, res, next) => {
       paymentStatus: 'pending',
       status: 'confirmed',
       customerName,
-      customerPhone,
+      customerPhone: IN_INDIA ? customerPhone : normalisePhone(customerPhone),
       customerNote: customerNote || null,
       disclaimerAccepted: true,
       estimatedDeliveryDate: due.date,

@@ -17,7 +17,6 @@ final partnersProvider = FutureProvider.autoDispose((ref) async {
   return (await ref.watch(apiProvider).get('/admin/delivery-boys')).list;
 });
 
-final _mobile = RegExp(r'^[6-9]\d{9}$');
 final _email = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
 /// Delivery partners. The owner and the manager add, edit and switch them off; the front desk sees who to call.
@@ -154,14 +153,14 @@ Future<void> editPartner(BuildContext context, WidgetRef ref, [Map<String, dynam
     action: d == null ? 'Add partner' : 'Save',
     problem: () {
       if (name.trim().isEmpty) return 'Enter their name';
-      if (!_mobile.hasMatch(phone)) return 'Enter a valid 10-digit mobile number; it is their login';
+      if (!isMobile(phone)) return phoneNeeded('Enter a valid 10-digit mobile number; it is their login');
       if (email.trim().isNotEmpty && !_email.hasMatch(email.trim())) return 'Enter a valid email or leave it blank';
       if (owner && !stores.any((l) => l['id'] == store)) return 'Choose the store they work at';
       return null;
     },
     fields: (c, set) => [
       AppField(label: 'Full name *', initial: name, maxLength: 100, onChanged: (v) => name = v),
-      AppField(label: 'Mobile number (login) *', initial: phone, kind: FieldKind.phone, prefix: '+91 ', onChanged: (v) => phone = v),
+      AppField(label: 'Mobile number (login) *', initial: phone, kind: FieldKind.phone, prefix: phonePrefix, onChanged: (v) => phone = v),
       if (owner)
         AppDropdown<String>(
             label: 'Works at store *', value: store, options: {for (final l in stores) str(l['id']): str(l['name'])}, onChanged: (v) => set(() => store = v)),

@@ -23,7 +23,7 @@ class StoresTab extends ConsumerWidget {
       onRefresh: () => reload(ref, [pickupStoresProvider, pickupSettingsProvider]),
       data: (d) => PageList(children: [
         if (!owner) const ReadOnlyNote(),
-        Text('Customers are matched to a store by the pincode of their address.', style: context.text.bodySmall?.copyWith(color: AppColors.muted)),
+        Text('Customers are matched to a store by the ${usesAreas ? 'area' : 'pincode'} of their address.', style: context.text.bodySmall?.copyWith(color: AppColors.muted)),
         if (d.$1.list.isEmpty) const EmptyState(icon: Icons.storefront_outlined, title: 'No stores yet'),
         for (final s in d.$1.list) _StoreCard(s, owner: owner, usual: toInt(d.$2.map['maxAdvanceDays'])),
         Text('Slot capacity per store is set on the Time slots tab.', style: context.text.bodySmall?.copyWith(color: AppColors.muted)),

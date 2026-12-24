@@ -9,6 +9,7 @@
  * Every user value goes in as a :named replacement; the only pieces put into the SQL text are fixed fragments
  * (where(), bucketSql(), NOT_ABANDONED and the CASE expressions below).
  */
+const { TAX } = require('../../config/store-country');
 const { TIME_ZONE } = require('../../config/store-time');
 const {
   select, num, money, count, pct, where, NOT_ABANDONED, ITEM_DISCOUNT, CANCEL_AT, formatPhone, capRows,
@@ -875,7 +876,8 @@ const gstReport = {
     const tot = { invoices: sumCount(summaryRows, 'invoices'), invoiceValue: sumMoney(summaryRows, 'invoiceValue') };
     for (const k of MONEY_KEYS) tot[k] = sumMoney(summaryRows, k);
 
-    // CGST and SGST per bucket for the chart
+    // The tax per bucket for the chart: CGST and SGST, or one figure where it isn't split
+    const taxParts = TAX.split ? ['cgst', 'sgst'] : ['tax'];
     const perBucket = new Map();
     for (const r of summary) {
       const b = perBucket.get(r.bucket) || { bucket: r.bucket, parts: [] };
@@ -883,9 +885,9 @@ const gstReport = {
       perBucket.set(r.bucket, b);
     }
     const taxData = fillSeries(
-      [...perBucket.values()].map(({ bucket, parts }) => ({ bucket, cgst: sumMoney(parts, 'cgst'), sgst: sumMoney(parts, 'sgst') })),
-      ctx.range, ctx.group, ['cgst', 'sgst'],
-    ).map((r) => ({ ...r, cgst: money(r.cgst), sgst: money(r.sgst) }));
+      [...perBucket.values()].map(({ bucket, parts }) => ({ bucket, ...Object.fromEntries(taxParts.map((k) => [k, sumMoney(parts, k)])) })),
+      ctx.range, ctx.group, taxParts,
+    ).map((r) => ({ ...r, ...Object.fromEntries(taxParts.map((k) => [k, money(r[k])])) }));
 
     const registerRows = register.map((r) => ({
       invoiceNumber: r.invoice_number,
@@ -930,9 +932,7 @@ const gstReport = {
       col('rate', 'Rate', 'percent'),
       col('invoices', 'Invoices', 'count'),
       col('taxable', 'Taxable value', 'money'),
-      col('cgst', 'CGST', 'money'),
-      col('sgst', 'SGST', 'money'),
-      col('igst', 'IGST', 'money'),
+      ...(TAX.split ? [col('cgst', 'CGST', 'money'), col('sgst', 'SGST', 'money'), col('igst', 'IGST', 'money')] : []),
       col('tax', 'Total GST', 'money'),
       col('roundOff', 'Round off', 'money'),
       col('invoiceValue', 'Invoice value', 'money'),
@@ -948,9 +948,7 @@ const gstReport = {
       col('taxMode', 'GST type', 'text'),
       col('rate', 'Rate', 'percent'),
       col('taxable', 'Taxable value', 'money'),
-      col('cgst', 'CGST', 'money'),
-      col('sgst', 'SGST', 'money'),
-      col('igst', 'IGST', 'money'),
+      ...(TAX.split ? [col('cgst', 'CGST', 'money'), col('sgst', 'SGST', 'money'), col('igst', 'IGST', 'money')] : []),
       col('tax', 'Total GST', 'money'),
       col('roundOff', 'Round off', 'money'),
       col('total', 'Invoice value', 'money'),
@@ -986,9 +984,11 @@ const gstReport = {
       kpis: [
         { key: 'invoices', label: 'Invoices', value: tot.invoices, format: 'count' },
         { key: 'taxable', label: 'Taxable value', value: tot.taxable, format: 'money' },
-        { key: 'cgst', label: 'CGST', value: tot.cgst, format: 'money' },
-        { key: 'sgst', label: 'SGST', value: tot.sgst, format: 'money' },
-        { key: 'igst', label: 'IGST', value: tot.igst, format: 'money' },
+        ...(TAX.split ? [
+          { key: 'cgst', label: 'CGST', value: tot.cgst, format: 'money' },
+          { key: 'sgst', label: 'SGST', value: tot.sgst, format: 'money' },
+          { key: 'igst', label: 'IGST', value: tot.igst, format: 'money' },
+        ] : []),
         { key: 'tax', label: 'Total GST', value: tot.tax, format: 'money' },
         { key: 'invoiceValue', label: 'Invoice value', value: tot.invoiceValue, format: 'money' },
       ],
@@ -998,7 +998,7 @@ const gstReport = {
           title: ctx.group === 'month' ? 'GST by month' : 'GST by day',
           kind: 'stacked',
           format: 'money',
-          series: [{ key: 'cgst', label: 'CGST' }, { key: 'sgst', label: 'SGST' }],
+          series: TAX.split ? [{ key: 'cgst', label: 'CGST' }, { key: 'sgst', label: 'SGST' }] : [{ key: 'tax', label: 'Total GST' }],
           data: taxData,
         },
       ],

@@ -1,6 +1,7 @@
 const { TIME_ZONE } = require('../config/store-time');
 const { Op } = require('sequelize');
 const env = require('../config/env');
+const { PHONE } = require('../config/store-country');
 const User = require('../models/user.model');
 const { AuthAuditLog } = require('../models/billing.model');
 const { sendSuccess, sendError } = require('../utils/response');
@@ -17,6 +18,7 @@ const integrations = require('../services/integration.service');
 const deliveryNow = () => {
   if (integrations.activeTwilio()) return { provider: 'twilio', source: 'admin' };
   if (integrations.activeBulkSms()) return { provider: 'bulksms', source: integrations.bulkSmsSource() };
+  if (integrations.activeInfobip()) return { provider: 'infobip', source: 'admin' };
   return env.NODE_ENV === 'production' ? { provider: 'none', source: null } : { provider: 'console', source: null };
 };
 
@@ -29,8 +31,8 @@ const HOUR = 60 * 60 * 1000;
 const settingsView = async () => {
   const { row, settings } = await otpSettings.loadSettings();
   const [smsLastHour, smsLast24h, staticLast24h, staticWrong24h, inForce, updatedBy] = await Promise.all([
-    countSince(HOUR, 'bulksms'),
-    countSince(24 * HOUR, 'bulksms'),
+    countSince(HOUR, integrations.PAID_SMS),
+    countSince(24 * HOUR, integrations.PAID_SMS),
     countSince(24 * HOUR, 'static'),
     countSince(24 * HOUR, 'static', 'otp_verify', 'invalid'),
     otpSettings.smsLimits(),
@@ -44,6 +46,7 @@ const settingsView = async () => {
     limits: { ...settings.limits, inForce, serverDefault: { hourly: env.SMS_HOURLY_LIMIT, daily: env.SMS_DAILY_LIMIT } },
     usage: { smsLastHour, smsLast24h, staticLast24h, staticWrong24h },
     delivery: deliveryNow(),
+    phone: PHONE, // what a number looks like in the store's country
     updatedAt: otpSettings.updatedAtOf(row),
     updatedBy: updatedBy ? (updatedBy.name || updatedBy.email || null) : null,
   };

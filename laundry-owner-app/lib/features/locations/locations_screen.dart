@@ -50,7 +50,7 @@ class _StoreCard extends ConsumerWidget {
     final l = store;
     final on = l['isActive'] == true;
     final counts = asMap(l['counts']);
-    final address = [l['addressLine'], l['city'], l['state'], l['pincode']].map(str).where((x) => x.isNotEmpty).join(', ');
+    final address = (usesAreas ? [l['addressLine'], l['pincode'], l['city']] : [l['addressLine'], l['city'], l['state'], l['pincode']]).map(str).where((x) => x.isNotEmpty).join(', ');
     final next = '${l['invoicePrefix']}-${'${toInt(l['invoiceCounter']) + 1}'.padLeft(5, '0')}';
     final managers = asList(l['managers']);
 
@@ -84,14 +84,14 @@ class _StoreCard extends ConsumerWidget {
         else
           _line(context, Icons.phone_outlined, formatPhone(l['phone']), onTap: mobileDigits(l['phone']).isEmpty ? null : () => callPhone(context, l['phone'])),
         if (str(l['email']).isNotEmpty) _line(context, Icons.mail_outline_rounded, str(l['email'])),
-        if (str(l['gstin']).isNotEmpty) _line(context, Icons.account_balance_outlined, 'GSTIN ${l['gstin']}'),
+        if (str(l['gstin']).isNotEmpty) _line(context, Icons.account_balance_outlined, '${storeTax.id} ${l['gstin']}'),
         _line(context, Icons.receipt_outlined, 'Next invoice $next'),
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(12)),
           child: Row(children: [
-            for (final (label, key) in const [('Orders', 'orders'), ('Pincodes', 'pincodes'), ('Partners', 'drivers'), ('Staff', 'staff')])
+            for (final (label, key) in [('Orders', 'orders'), (usesAreas ? 'Areas' : 'Pincodes', 'pincodes'), ('Partners', 'drivers'), ('Staff', 'staff')])
               Expanded(
                 child: Column(children: [
                   Text(count(counts[key]), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy)),

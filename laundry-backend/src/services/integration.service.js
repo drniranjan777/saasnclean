@@ -4,6 +4,9 @@ const paymentConfig = require('../config/payment');
 const env = require('../config/env');
 const logger = require('../utils/logger');
 const bulkSms = require('./yourbulksms.service');
+const infobip = require('./infobip.service');
+const { IN_INDIA } = require('../config/store-country');
+const { DIAL } = require('../utils/phone');
 
 /**
  * Payment gateway (Razorpay) and SMS / OTP (Twilio Verify, or YourBulkSMS with a DLT template) settings saved by the admin.
@@ -32,12 +35,20 @@ const PROVIDERS = {
     config: ['accountSid', 'verifyServiceSid', 'defaultCountryCode', 'resendCooldownSeconds', 'maxAttempts', 'testPhone'],
     environments: ['test', 'live'],
   },
+  // Outside India, where YourBulkSMS doesn't deliver
+  infobip: { secrets: ['apiKey'], config: ['baseUrl', 'senderId', 'messageTemplate', 'testPhone'], environments: ['test', 'live'] },
   bulksms: {
     secrets: ['authKey'],
     config: ['senderId', 'dltTemplateId', 'messageTemplate', 'route', 'countryCode', 'testPhone'],
     environments: ['test', 'live'],
   },
 };
+
+// The paid SMS service that sends our own codes, by country (Twilio Verify works in all of them)
+const PAID_SMS = IN_INDIA ? 'bulksms' : 'infobip';
+const SMS_LABELS = { twilio: 'Twilio Verify', bulksms: 'YourBulkSMS', infobip: 'Infobip' };
+/** An SMS provider that doesn't deliver in the store's country */
+const notForCountry = (provider) => ['bulksms', 'infobip'].includes(provider) && provider !== PAID_SMS;
 
 // Longer limits for config values that need them (default 200 characters)
 const CONFIG_MAX = { messageTemplate: 500 };
@@ -164,6 +175,10 @@ const saveIntegration = async (provider, body, actorId) => {
     const missing = bulkSms.missingSettings({ ...(config[environment] || {}), ...(allSecrets[environment] || {}) });
     if (enabled && missing.length) throw integrationError(422, `Can't enable YourBulkSMS: the ${environment} settings are missing ${missing.join(', ')}`);
   }
+  if (provider === 'infobip') {
+    const missing = infobip.missingSettings({ ...(config[environment] || {}), ...(allSecrets[environment] || {}) });
+    if (enabled && missing.length) throw integrationError(422, `Can't enable Infobip: the ${environment} settings are missing ${missing.join(', ')}`);
+  }
   const changed = environment !== row.environment || changedEnvs.has(environment);
   // Live mode stays off until its connection test passes (run the test with enable: true to switch it on)
   // (a Live setup already running stays on when this save doesn't change it, even if a later re-test failed)
@@ -208,7 +223,7 @@ const twilioCredentials = (row, environment = row?.environment) => {
     accountSid: config.accountSid || '',
     authToken: secrets.authToken || '',
     verifyServiceSid: config.verifyServiceSid || '',
-    defaultCountryCode: config.defaultCountryCode || '+91',
+    defaultCountryCode: config.defaultCountryCode || DIAL,
     resendCooldownSeconds: Number(config.resendCooldownSeconds) || 30,
     maxAttempts: Number(config.maxAttempts) || 5,
     testPhone: config.testPhone || '',
@@ -230,13 +245,19 @@ const bulkSmsCredentials = (row, environment = row?.environment) => {
   };
 };
 
+/** Infobip settings for an environment */
+const infobipCredentials = (row, environment = row?.environment) => {
+  const { baseUrl = '', senderId = '', messageTemplate = '', testPhone = '' } = row?.config?.[environment] || {};
+  return { apiKey: secretsOf(row, environment).apiKey || '', baseUrl, senderId, messageTemplate, testPhone };
+};
+
 /** YourBulkSMS settings from .env (fallback while the admin hasn't enabled them); null unless complete */
 // Captured at load because tests change env.NODE_ENV mid-run. Under Jest no SMS provider is used: the tests
 // request OTPs for made-up numbers, which must never become real (paid) messages.
 const IS_TEST = env.NODE_ENV === 'test';
 
 const envBulkSms = () => {
-  if (IS_TEST) return null;
+  if (IS_TEST || !IN_INDIA) return null;
   const creds = {
     authKey: env.SMS_API_KEY,
     senderId: env.SMS_SENDER_ID,
@@ -262,11 +283,11 @@ let warnedEnvBulkSms = false;
 // Values the running server uses. Razorpay overrides config/payment.js (from .env) while enabled.
 const ENV_PAYMENT = { key: paymentConfig.key, secret: paymentConfig.secret, webhookSecret: paymentConfig.webhookSecret, currency: paymentConfig.currency };
 // YourBulkSMS starts from .env so OTPs work before the settings load (or if the table is missing)
-const runtime = { twilio: null, bulksms: envBulkSms(), razorpaySource: 'env', bulksmsSource: envBulkSms() ? 'env' : 'none' };
+const runtime = { twilio: null, infobip: null, bulksms: envBulkSms(), razorpaySource: 'env', bulksmsSource: envBulkSms() ? 'env' : 'none' };
 
 const applyRuntimeConfig = async () => {
   try {
-    const [rzp, tw, bulk] = await Promise.all([getRow('razorpay'), getRow('twilio'), getRow('bulksms')]);
+    const [rzp, tw, bulk, info] = await Promise.all([getRow('razorpay'), getRow('twilio'), IN_INDIA ? getRow('bulksms') : null, IN_INDIA ? null : getRow('infobip')]);
     if (rzp?.enabled) {
       const c = razorpayCredentials(rzp);
       Object.assign(paymentConfig, { key: c.keyId, secret: c.keySecret, webhookSecret: c.webhookSecret, currency: c.currency || 'INR' });
@@ -276,6 +297,7 @@ const applyRuntimeConfig = async () => {
       runtime.razorpaySource = 'env';
     }
     runtime.twilio = tw?.enabled ? twilioCredentials(tw) : null;
+    runtime.infobip = info?.enabled ? infobipCredentials(info) : null;
     const adminBulk = bulk?.enabled ? bulkSmsCredentials(bulk) : null;
     if (adminBulk && !bulkSms.missingSettings(adminBulk).length) {
       runtime.bulksms = adminBulk;
@@ -296,6 +318,8 @@ const applyRuntimeConfig = async () => {
 const activeTwilio = () => runtime.twilio;
 /** YourBulkSMS settings while enabled in the admin panel, else complete .env settings, else null */
 const activeBulkSms = () => (IS_TEST ? null : runtime.bulksms);
+/** Infobip settings while enabled (never under Jest: see IS_TEST), else null */
+const activeInfobip = () => (IS_TEST ? null : runtime.infobip);
 const bulkSmsSource = () => runtime.bulksmsSource;
 const razorpaySource = () => runtime.razorpaySource;
 
@@ -308,6 +332,6 @@ const startIntegrationRefresh = () => {
 
 module.exports = {
   PROVIDERS, encrypt, decrypt, mask, getRow, secretsOf, publicView, saveIntegration, markTested,
-  razorpayCredentials, twilioCredentials, bulkSmsCredentials, envBulkSms, applyRuntimeConfig, activeTwilio, activeBulkSms, bulkSmsSource,
+  razorpayCredentials, twilioCredentials, bulkSmsCredentials, infobipCredentials, activeInfobip, PAID_SMS, SMS_LABELS, notForCountry, envBulkSms, applyRuntimeConfig, activeTwilio, activeBulkSms, bulkSmsSource,
   razorpaySource, startIntegrationRefresh, integrationError,
 };

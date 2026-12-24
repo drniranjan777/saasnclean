@@ -1,5 +1,7 @@
 const GstSettings = require('../models/gst-settings.model');
 const { sendSuccess, sendError } = require('../utils/response');
+const { TAX } = require('../config/store-country');
+const { cleanTaxId, taxIdProblem } = require('../utils/tax');
 
 /**
  * GET /api/v1/admin/gst
@@ -10,9 +12,9 @@ const getGstSettings = async (req, res, next) => {
     let settings = await GstSettings.findOne();
     if (!settings) {
       settings = await GstSettings.create({
-        gstRate: 18.00,
+        gstRate: TAX.rate,
         gstType: 'exclusive',
-        hsnCode: '9971',
+        hsnCode: TAX.split ? '9971' : null,
         isEnabled: false, // off until the owner switches it on: opening this page must never start charging GST
         invoicePrefix: 'INV',
         invoiceCounter: 0,
@@ -30,6 +32,9 @@ const getGstSettings = async (req, res, next) => {
  */
 const updateGstSettings = async (req, res, next) => {
   try {
+    if (typeof req.body.gstin === 'string') req.body.gstin = cleanTaxId(req.body.gstin);
+    const problem = taxIdProblem(req.body.gstin);
+    if (problem) return sendError(res, 422, problem);
     let settings = await GstSettings.findOne();
     if (!settings) {
       settings = await GstSettings.create(req.body);

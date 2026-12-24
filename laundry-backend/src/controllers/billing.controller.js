@@ -18,7 +18,7 @@ const { canSetGarmentStatus } = require('../utils/roles');
 const { baseUrl } = require('../utils/base-url');
 const invoiceLink = (req, invoiceId, { size, print: autoPrint } = {}, ttl = '30m') => {
   const token = print.signPrintLink({ t: 'inv', id: invoiceId }, ttl);
-  const q = new URLSearchParams({ ...(size ? { size } : {}), ...(autoPrint ? { print: '1' } : {}) }).toString();
+  const q = new URLSearchParams({ ...(size ? { size } : {}), ...(autoPrint ? { print: '1' } : {}), ...(req.query?.lang === 'ar' ? { lang: 'ar' } : {}) }).toString();
   return `${baseUrl(req)}/api/v1/print/invoice/${token}${q ? `?${q}` : ''}`;
 };
 const tagsUrl = (req, payload, { size, print: autoPrint } = {}) => {

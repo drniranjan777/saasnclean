@@ -1,3 +1,5 @@
+import { country } from '../i18n';
+import { MOBILE_NEEDED, PHONE_EXAMPLE, allDigits, isMobile, phoneDigits } from '../utils/phone';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -18,10 +20,10 @@ const roleOrder = (role) => { const i = STAFF_ROLES.indexOf(role); return i < 0 
 const EMPTY_FORM = { name: '', email: '', phone: '', password: '', role: 'counter_staff', locationId: '', isActive: true };
 const inputClass = 'w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary disabled:bg-slate-50';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_RE = /^[6-9]\d{9}$/;
 
 /** Typed or pasted mobile → 10 digits ("+91 98765 43210" → "9876543210") */
 const mobileInput = (value) => {
+  if (country.code !== 'IN') return phoneDigits(value);
   let d = String(value || '').replace(/\D/g, '');
   if (d.length > 10 && d.startsWith('91')) d = d.slice(2);
   else if (d.length > 10 && d.startsWith('0')) d = d.slice(1);
@@ -56,7 +58,7 @@ const formProblem = (f) => {
   const name = f.name.trim();
   if (name.length < 2 || name.length > 100) return 'Enter a name (2 to 100 characters)';
   if (!EMAIL_RE.test(f.email.trim())) return 'Enter a valid email; it is their login';
-  if (!PHONE_RE.test(f.phone)) return 'Enter a valid 10-digit mobile number';
+  if (!isMobile(f.phone)) return MOBILE_NEEDED;
   if (!f.id && !f.password) return 'Set a password for the new account';
   if (f.password && f.password.length < 8) return 'The password needs at least 8 characters';
   if (!STAFF_ROLES.includes(f.role)) return 'Choose what this person does';
@@ -115,7 +117,7 @@ export default function TeamPage() {
   }, [rows]);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const digits = q.replace(/\D/g, '');
+    const digits = allDigits(q);
     return (rows || []).filter((r) => {
       if (roleFilter && r.role !== roleFilter) return false;
       if (!q) return true;
@@ -469,7 +471,7 @@ function StaffDialog({ form, setForm, stores, onClose, onSaved }) {
                 value={form.phone}
                 inputMode="numeric"
                 autoComplete="off"
-                placeholder="10-digit mobile"
+                placeholder={country.code === 'IN' ? '10-digit mobile' : PHONE_EXAMPLE}
                 onChange={(e) => setForm(f => ({ ...f, phone: mobileInput(e.target.value) }))}
                 className={inputClass}
               />
