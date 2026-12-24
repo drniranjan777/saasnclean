@@ -38,6 +38,7 @@ router.use('/drivers', driverRoutes);
 router.use('/admin', adminRoutes);
 router.use('/payments', require('./payment.routes'));
 router.use('/superadmin', superadminRoutes);
+router.use('/website', require('./website.routes'));
 
 // Printable invoice / tag pages from signed, expiring links (no login)
 router.get('/print/invoice/:token', printController.invoicePage);

@@ -1,0 +1,48 @@
+const fs = require('fs/promises');
+const path = require('path');
+const website = require('../services/website.service');
+const accounts = require('../services/website-account.service');
+const mail = require('../services/website-mail.service');
+const { BLOCKS, COMMON, PAGE, POST, SETTINGS, SITES } = require('../config/website-blocks');
+const { saveDataUrlImage, UPLOADS_DIR } = require('../services/upload.service');
+const { sendSuccess } = require('../utils/response');
+
+/** Super Admin → Website: our own site's pages, menus and sign-ups. On a client's server it only says it is off. */
+const wrap = (fn) => async (req, res, next) => { try { await fn(req, res); } catch (e) { next(e); } };
+const FOLDER = 'website';
+
+const onlyOurs = (req, res, next) => (website.enabled() ? next() : next(website.problem(404, 'The website is not kept on this server')));
+
+const overview = wrap(async (req, res) => {
+  if (!website.enabled()) return sendSuccess(res, 200, 'Website', { enabled: false });
+  return sendSuccess(res, 200, 'Website', {
+    enabled: true, url: website.siteUrl(), emailReady: mail.configured(), settings: await website.readSettings(), samples: await website.samples(),
+    schema: { blocks: BLOCKS, common: COMMON, page: PAGE, post: POST, settings: SETTINGS, sites: SITES },
+  });
+});
+const pages = wrap(async (req, res) => sendSuccess(res, 200, 'Pages', await website.listPages()));
+const page = wrap(async (req, res) => sendSuccess(res, 200, 'Page', await website.readPage(req.params.id)));
+const create = wrap(async (req, res) => sendSuccess(res, 201, 'Page made. Publish it when it is ready.', await website.createPage(req.body || {})));
+const save = wrap(async (req, res) => sendSuccess(res, 200, 'Draft saved', await website.savePage(req.params.id, req.body || {})));
+const remove = wrap(async (req, res) => sendSuccess(res, 200, 'Page deleted', { path: await website.deletePage(req.params.id) }));
+const STEPS = { publish: ['Published', website.publishPage], unpublish: ['Taken off the website', website.unpublishPage], discard: ['Changes dropped', website.discardDraft] };
+const step = wrap(async (req, res) => { const [message, run] = STEPS[req.params.step]; sendSuccess(res, 200, message, await run(req.params.id)); });
+const settings = wrap(async (req, res) => sendSuccess(res, 200, 'Saved. The website shows it within a minute.', await website.saveSettings(req.body || {})));
+
+const images = wrap(async (req, res) => {
+  const dir = path.join(UPLOADS_DIR, FOLDER);
+  const names = (await fs.readdir(dir).catch(() => [])).filter((n) => /\.(jpg|png|webp)$/.test(n));
+  // The time is in the name: newest first
+  const at = (n) => Number(/-(\d{13})-/.exec(n)?.[1]) || 0;
+  sendSuccess(res, 200, 'Pictures', names.sort((a, b) => at(b) - at(a)).slice(0, 200).map((n) => `/uploads/${FOLDER}/${n}`));
+});
+/** { dataUrl, name }: the name helps Google, so it stays in the file's name */
+const addImage = wrap(async (req, res) => {
+  const name = String(req.body?.name || '').toLowerCase().replace(/\.[a-z]+$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'picture';
+  sendSuccess(res, 201, 'Picture added', { image: await saveDataUrlImage(req.body?.dataUrl, FOLDER, name) });
+});
+
+const listAccounts = wrap(async (req, res) => sendSuccess(res, 200, 'Sign-ups', await accounts.listAccounts(req.query)));
+const updateAccount = wrap(async (req, res) => sendSuccess(res, 200, 'Saved', await accounts.updateAccount(req.params.id, req.body)));
+
+module.exports = { onlyOurs, overview, pages, page, create, save, remove, step, settings, images, addImage, accounts: listAccounts, updateAccount };

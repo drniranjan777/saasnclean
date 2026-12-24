@@ -6,9 +6,9 @@ const { swapTax } = require('../utils/tax');
  * Messages, notes, reports and bills are written with ₹. A business in another country gets its own currency sign in
  * their place, in everything this server answers (saved notes too, so older and newer ones read the same).
  * The same goes for the name of its tax: GST and GSTIN are VAT and TRN in the UAE.
- * Our own plans keep the currency they are sold in.
+ * Our own plans keep the currency they are sold in, and our website's texts are left as they are written.
  */
-const OWN_CURRENCY = /\/(store-subscription|store-account)(\/|\?|$)/;
+const OWN_CURRENCY = /\/(store-subscription|store-account|website)(\/|\?|$)/;
 const swapSign = (text, symbol) => (text.includes('₹') ? text.split('₹').join(symbol) : text);
 
 const storeCurrency = async (req, res, next) => {

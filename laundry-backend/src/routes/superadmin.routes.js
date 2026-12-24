@@ -5,6 +5,7 @@ const settings = require('../controllers/settings.controller');
 const otpSettings = require('../controllers/otp-settings.controller');
 const reports = require('../controllers/report.controller');
 const storeAccount = require('../controllers/store-account.controller');
+const websiteAdmin = require('../controllers/website-admin.controller');
 const { authenticate } = require('../middlewares/auth.middleware');
 const { authorize } = require('../middlewares/role.middleware');
 
@@ -34,6 +35,21 @@ router.post('/store-account/trial', storeAccount.startTrial);
 router.post('/store-account/end-date', storeAccount.setEndDate);
 router.post('/store-account/payments', storeAccount.recordManual);
 router.post('/store-account/off', storeAccount.switchOff);
+
+// Our website (ncleanpos.com): pages, articles, menus and sign-ups. Only on the server with WEBSITE_ENABLED=1.
+router.get('/website', websiteAdmin.overview);
+router.use('/website', websiteAdmin.onlyOurs);
+router.get('/website/pages', websiteAdmin.pages);
+router.post('/website/pages', websiteAdmin.create);
+router.get('/website/pages/:id', websiteAdmin.page);
+router.put('/website/pages/:id', websiteAdmin.save);
+router.delete('/website/pages/:id', websiteAdmin.remove);
+router.post('/website/pages/:id/:step(publish|unpublish|discard)', websiteAdmin.step);
+router.put('/website/settings', websiteAdmin.settings);
+router.get('/website/images', websiteAdmin.images);
+router.post('/website/images', websiteAdmin.addImage);
+router.get('/website/accounts', websiteAdmin.accounts);
+router.patch('/website/accounts/:id', websiteAdmin.updateAccount);
 
 // OTP & SMS: static test OTP (no SMS, fixed code for test numbers) and paid-SMS limits
 router.get('/otp-settings', otpSettings.getOtpSettings);

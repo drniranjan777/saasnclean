@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import AdminLayout from './layouts/AdminLayout';
 import LoginPage from './pages/LoginPage';
@@ -35,8 +35,15 @@ import SuperAdminLayout from './layouts/SuperAdminLayout';
 import SuperLoginPage from './pages/superadmin/SuperLoginPage';
 import SuperStorePage from './pages/superadmin/SuperStorePage';
 import SuperReportsPage from './pages/superadmin/SuperReportsPage';
+import { WebsiteArea } from './pages/superadmin/website/shared';
 import { useAuth } from './hooks/useAuth';
 import { can, isStoreRole } from './utils/roles';
+
+// The website's editor is only for our own team, so a store never downloads it
+const WebsitePages = lazy(() => import('./pages/superadmin/website/PagesPage'));
+const WebsitePageEditor = lazy(() => import('./pages/superadmin/website/PageEditor'));
+const WebsiteSettings = lazy(() => import('./pages/superadmin/website/SettingsPage'));
+const WebsiteAccounts = lazy(() => import('./pages/superadmin/website/AccountsPage'));
 
 /** Signed in to the store panel as a store user (owner, branch manager, counter or workshop staff) */
 function ProtectedRoute({ children }) {
@@ -119,6 +126,15 @@ export default function App() {
         <Route path="otp-sms" element={<OtpSmsPage />} />
         <Route path="integrations" element={<IntegrationsPage />} />
         <Route path="reports" element={<SuperReportsPage />} />
+        {/* Our own website (ncleanpos.com): only on the server that keeps it */}
+        <Route path="website" element={<Suspense fallback={null}><WebsiteArea /></Suspense>}>
+          <Route index element={<Navigate to="pages" replace />} />
+          <Route path="pages" element={<WebsitePages key="page" kind="page" />} />
+          <Route path="blog" element={<WebsitePages key="post" kind="post" />} />
+          <Route path="pages/:id" element={<WebsitePageEditor />} />
+          <Route path="settings" element={<WebsiteSettings />} />
+          <Route path="accounts" element={<WebsiteAccounts />} />
+        </Route>
         <Route path="*" element={<Navigate to="/superadmin" replace />} />
       </Route>
     </Routes>

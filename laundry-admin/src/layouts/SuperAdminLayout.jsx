@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { HiOutlineChartBar, HiOutlineChatAlt2, HiOutlineKey, HiOutlineLogout, HiOutlineMenu, HiOutlineOfficeBuilding, HiOutlineShieldCheck, HiOutlineX } from 'react-icons/hi';
+import { HiOutlineChartBar, HiOutlineChatAlt2, HiOutlineGlobeAlt, HiOutlineKey, HiOutlineLogout, HiOutlineMenu, HiOutlineLink, HiOutlineNewspaper, HiOutlineOfficeBuilding, HiOutlineShieldCheck, HiOutlineUserAdd, HiOutlineX } from 'react-icons/hi';
 import superApi from '../api/superadmin';
 import { learnCountry } from '../i18n';
 import { useSuperAuth } from '../hooks/useSuperAuth';
@@ -21,13 +21,23 @@ const NAV = [
   ] },
 ];
 
+// Shown on the server that keeps our own website
+const WEBSITE = { title: 'Website', items: [
+  { path: '/superadmin/website/pages', label: 'Pages', icon: HiOutlineGlobeAlt },
+  { path: '/superadmin/website/blog', label: 'Blog', icon: HiOutlineNewspaper },
+  { path: '/superadmin/website/settings', label: 'Menus and contact', icon: HiOutlineLink },
+  { path: '/superadmin/website/accounts', label: 'Trial sign-ups', icon: HiOutlineUserAdd },
+] };
+
 /** Super Admin panel: its own sign-in (/superadmin/login), apart from the store admin panel */
 export default function SuperAdminLayout() {
   const { token, user, logout } = useSuperAuth();
   const [open, setOpen] = useState(false);
+  const [website, setWebsite] = useState(false);
   const navigate = useNavigate();
   // Prices in this panel follow the store's country
   useEffect(() => { if (token) superApi.get('/store-account').then((r) => learnCountry(r.data.country)).catch(() => {}); }, [token]);
+  useEffect(() => { if (token) superApi.get('/website').then((r) => setWebsite(!!r.data?.enabled)).catch(() => {}); }, [token]); // a client's older server has no website
   if (!token) return <Navigate to="/superadmin/login" replace />;
   const handleLogout = () => { logout(); navigate('/superadmin/login', { replace: true }); };
 
@@ -43,7 +53,7 @@ export default function SuperAdminLayout() {
           <button className="lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu"><HiOutlineX className="w-5 h-5" /></button>
         </div>
         <nav className="flex-1 px-2 py-3 overflow-y-auto">
-          {NAV.map(section => (
+          {(website ? [WEBSITE, ...NAV] : NAV).map(section => (
             <div key={section.title} className="mb-3">
               <p className="px-2 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-wider">{section.title}</p>
               {section.items.map(item => (

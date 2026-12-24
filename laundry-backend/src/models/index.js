@@ -22,6 +22,7 @@ const {
 } = require('./billing.model');
 const PosDraft = require('./pos-draft.model');
 const { StoreAccount, StorePlan, StorePlanPayment, GatewayCheckout } = require('./store-account.model');
+require('./website.model'); // our own website; used through its services
 
 // User associations
 User.hasMany(Address, { foreignKey: 'user_id', as: 'addresses' });

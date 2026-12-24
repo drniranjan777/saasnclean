@@ -10,7 +10,7 @@ import CompanyCodeField from '../components/CompanyCodeField';
 import { findCompany, readCompany, saveCompany, STORE_COMPANY, usesCompanyCode } from '../api/company';
 
 export default function LoginPage() {
-  const [code, setCode] = useState(() => readCompany(STORE_COMPANY)?.code || '');
+  const [code, setCode] = useState(() => (new URLSearchParams(window.location.search).get('code') || readCompany(STORE_COMPANY)?.code || '').slice(0, 20)); // ?code= comes from ncleanpos.com
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
