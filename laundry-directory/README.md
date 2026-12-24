@@ -21,6 +21,9 @@ once, without a restart.
 stop everything, stop that client's server. After `set-url`, people sign in again to move to the new address, so keep the
 old address working until they have.
 
+With `TRIALS_URL` set (e.g. `http://127.0.0.1:5070`), the codes of free trials are looked up in `laundry-trials`. A client in
+the list always comes first.
+
 ## Put it live
 
 The panel and this service share one address, `https://stores.ncleanpos.com`: nginx sends `/clients/` here and everything

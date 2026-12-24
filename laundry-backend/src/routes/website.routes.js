@@ -29,5 +29,6 @@ router.put('/me', c.saveMe);
 router.put('/me/password', codes, c.savePassword);
 router.put('/me/workspace', c.saveWorkspace);
 router.post('/me/plan', c.askPlan);
+router.post('/me/store', rateLimit({ windowMs: 15 * MIN, max: 30, message }), c.openStore);
 
 module.exports = router;

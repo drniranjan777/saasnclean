@@ -4,7 +4,7 @@ const User = require('../models/user.model');
 const { Booking } = require('../models/booking.model');
 const { Wallet } = require('../models/wallet.model');
 const { Location } = require('../models/location.model');
-const { generateToken, generateRefreshToken } = require('../config/jwt');
+const { generateToken, generateRefreshToken, verifyTrialTicket } = require('../config/jwt');
 const { sendSuccess, sendError } = require('../utils/response');
 const { locationFilter } = require('../utils/location-scope');
 const { IN_INDIA } = require('../config/store-country');
@@ -65,6 +65,26 @@ const adminLogin = async (req, res, next) => {
   } catch (error) {
     next(error);
   }
+};
+
+/**
+ * POST /api/v1/admin/trial-login  { ticket }
+ * Only in a trial store: the owner comes from ncleanpos.com, already signed in there, with a pass that works once and
+ * for a few minutes (made by laundry-trials, which keeps this store's secrets).
+ */
+const usedTickets = new Set();
+const trialLogin = async (req, res, next) => {
+  try {
+    if (process.env.TRIAL_STORE !== '1') return sendError(res, 404, 'Not found');
+    let pass;
+    try { pass = verifyTrialTicket(req.body?.ticket); } catch { pass = null; }
+    if (!pass || usedTickets.has(pass.jti)) return sendError(res, 401, 'This link has been used or is too old. Log in with your email and password.');
+    usedTickets.add(pass.jti);
+    const user = await User.findOne({ where: { role: 'admin', isActive: true }, order: [['created_at', 'ASC']] });
+    if (!user) return sendError(res, 401, 'Invalid email or password');
+    await user.update({ lastLoginAt: new Date() });
+    return sendSuccess(res, 200, 'Login successful', { user: panelUser(user), token: generateToken({ id: user.id, role: user.role, email: user.email }), refreshToken: generateRefreshToken({ id: user.id }) });
+  } catch (error) { return next(error); }
 };
 
 /** The store panel's copy of the signed-in user (the sign-in's user shape) */
@@ -307,4 +327,4 @@ const toggleBlockUser = async (req, res, next) => {
   }
 };
 
-module.exports = { adminLogin, getMe, getDashboardStats, getAllUsers, getAllDrivers, assignDriver, getUserDetail, toggleBlockUser };
+module.exports = { adminLogin, trialLogin, getMe, getDashboardStats, getAllUsers, getAllDrivers, assignDriver, getUserDetail, toggleBlockUser };

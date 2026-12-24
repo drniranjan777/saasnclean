@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { Outlet, NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
+import { websiteLogin } from '../api/company';
 import { useAuth } from '../hooks/useAuth';
 import { useStoreSession } from '../hooks/useStoreSession';
 import {
@@ -161,7 +162,7 @@ export default function AdminLayout() {
   const alerts = can(auth.user?.role, 'orders.accept');
   // Once the business's subscription has ended, a lock screen takes the place of everything inside
   return (
-    <SubscriptionProvider user={auth.user} onLogout={auth.logout}>
+    <SubscriptionProvider user={auth.user} onLogout={() => { const website = websiteLogin(auth.user?.role); auth.logout(); if (website) window.location.replace(website); }}>
       <LocationProvider user={auth.user}>
         <NewOrdersProvider enabled={alerts}>
           <LayoutShell auth={auth} alerts={alerts} />
@@ -446,8 +447,9 @@ function LayoutShell({ auth, alerts }) {
   const closeMobile = useCallback(() => setMobileOpen(false), []);
   const handleLogout = async () => {
     if (!await beforeSignOut()) return; // e.g. a bill that could not be put on hold
+    const website = websiteLogin(role);
     logout();
-    navigate('/login');
+    if (website) window.location.replace(website); else navigate('/login');
   };
 
   const links = MAIN_LINKS.filter(l => can(role, l.cap));

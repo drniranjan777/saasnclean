@@ -1,0 +1,54 @@
+const http = require('http');
+const crypto = require('crypto');
+const { createStores, CODE } = require('./stores');
+
+/**
+ *   /open, /state            only our website's backend, with the token
+ *   /clients/<CODE>          the Company Code service asks here for a trial's address
+ *   /trials/<CODE>/…         a trial store; the only part nginx lets the internet reach
+ */
+const json = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
+const same = (a, b) => { const h = (s) => crypto.createHash('sha256').update(String(s)).digest(); return crypto.timingSafeEqual(h(a), h(b)); };
+const bodyOf = async (req) => { let t = ''; for await (const d of req) { t += d; if (t.length > 20000) throw Object.assign(new Error('Too long'), { status: 413 }); } return JSON.parse(t || '{}'); };
+
+const createServer = (config, stores = createStores(config)) => {
+  const toStore = async (req, res, code, rest) => {
+    const origin = { 'Access-Control-Allow-Origin': config.storesUrl, Vary: 'Origin' }; // so the panel can read an error too
+    let store;
+    try { store = await stores.reach(code); } catch (e) { Object.entries(origin).forEach(([k, v]) => res.setHeader(k, v)); throw e; }
+    store.used = Date.now(); store.busy += 1;
+    let done = false; const end = () => { if (!done) { done = true; store.busy -= 1; store.used = Date.now(); } };
+    const ask = http.request({ host: '127.0.0.1', port: store.port, path: rest, method: req.method, headers: req.headers, timeout: 60000 }, (answer) => { res.writeHead(answer.statusCode, answer.headers); answer.pipe(res); });
+    ask.on('timeout', () => ask.destroy(new Error('timeout')));
+    ask.on('error', () => { if (res.headersSent) return res.destroy(); Object.entries(origin).forEach(([k, v]) => res.setHeader(k, v)); return json(res, 502, { success: false, message: 'The store did not answer. Please try again.' }); });
+    res.on('close', () => { end(); ask.destroy(); });
+    req.pipe(ask);
+  };
+  const handle = async (req, res) => {
+    const [at] = req.url.split('?'); let m;
+    if (at === '/health') return json(res, 200, { status: 'OK', awake: stores.running.size, stores: stores.list().length });
+    if ((m = /^\/trials\/([A-Z0-9]+)(\/(?:api\/v1|uploads)\/.*)$/.exec(req.url)) && CODE.test(m[1])) return toStore(req, res, m[1], m[2]);
+    if (req.method === 'GET' && (m = /^\/clients\/([A-Z0-9]+)$/.exec(at))) { const found = stores.lookup(m[1]); return found ? json(res, 200, { success: true, data: found }) : json(res, 404, { success: false, message: 'Company Code not found. Please check it and try again.' }); }
+    if (req.method === 'POST' && ['/open', '/state'].includes(at)) {
+      if (!same(req.headers.authorization, `Bearer ${config.token}`)) return json(res, 401, { success: false, message: 'Not allowed' });
+      const { code, ...body } = await bodyOf(req);
+      return json(res, 200, { success: true, data: at === '/open' ? await stores.open(code, body) : { done: await stores.setState(code, body) } });
+    }
+    return json(res, 404, { success: false, message: 'Not found' });
+  };
+  const server = http.createServer((req, res) => handle(req, res).catch((e) => {
+    if (!e.status) console.error(e.message);
+    if (res.headersSent) res.destroy(); else json(res, e.status || 500, { success: false, message: e.status ? e.message : 'The trial store could not be opened. Please try again.' });
+  }));
+  server.requestTimeout = 0;
+  return { server, stores };
+};
+
+if (require.main === module) {
+  const config = require('./config').fromFile();
+  const { server, stores } = createServer(config);
+  server.listen(config.port, '127.0.0.1', () => console.log(`Trial stores on http://127.0.0.1:${config.port}`));
+  for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { stores.close(); process.exit(0); });
+}
+
+module.exports = createServer;

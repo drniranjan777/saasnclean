@@ -13,7 +13,7 @@ const sequelize = new Sequelize(env.DB_NAME, env.DB_USER, env.DB_PASSWORD, {
     updatedAt: 'updated_at',
   },
   pool: {
-    max: 5,
+    max: Number(process.env.DB_POOL_MAX) || 5,
     min: 0,
     acquire: 30000,
     idle: 10000,

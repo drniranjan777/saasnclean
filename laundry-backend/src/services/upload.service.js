@@ -2,8 +2,9 @@ const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
 
-// laundry-backend/uploads, whatever folder the server is started from (app.js serves it at /uploads)
-const UPLOADS_DIR = path.resolve(__dirname, '../../uploads');
+// laundry-backend/uploads, whatever folder the server is started from (app.js serves it at /uploads). Trial stores share
+// one copy of this code, so each is given a folder of its own.
+const UPLOADS_DIR = process.env.UPLOADS_DIR ? path.resolve(process.env.UPLOADS_DIR) : path.resolve(__dirname, '../../uploads');
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 

@@ -1,0 +1,51 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const http = require('http');
+const os = require('os');
+const path = require('path');
+const { load } = require('../config');
+const { createStores } = require('../stores');
+const createServer = require('../server');
+
+/** Without a database: what is refused, what reaches a store, and who may ask for what */
+const backend = path.join(__dirname, '..', '..', 'laundry-backend');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trials-'));
+const copy = path.join(dir, 'backend'); fs.mkdirSync(copy); fs.writeFileSync(path.join(copy, 'server.js'), '');
+const env = { BACKEND_DIR: copy, STORES_URL: 'https://stores.test/x', TRIALS_TOKEN: 'k'.repeat(40), DB_USER: 'u', DB_PASSWORD: 'p', DATA_DIR: path.join(dir, 'stores') };
+test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+test('a backend folder with a .env is a real store: refused', () => {
+  assert.equal(load(env).storesUrl, 'https://stores.test'); assert.equal(load(env).publicUrl, 'https://stores.test'); assert.equal(load({ ...env, PUBLIC_URL: 'http://localhost:5070/' }).publicUrl, 'http://localhost:5070');
+  fs.writeFileSync(path.join(copy, '.env'), 'DB_NAME=real'); assert.throws(() => load(env), /belongs to a real store/); fs.rmSync(path.join(copy, '.env'));
+  assert.throws(() => load({ ...env, TRIALS_TOKEN: 'short' }), /32 characters/); assert.throws(() => load({ ...env, DB_PASSWORD: '' }), /DB_PASSWORD/);
+});
+
+const config = { ...load(env), need: require('module').createRequire(path.join(backend, 'package.json')) };
+const put = (code, more) => { fs.mkdirSync(path.join(config.data, code), { recursive: true }); fs.writeFileSync(path.join(config.data, code, 'store.json'), JSON.stringify({ name: `Shop ${code}`, ready: true, active: true, endsAt: new Date(Date.now() + 1e8).toISOString(), secrets: { JWT_SECRET: 's' }, ...more })); };
+
+test('only a ready, active and not long ended trial opens; nothing outside its folder is read', async () => {
+  const s = createStores(config); test.after(() => s.close());
+  put('TAAAAAAAA'); put('TBBBBBBBB', { active: false }); put('TCCCCCCCC', { ready: false }); put('TDDDDDDDD', { endsAt: '2020-01-01T00:00:00Z' });
+  assert.deepEqual(s.lookup('TAAAAAAAA'), { code: 'TAAAAAAAA', name: 'Shop TAAAAAAAA', apiUrl: 'https://stores.test/trials/TAAAAAAAA/api/v1' });
+  for (const c of ['TBBBBBBBB', 'TCCCCCCCC', 'TZZZZZZZZ', '../TAAAAAAAA', 'NCLEAN']) assert.equal(s.lookup(c), null);
+  await assert.rejects(s.reach('TBBBBBBBB'), { status: 403 }); await assert.rejects(s.reach('TCCCCCCCC'), { status: 404 }); await assert.rejects(s.reach('TDDDDDDDD'), { status: 403 });
+  await assert.rejects(s.open('../../etc', {}), { status: 422 });
+});
+
+test('visitors reach the store only; making stores needs the token', async (t) => {
+  const seen = []; const shop = http.createServer((q, r) => { seen.push([q.method, q.url, q.headers['x-forwarded-for']]); r.end('{"ok":true}'); }); await new Promise((ok) => { shop.listen(0, '127.0.0.1', ok); });
+  const store = { port: shop.address().port, busy: 0, used: 0 }; const asked = [];
+  const stores = { running: new Map(), list: () => [], lookup: (c) => (c === 'TAAAAAAAA' ? { code: c } : null), open: async (code, b) => { asked.push([code, b]); return { ticket: 't' }; }, setState: async () => true, reach: async (c) => { if (c !== 'TAAAAAAAA') throw Object.assign(new Error('gone'), { status: 404 }); return store; } };
+  const { server } = createServer(config, stores); await new Promise((ok) => { server.listen(0, '127.0.0.1', ok); });
+  t.after(() => { shop.close(); server.close(); shop.closeAllConnections(); server.closeAllConnections(); });
+  const at = `http://127.0.0.1:${server.address().port}`; const status = async (p, o) => (await fetch(at + p, o)).status;
+  assert.equal(await status('/trials/TAAAAAAAA/api/v1/admin/orders?x=1', { method: 'POST', body: 'a', headers: { 'x-forwarded-for': '9.9.9.9' } }), 200);
+  assert.deepEqual(seen[0], ['POST', '/api/v1/admin/orders?x=1', '9.9.9.9']);
+  for (let i = 0; i < 20 && store.busy; i += 1) await new Promise((ok) => { setTimeout(ok, 10); });
+  assert.equal(store.busy, 0, 'or the store never sleeps');
+  const lost = await fetch(`${at}/trials/TZZZZZZZZ/api/v1/x`); assert.equal(lost.status, 404); assert.equal(lost.headers.get('access-control-allow-origin'), 'https://stores.test');
+  assert.equal(await status('/trials/TAAAAAAAA/health'), 404); assert.equal(await status('/clients/TAAAAAAAA'), 200); assert.equal(await status('/clients/TZZZZZZZZ'), 404);
+  const open = (authorization) => status('/open', { method: 'POST', headers: { ...(authorization && { authorization }) }, body: '{"code":"TAAAAAAAA","laundry":"x"}' });
+  assert.equal(await open(), 401); assert.equal(await open('Bearer wrong'), 401); assert.equal(asked.length, 0); assert.equal(await open(`Bearer ${config.token}`), 200); assert.deepEqual(asked, [['TAAAAAAAA', { laundry: 'x' }]]);
+});

@@ -27,7 +27,17 @@ const send = (res, status, body) => {
 };
 const fail = (res, status, message) => send(res, status, { success: false, message });
 
-const server = http.createServer((req, res) => {
+// Free trials from ncleanpos.com are kept by laundry-trials on this machine, not in the list. Empty: no trials.
+const findTrial = async (code) => {
+  const trials = (process.env.TRIALS_URL || '').replace(/\/+$/, '');
+  if (!trials || !/^T[A-Z0-9]{8}$/.test(code)) return null;
+  try {
+    const res = await fetch(`${trials}/clients/${code}`, { signal: AbortSignal.timeout(5000) });
+    return res.ok ? (await res.json()).data : null;
+  } catch (e) { console.error('Could not ask for a trial:', e.message); return null; }
+};
+
+const server = http.createServer(async (req, res) => {
   const path = (req.url || '').split('?')[0];
   if (req.method !== 'GET') return fail(res, 405, 'Method not allowed');
   if (path === '/health') return send(res, 200, { status: 'OK' });
@@ -50,6 +60,8 @@ const server = http.createServer((req, res) => {
     return fail(res, 503, 'Sign-in is not available right now. Please try again in a few minutes.');
   }
   const client = validCode(code) && Object.hasOwn(clients, code) ? clients[code] : null;
+  const trial = client ? null : await findTrial(code);
+  if (trial) return send(res, 200, { success: true, data: { code, name: trial.name, apiUrl: trial.apiUrl } });
   if (!client) return fail(res, 404, 'Company Code not found. Please check it and try again.');
   if (client.active === false) return fail(res, 403, 'This company\'s account is switched off. Please contact support.');
   return send(res, 200, { success: true, data: { code, name: client.name, apiUrl: client.apiUrl } });

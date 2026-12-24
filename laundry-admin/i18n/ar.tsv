@@ -990,6 +990,8 @@ Use the slot's default capacity	استخدام السعة الافتراضية �
 Pickups per day in {0} at {1}	عمليات الاستلام يوميًا في {0} بمتجر {1}
 # pages/LoginPage.jsx
 Enter your Company Code	أدخل رمز الشركة
+Log in with your email and password	سجّل الدخول ببريدك الإلكتروني وكلمة المرور
+Opening your store…	جارٍ فتح متجرك…
 Enter email and password	أدخل البريد الإلكتروني وكلمة المرور
 This account can't use the store panel	لا يمكن لهذا الحساب استخدام لوحة المتجر
 Login successful!	تم تسجيل الدخول بنجاح!

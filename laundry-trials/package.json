@@ -1,0 +1,9 @@
+{
+  "name": "laundry-trials",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A real store of its own for every free trial from ncleanpos.com",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "prepare-stores": "node prepare.js", "test": "node --test test/trials.test.js" },
+  "engines": { "node": ">=20.12" }
+}

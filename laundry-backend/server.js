@@ -7,6 +7,9 @@ require('./src/models/index');
 
 const PORT = env.PORT || 5000;
 
+// A trial store is started by laundry-trials and ends with it
+if (process.env.TRIAL_STORE === '1' && process.send) process.on('disconnect', () => process.exit(0));
+
 const startServer = async () => {
   try {
     await connectDB();
@@ -26,7 +29,7 @@ const startServer = async () => {
       await sequelize.sync({ alter: false });
     }
 
-    const server = app.listen(PORT, () => {
+    const server = app.listen(PORT, process.env.HOST || undefined, () => {
       console.log(`Server running in ${env.NODE_ENV} mode on port ${PORT}`);
       console.log(`Health check: http://localhost:${PORT}/health`);
       console.log(`API Base URL: http://localhost:${PORT}/api/v1`);

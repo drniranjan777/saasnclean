@@ -48,9 +48,10 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
+const SIGN_IN = /\/admin\/(trial-)?login$/;
 api.interceptors.request.use((config) => {
   // Signing in: to the server the login page looked up, and with nothing from an earlier session
-  if (String(config.url).endsWith('/admin/login')) {
+  if (SIGN_IN.test(config.url)) {
     config.baseURL = config.baseURL || apiBase(STORE_COMPANY);
     return config;
   }
@@ -91,7 +92,7 @@ api.interceptors.response.use(
   (response) => (/\/admin\/reports/.test(response.config?.url || '') ? tReport(response.data) : response.data),
   (error) => {
     const status = error.response?.status;
-    const signIn = String(error.config?.url || '').endsWith('/admin/login');
+    const signIn = SIGN_IN.test(error.config?.url || '');
     if (status === 402) window.dispatchEvent(new Event(SUBSCRIPTION_ENDED)); // context/SubscriptionContext.jsx shows the lock
     if (status === 401 && !signIn) {
       // Only a session that existed can "end"; a 401 with no token is just not signed in yet

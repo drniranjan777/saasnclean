@@ -15,6 +15,7 @@ const receiving = require('../controllers/receiving.controller');
 const settings = require('../controllers/settings.controller');
 const { authenticate } = require('../middlewares/auth.middleware');
 const { authorize } = require('../middlewares/role.middleware');
+const { rateLimit } = require('../middlewares/rate-limit.middleware');
 const { body } = require('express-validator');
 const { validate } = require('../middlewares/validation.middleware');
 const { STORE_ROLES, ALL_STORE, FRONT, MGMT } = require('../utils/roles');
@@ -27,6 +28,8 @@ router.post('/login', [
   body('email').isEmail().withMessage('Valid email is required'),
   body('password').notEmpty().withMessage('Password is required'),
 ], validate, adminController.adminLogin);
+
+router.post('/trial-login', rateLimit({ windowMs: 15 * 60 * 1000, max: 30 }), adminController.trialLogin);
 
 // ===== Store panel: the owner and every branch user (branch users only ever see their own store) =====
 // Each route below is limited further to the levels that may use it (the matrix in utils/roles.js and

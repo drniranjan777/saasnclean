@@ -17,4 +17,11 @@ const verifyRefreshToken = (token) => {
   return jwt.verify(token, env.JWT_REFRESH_SECRET);
 };
 
-module.exports = { generateToken, generateRefreshToken, verifyToken, verifyRefreshToken };
+/** The one-time pass into a trial store. Signed with a key of its own, so it is never taken for a session, nor one for it. */
+const verifyTrialTicket = (ticket) => {
+  const pass = jwt.verify(String(ticket || ''), `${env.JWT_SECRET}.trial-login`, { algorithms: ['HS256'], maxAge: '5m' });
+  if (pass.use !== 'trial-login' || !pass.jti) throw new Error('Not a trial pass');
+  return pass;
+};
+
+module.exports = { verifyTrialTicket, generateToken, generateRefreshToken, verifyToken, verifyRefreshToken };

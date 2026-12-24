@@ -210,6 +210,49 @@ describe('Trial accounts', () => {
     expect((await request(app).get(`${API}/me`).set('Cookie', cookieOf(reset))).status).toBe(200);
   });
 
+  test('a trial opens a store of its own; one that is paid for opens instead', async () => {
+    const cookie = await signUp('g');
+    const me = async () => (await request(app).get(`${API}/me`).set('Cookie', cookie)).body.data;
+    const open = () => request(app).post(`${API}/me/store`).set('Cookie', cookie).send({});
+    expect((await me()).storeOpens).toBe(false); expect((await open()).status).toBe(404); // trial stores are not set up
+    expect((await request(app).post(`${API}/me/store`).send({})).status).toBe(401);
+
+    process.env.TRIALS_URL = 'http://trials.test'; process.env.TRIALS_TOKEN = 'token'; const realFetch = global.fetch;
+    const answer = (status, data) => { global.fetch = jest.fn(async () => ({ ok: status < 400, status, json: async () => ({ data }) })); };
+    try {
+      answer(200, { ticket: 'pass' });
+      const [one, two] = await Promise.all([open(), open()]);
+      expect(one.body.data.url).toMatch(/\/login\?code=T[A-HJ-NP-Z2-9]{8}&lang=\w\w#ticket=pass$/); expect(two.body.data.url).toBe(one.body.data.url);
+      const [url, { headers, body }] = global.fetch.mock.calls[0]; const sent = JSON.parse(body);
+      expect(url).toBe('http://trials.test/open'); expect(headers.Authorization).toBe('Bearer token'); expect(sent).toMatchObject({ code: (await me()).trialCode, country: 'AE', email: email('g') }); expect(sent.passwordHash).toMatch(/^\$2/);
+
+      const { accounts: [row] } = (await boss('get', `/accounts?search=${sent.code}`)).body.data; expect(row.email).toBe(email('g'));
+      answer(200, { done: true }); await boss('patch', `/accounts/${row.id}`, { addDays: 7 });
+      expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toMatchObject({ code: sent.code, active: true });
+      answer(500, null); expect((await open()).status).toBe(503);
+
+      await WebsiteAccount.update({ trialEndsAt: new Date(Date.now() - 1000) }, { where: { id: row.id } });
+      expect((await me()).storeOpens).toBe(false); expect((await open()).status).toBe(402);
+      await boss('patch', `/accounts/${row.id}`, { companyCode: 'FRESHWASH' });
+      expect((await open()).body.data.url).toMatch(/\/login\?code=FRESHWASH$/);
+      answer(500, null); expect((await boss('patch', `/accounts/${row.id}`, { isActive: false })).status).toBe(503); expect((await request(app).get(`${API}/me`).set('Cookie', cookie)).status).toBe(401);
+    } finally { global.fetch = realFetch; delete process.env.TRIALS_URL; delete process.env.TRIALS_TOKEN; }
+  });
+
+  test('the one-time pass works in a trial store only, and once', async () => {
+    const jwt = require('jsonwebtoken'); const { JWT_SECRET } = require('../../src/config/env');
+    const pass = (key, more) => jwt.sign({ use: 'trial-login', jti: crypto.randomUUID(), ...more }, key, { expiresIn: 180 });
+    const enter = (ticket) => request(app).post('/api/v1/admin/trial-login').send({ ticket });
+    const good = pass(`${JWT_SECRET}.trial-login`);
+    expect((await enter(good)).status).toBe(404);
+    process.env.TRIAL_STORE = '1';
+    try {
+      expect((await enter(pass(JWT_SECRET))).status).toBe(401); expect((await enter(tokens.admin)).status).toBe(401); expect((await enter(pass(`${JWT_SECRET}.trial-login`, { use: 'x' }))).status).toBe(401);
+      const done = await enter(good); expect(done.status).toBe(200); expect(done.body.data.user.role).toBe('admin'); expect((await enter(good)).status).toBe(401);
+      expect((await request(app).get('/api/v1/admin/me').set('Authorization', `Bearer ${good}`)).status).toBe(401);
+    } finally { delete process.env.TRIAL_STORE; }
+  });
+
   test('the Super Admin sees sign-ups, gives the Company Code, adds days and switches one off', async () => {
     const cookie = await signUp('f');
     const me = () => request(app).get(`${API}/me`).set('Cookie', cookie);

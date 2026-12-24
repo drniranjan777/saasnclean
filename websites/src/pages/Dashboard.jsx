@@ -12,7 +12,7 @@ const TABS = ['orders', 'pickups', 'customers', 'partners', 'stores', 'settings'
 /** The 7-day trial: one store's orders, kept on the server */
 export default function Dashboard() {
   const { site } = usePage(); const nav = useNavigate(); const navRef = useRef(nav); navRef.current = nav; const navigate = useCallback((...a) => navRef.current(...a), []);
-  const [me, setMe] = useState(null); const [work, setWork] = useState(null); const [tab, setTab] = useState('orders'); const [toast, setToast] = useState(null); const [failed, setFailed] = useState('');
+  const [opening, setOpening] = useState(false); const [me, setMe] = useState(null); const [work, setWork] = useState(null); const [tab, setTab] = useState('orders'); const [toast, setToast] = useState(null); const [failed, setFailed] = useState('');
   const lang = me?.language === 'ar' ? 'ar' : 'en'; const d = D[lang]; const home = me?.country === 'AE' ? (lang === 'ar' ? 'uae-ar' : 'uae') : 'global';
   const paths = { global: '/login', uae: '/uae/login', 'uae-ar': '/uae/ar/login' };
   const title = useRef(null); const saving = useRef({ timer: 0, busy: false, next: null }); const clock = useRef(0);
@@ -35,9 +35,13 @@ export default function Dashboard() {
   const go = (next) => { setTab(next); window.scrollTo(0, 0); setTimeout(() => title.current?.focus({ preventScroll: true })); };
   const logOut = async () => { await push(); try { await api('/logout', { method: 'POST' }); } catch { /* the cookie ends by itself */ } signedIn.set(false); navigate(site.sites[home].home); };
 
+  const openStore = async () => { setOpening(true); try { window.location.assign((await api('/me/store', { method: 'POST' })).url); } catch (e) { say(serverText(lang, e.message), true); setOpening(false); } };
+
   if (failed) return <div className="dash"><main id="main" className="dash-main"><div className="dash-body"><h1>NClean</h1><p>{failed}</p><button type="button" className="btn btn-green btn-s" onClick={load}>{d.retry}</button></div></main></div>;
   if (!me) return <div className="dash"><nav className="dash-nav" /><main className="dash-main" aria-busy="true" /></div>;
 
+  const own = !!(me.storeOpens || me.trialCode || me.companyCode); // their orders are in a store of their own, not here
+  const tabs = own ? ['plans', 'settings'] : TABS; const at = own && !tabs.includes(tab) ? 'plans' : tab;
   const ended = me.trial.ended; const contact = site.settings.contact;
   const money = (n) => `${me.symbol ? `${me.symbol} ` : ''}${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
   const total = (o) => o.items.reduce((s, i) => s + i.qty * i.price, 0); const items = (o) => o.items.map((i) => `${i.name} × ${i.qty}`).join(', ');
@@ -45,21 +49,22 @@ export default function Dashboard() {
   const testOrder = () => { const n = work.next; const p = work.prices; add({ customer: d.names[n % d.names.length], phone: '', place: d.places[n % d.places.length], slot: d.slots[n % 2], items: p.length ? [0, 1].slice(0, Math.min(2, p.length)).map((k) => ({ ...p[(n + k) % p.length], qty: 1 + ((n + k) % 4) })) : [{ name: d.shirt, qty: 3, price: 0 }] }); };
   const edit = (id, more) => change((w) => ({ ...w, orders: w.orders.map((o) => (o.id === id ? { ...o, ...more } : o)) }));
   const Stage = ({ o }) => <button type="button" className={`stage s${o.stage}`} disabled={ended || o.stage > 3} onClick={() => edit(o.id, { stage: o.stage + 1 })} aria-label={`${o.id}, ${d.stages[o.stage]}. ${o.stage < 4 ? d.move : ''}`}>{d.stages[o.stage]}</button>;
-  const view = { me, setMe, work, change, d, lang, ended, money, total, items, add, edit, Stage, testOrder, go, say, contact, site, load };
-  const Tab = { orders: Orders, pickups: Pickups, customers: Customers, partners: Partners, stores: Stores, settings: Settings, plans: Plans }[tab];
+  const view = { own, me, setMe, work, change, d, lang, ended, money, total, items, add, edit, Stage, testOrder, go, say, contact, site, load };
+  const Tab = { orders: Orders, pickups: Pickups, customers: Customers, partners: Partners, stores: Stores, settings: Settings, plans: Plans }[at];
   return (
     <div className="dash" dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang}>
       <nav className="dash-nav" aria-label={d.dashboard}>
         <A className="dash-logo" href={site.sites[home].home}><img src="/images/nclean-logo.png" width="140" height="31" alt="NClean" /></A>
-        {TABS.map((k) => <button key={k} type="button" onClick={() => go(k)} {...(tab === k && { 'aria-current': 'page' })}>{d.tabs[k]}</button>)}
+        {tabs.map((k) => <button key={k} type="button" onClick={() => go(k)} {...(at === k && { 'aria-current': 'page' })}>{d.tabs[k] || d.plans}</button>)}
         <button type="button" className="out" onClick={logOut}>{d.logOut}</button>
       </nav>
       <main id="main" className="dash-main">
         <div className={`trial-bar ${ended ? 'ended' : ''}`}>
-          {me.companyCode ? <><span>{d.storeReady} <strong dir="ltr">{me.companyCode}</strong></span><a className="text-btn" href={`${contact.storePanel}/login?code=${encodeURIComponent(me.companyCode)}`}>{T[lang].storeOpen}</a></>
+          {me.companyCode ? <><span>{d.storeReady} <strong dir="ltr">{me.companyCode}</strong></span></>
             : <><span>{ended ? <strong>{d.ended}</strong> : <><strong>{d.days(me.trial.daysLeft)}</strong> {d.inTrial}</>}</span><button type="button" className="text-btn" onClick={() => go('plans')}>{d.talk}</button></>}
+          {me.storeOpens && <button type="button" className="btn btn-green btn-s" disabled={opening} onClick={openStore}>{opening ? T[lang].opening : T[lang].openStore}</button>}
         </div>
-        <div className="dash-body"><h1 ref={title} tabIndex={-1} style={{ outline: 0 }}>{tab === 'orders' ? d.welcome : tab === 'plans' ? d.plans : d.tabs[tab]}</h1><Tab v={view} /></div>
+        <div className="dash-body"><h1 ref={title} tabIndex={-1} style={{ outline: 0 }}>{at === 'orders' ? d.welcome : at === 'plans' ? d.plans : d.tabs[at]}</h1><Tab v={view} /></div>
       </main>
       {toast && <p role="status" className={`toast ${toast.bad ? 'bad' : ''}`}>{toast.text}</p>}
     </div>
@@ -140,11 +145,11 @@ const Settings = ({ v }) => {
   const add = (e) => { e.preventDefault(); if (!row.name.trim()) return; v.change((x) => ({ ...x, prices: [...x.prices, { name: row.name.trim(), price: Number(row.price) || 0 }] })); setRow({ name: '', price: '' }); };
   return (
     <div className="panes">
-      <section className="pane big-pane"><h2>{d.priceList}{me.symbol && ` (${me.symbol})`}</h2>
+      {!v.own && <section className="pane big-pane"><h2>{d.priceList}{me.symbol && ` (${me.symbol})`}</h2>
         {!w.prices.length && <p style={{ margin: '10px 0' }}>{d.priceHelp} <button type="button" className="text-btn" disabled={v.ended} onClick={() => v.change((x) => ({ ...x, prices: d.common.map((name) => ({ name, price: 0 })) }))}>{d.fill}</button></p>}
         <div className="lines" style={{ marginTop: 16 }}>{w.prices.map((q, i) => <div key={i} className="price-row"><input aria-label={d.garment} disabled={v.ended} maxLength={60} value={q.name} onChange={(e) => setPrice(i, { name: e.target.value })} /><input aria-label={`${q.name}: ${d.price}`} disabled={v.ended} type="number" min="0" step="any" inputMode="decimal" value={q.price || ''} placeholder="0" onChange={(e) => setPrice(i, { price: Number(e.target.value) || 0 })} /><button type="button" className="x" disabled={v.ended} aria-label={`${d.remove} ${q.name}`} onClick={() => v.change((x) => ({ ...x, prices: x.prices.filter((_, k) => k !== i) }))}>×</button></div>)}
           <form className="price-row" onSubmit={add}><input aria-label={d.garment} placeholder={d.garment} maxLength={60} value={row.name} onChange={(e) => setRow({ ...row, name: e.target.value })} /><input aria-label={d.price} placeholder={d.price} type="number" min="0" step="any" inputMode="decimal" value={row.price} onChange={(e) => setRow({ ...row, price: e.target.value })} /><button type="submit" className="x" disabled={v.ended || w.prices.length >= 60} aria-label={d.add}>+</button></form></div>
-      </section>
+      </section>}
       <section className="pane"><h2>{d.account}</h2><form className="form" onSubmit={send('me', '/me', f)}><Field id="m-name" label={t.name} required maxLength={100} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /><Field id="m-shop" label={t.laundry} required maxLength={120} value={f.laundry} onChange={(e) => setF({ ...f, laundry: e.target.value })} />
         {me.country === 'AE' && <Field id="m-place" label={t.emirate}><select id="m-place" value={f.region} onChange={(e) => setF({ ...f, region: e.target.value })}>{site.emirates.map((e) => <option key={e} value={e}>{lang === 'ar' ? EMIRATES_AR[e] : e}</option>)}</select></Field>}
         <Field id="m-tel" label={t.mobile}><div className="tel" dir="ltr"><span>{dial}</span><input id="m-tel" type="tel" required value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div></Field><p className="quiet" dir="ltr" style={{ textAlign: 'start' }}>{me.email}</p>{error.me && <p className="error" role="alert">{error.me}</p>}<button className="btn btn-green btn-s" type="submit">{d.save}</button></form>
@@ -164,7 +169,7 @@ const Plans = ({ v }) => {
       <div className="panes">{me.plans.map((p) => <section key={p.period} className="pane"><h2>{p.period === 'yearly' ? d.yearly : d.monthly}</h2><p className="amount"><span dir="ltr">{p.symbol} {Number(p.price).toLocaleString('en-US')}</span> <small>{p.period === 'yearly' ? t.perYear : t.perMonth}</small></p><p className="tax">{p.taxPercent > 0 ? t.plusTax(p.taxName, p.taxPercent) : t.noTax}</p><Ask period={p.period} /></section>)}
         {!me.plans.length && <section className="pane"><p style={{ marginBottom: 16 }}>{d.noPlans}</p><Ask period="talk" /></section>}</div>
       {(contact.email || digits) && <p style={{ marginTop: 24 }}>{contact.email && <a href={`mailto:${contact.email}`}>{contact.email}</a>}{contact.email && digits && ' · '}{digits && <a href={`https://wa.me/${digits}`} target="_blank" rel="noopener">WhatsApp <span dir="ltr">{contact.whatsapp}</span></a>}</p>}
-      <button type="button" className="text-btn" onClick={() => v.go('orders')}>{d.back}</button>
+      {!v.own && <button type="button" className="text-btn" onClick={() => v.go('orders')}>{d.back}</button>}
     </>
   );
 };

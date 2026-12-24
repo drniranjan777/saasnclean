@@ -22,7 +22,6 @@ const T = {
   },
 };
 
-const sideItems = ['7 days free, no credit card', 'Customer app for online orders', 'Delivery partner app for riders', 'Admin dashboard for 1 store'];
 const english = (t, site) => [
   { type: 'hero', anchor: 'top', ...t.hero, primaryHref: t.signup, board: t.board },
   ...(site === 'global' ? [{ type: 'products', anchor: 'products', heading: 'Our products', text: 'Choose where your laundry is. Each product has its own sign-up and its own trial.', cards: [
@@ -61,8 +60,7 @@ const arabic = [
   { type: 'cta', heading: 'شاهد مغسلتك على NClean اليوم', text: 'بدون بطاقة ائتمان. فقط أكّد بريدك الإلكتروني.', primaryLabel: 'ابدأ تجربة مجانية 7 أيام', primaryHref: '/uae/ar/signup' },
 ];
 
-const form = (type, heading, text, sideTitle = 'Everything you need to test your laundry online', items = sideItems) => [{ type, heading, text, sideTitle, sideItems: items }];
-const arSide = ['كل ما تحتاجه لتجربة مغسلتك عبر الإنترنت', ['7 أيام مجانًا بدون بطاقة ائتمان', 'تطبيق للعملاء للطلب الإلكتروني', 'تطبيق لمندوبي التوصيل', 'لوحة تحكم لمتجر واحد']];
+const form = (type, heading, text) => [{ type, heading, text }];
 
 const page = (path, site, key, title, s, blocks) => ({ path, site, kind: 'page', locked: true, translationKey: key, doc: { title, seo: s, blocks } });
 
@@ -97,10 +95,10 @@ const PAGES = [
   page('/uae/ar', 'uae-ar', 'home', 'Home, UAE in Arabic', seo('برنامج إدارة المغاسل في الإمارات | NClean', 'برنامج لإدارة المغاسل في دبي والإمارات بالعربية والإنجليزية: طلبات إلكترونية ومندوبون وفواتير. تجربة مجانية 7 أيام بدون بطاقة ائتمان.', 'برنامج مغاسل, برنامج إدارة مغسلة, نظام مغاسل دبي, برنامج مغسلة ملابس, تطبيق مغسلة الإمارات'), arabic),
   page('/signup', 'global', 'signup', 'Sign up, Global', seo('Start your free trial | NClean', 'Start a 7-day NClean trial for your laundry: online orders, riders and one dashboard. No credit card, just verify your email.', 'laundry software free trial, laundry app trial'), form('signup', 'Start your 7-day free trial', 'No credit card needed.')),
   page('/uae/signup', 'uae', 'signup', 'Sign up, UAE in English', seo('Start your free trial | NClean UAE', 'Start a 7-day NClean UAE trial for your laundry in Dubai or any Emirate. No credit card, just verify your email.', 'laundry software Dubai free trial, laundry app UAE trial'), form('signup', 'Start your 7-day free trial', 'No credit card needed.')),
-  page('/uae/ar/signup', 'uae-ar', 'signup', 'Sign up, UAE in Arabic', seo('ابدأ التجربة المجانية | NClean الإمارات', 'ابدأ تجربة NClean الإمارات لمدة 7 أيام بدون بطاقة ائتمان. فقط أكّد بريدك الإلكتروني وافتح لوحة تحكم مغسلتك.', 'تجربة برنامج مغاسل, برنامج مغسلة مجاني'), form('signup', 'ابدأ تجربتك المجانية لمدة 7 أيام', 'لا حاجة إلى بطاقة ائتمان.', ...arSide)),
+  page('/uae/ar/signup', 'uae-ar', 'signup', 'Sign up, UAE in Arabic', seo('ابدأ التجربة المجانية | NClean الإمارات', 'ابدأ تجربة NClean الإمارات لمدة 7 أيام بدون بطاقة ائتمان. فقط أكّد بريدك الإلكتروني وافتح لوحة تحكم مغسلتك.', 'تجربة برنامج مغاسل, برنامج مغسلة مجاني'), form('signup', 'ابدأ تجربتك المجانية لمدة 7 أيام', 'لا حاجة إلى بطاقة ائتمان.')),
   page('/login', 'global', 'login', 'Log in, Global', seo('Log in | NClean', 'Log in to your NClean trial, or open your store panel with your Company Code.', '', { noindex: true }), form('login', 'Log in to NClean', 'Use the email you signed up with.')),
   page('/uae/login', 'uae', 'login', 'Log in, UAE in English', seo('Log in | NClean UAE', 'Log in to your NClean UAE trial, or open your store panel with your Company Code.', '', { noindex: true }), form('login', 'Log in to NClean', 'Use the email you signed up with.')),
-  page('/uae/ar/login', 'uae-ar', 'login', 'Log in, UAE in Arabic', seo('تسجيل الدخول | NClean الإمارات', 'سجّل الدخول إلى تجربة NClean، أو افتح لوحة متجرك برمز الشركة.', '', { noindex: true }), form('login', 'تسجيل الدخول إلى NClean', 'استخدم البريد الذي سجّلت به.', ...arSide)),
+  page('/uae/ar/login', 'uae-ar', 'login', 'Log in, UAE in Arabic', seo('تسجيل الدخول | NClean الإمارات', 'سجّل الدخول إلى تجربة NClean، أو افتح لوحة متجرك برمز الشركة.', '', { noindex: true }), form('login', 'تسجيل الدخول إلى NClean', 'استخدم البريد الذي سجّلت به.')),
   page('/blog', 'global', 'blog', 'Blog', seo('Laundry business blog | NClean', 'Guides for laundry owners on online orders, pickup and delivery, pricing, garment tagging and managing more than one store.', 'laundry business tips, how to run a laundry, laundry pricing, laundry pickup and delivery'), [{ type: 'blogList', heading: 'Laundry business blog', text: 'Practical guides on online orders, pickup and delivery, and running a laundry shop.', allLabel: 'All', readLabel: 'Read the guide' }]),
   page('/uae/ar/blog', 'uae-ar', 'blog', 'Blog in Arabic', seo('مدونة أصحاب المغاسل | NClean الإمارات', 'أدلة عملية لأصحاب المغاسل عن الطلب عبر الإنترنت، والاستلام والتوصيل، وإدارة أكثر من متجر في الإمارات.', 'إدارة مغسلة, نصائح المغاسل, توصيل الملابس'), [{ type: 'blogList', heading: 'مدونة أصحاب المغاسل', text: 'أدلة عملية عن الطلب عبر الإنترنت والاستلام والتوصيل وإدارة المغسلة.', allLabel: 'الكل', readLabel: 'اقرأ الدليل' }]),
   page('/privacy-policy', 'global', '', 'Privacy policy', seo('Privacy policy | NClean', 'How NClean collects, uses and protects your data and your customers’ data, and what choices you have.', ''), legal('Privacy policy', 'This policy explains what data NClean collects, why we need it and what choices you have.\n\nNClean is run by {{companyName}}.', privacy)),

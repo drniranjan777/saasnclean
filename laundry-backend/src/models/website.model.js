@@ -25,7 +25,7 @@ const WebsiteSettings = sequelize.define('WebsiteSettings', {
   data: { type: DataTypes.JSONB, allowNull: false },
 }, { tableName: 'website_settings' });
 
-/** A laundry that signed up on the website. Not a user of any store: its store is made by us (company_code). */
+/** A laundry that signed up on the website. trialCode: its trial store (laundry-trials); companyCode: the store it pays for, made by us. */
 const WebsiteAccount = sequelize.define('WebsiteAccount', {
   id,
   name: { type: DataTypes.STRING(100), allowNull: false },
@@ -38,6 +38,7 @@ const WebsiteAccount = sequelize.define('WebsiteAccount', {
   language: { type: DataTypes.STRING(2), allowNull: false, defaultValue: 'en' },
   trialEndsAt: { type: DataTypes.DATE, allowNull: false, field: 'trial_ends_at' },
   companyCode: { type: DataTypes.STRING(20), allowNull: true, field: 'company_code' },
+  trialCode: { type: DataTypes.STRING(20), allowNull: true, unique: true, field: 'trial_code' },
   planAsked: { type: DataTypes.STRING(10), allowNull: true, field: 'plan_asked' },
   planAskedAt: { type: DataTypes.DATE, allowNull: true, field: 'plan_asked_at' },
   note: { type: DataTypes.TEXT, allowNull: true },

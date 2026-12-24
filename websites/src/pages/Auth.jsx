@@ -3,8 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { A, usePage } from '../lib/context.jsx';
 import { api, signedIn } from '../lib/api.js';
 import { EMIRATES_AR, T, serverText } from '../lib/text.js';
-import { Check, Flag, Globe } from '../components/Icons.jsx';
-import { Water } from '../visuals/Water.jsx';
 
 const PATHS = { global: { signup: '/signup', login: '/login' }, uae: { signup: '/uae/signup', login: '/uae/login' }, 'uae-ar': { signup: '/uae/ar/signup', login: '/uae/ar/login' } };
 
@@ -38,7 +36,11 @@ export default function Auth({ start, block }) {
   const box = useRef(null); const moved = useRef(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
 
-  useEffect(() => { if (['login', 'details'].includes(start) && signedIn.get()) api('/me').then(() => navigate('/dashboard', { replace: true })).catch((e) => { if (e.status === 401) signedIn.set(false); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // ?out: logged out of the store panel, so the sign-in here ends too
+  useEffect(() => {
+    if (start === 'login' && new URLSearchParams(window.location.search).has('out')) { signedIn.set(false); window.history.replaceState(window.history.state, '', window.location.pathname); api('/logout', { method: 'POST' }).catch(() => {}); return; }
+    if (['login', 'details'].includes(start) && signedIn.get()) api('/me').then(() => navigate('/dashboard', { replace: true })).catch((e) => { if (e.status === 401) signedIn.set(false); });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { // the first field of a new step, for the keyboard and screen readers
     if (!moved.current) return;
     (box.current?.querySelector('input:not([type=checkbox])') || box.current?.querySelector('h1'))?.focus({ preventScroll: true }); window.scrollTo(0, 0);
@@ -50,24 +52,30 @@ export default function Auth({ start, block }) {
     try { await work(); } catch (err) { setError(serverText(lang, err.message)); } finally { setBusy(false); }
   };
 
+  // Their own store on stores.ncleanpos.com. Making it takes some seconds the first time; if it can't be opened now, the dashboard has the button.
+  const enter = async (me) => {
+    signedIn.set(true);
+    if (!me.storeOpens) { if (step === 'code') go('ready'); else navigate('/dashboard'); return; }
+    go('opening');
+    try { window.location.assign((await api('/me/store', { method: 'POST' })).url); } catch { navigate('/dashboard'); }
+  };
   const signUp = run(async () => { setWait(await api('/signup', { method: 'POST', body: { ...form, language: lang } })); setCode(''); go('code'); });
   const verify = run(async () => {
     if (code.length !== 6) throw new Error(t.codeShort);
-    await api('/verify', { method: 'POST', body: { id: wait.id, code } }); signedIn.set(true); go('ready');
+    await enter(await api('/verify', { method: 'POST', body: { id: wait.id, code } }));
   });
   const resend = run(async () => { await api('/resend', { method: 'POST', body: { id: wait.id } }); setCode(''); setNote(t.resent); });
-  const logIn = run(async () => { await api('/login', { method: 'POST', body: { email: form.email, password: form.password } }); signedIn.set(true); navigate('/dashboard'); });
+  const logIn = run(async () => { await enter(await api('/login', { method: 'POST', body: { email: form.email, password: form.password } })); });
   const forgot = run(async () => { setWait(await api('/password/forgot', { method: 'POST', body: { email: form.email, language: lang } })); setCode(''); setForm((f) => ({ ...f, password: '' })); go('reset'); });
   const reset = run(async () => {
     if (code.length !== 6) throw new Error(t.codeShort);
-    await api('/password/reset', { method: 'POST', body: { id: wait.id, code, password: form.password } }); signedIn.set(true); navigate('/dashboard');
+    await enter(await api('/password/reset', { method: 'POST', body: { id: wait.id, code, password: form.password } }));
   });
 
   const failed = error && <p className="error" role="alert">{error}</p>;
   const submit = (label) => <button type="submit" className="btn btn-green btn-full" disabled={busy}>{busy ? t.wait : label}</button>;
   const codeField = <Field id="su-otp" label={t.code}><input id="su-otp" className="code" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" value={code} aria-invalid={!!error} onChange={(e) => { setCode(e.target.value.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '')); setError(''); }} /></Field>;
   const heading = block?.heading; const contact = site.settings.contact;
-  const side = block || { sideTitle: lang === 'ar' ? 'كل ما تحتاجه لتجربة مغسلتك عبر الإنترنت' : 'Everything you need to test your laundry online', sideItems: [] };
   const other = lang === 'ar' ? site.pages.find((p) => p.site === 'uae' && p.key === page?.key)?.path : site.pages.find((p) => p.site === 'uae-ar' && p.key === page?.key)?.path;
 
   const steps = {
@@ -105,6 +113,7 @@ export default function Auth({ start, block }) {
         <p role="status" className="ok">{note}</p><p className="quiet">{t.spam}</p>
       </>
     ),
+    opening: () => (<div role="status"><span className="opening" aria-hidden="true" /><h1 tabIndex={-1}>{t.opening}</h1><p className="sub">{t.openingText}</p></div>),
     ready: () => (
       <>
         <svg className="done" aria-hidden="true" width="76" height="76" viewBox="0 0 76 76"><circle cx="38" cy="38" r="38" fill="#d8f1ed" /><path d="M23 39l11 11 20-23" fill="none" stroke="#00776d" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -118,16 +127,16 @@ export default function Auth({ start, block }) {
       <>
         <h1 tabIndex={-1}>{whole(heading)}</h1><p className="sub">{block.text}</p>
         <form onSubmit={logIn}>
-          <Field id="li-email" label={t.workEmail} type="email" dir="ltr" required autoComplete="username" value={form.email} onChange={set('email')} />
+          <Field id="li-email" label={t.loginEmail} type="email" dir="ltr" required autoComplete="username" value={form.email} onChange={set('email')} />
           <Password id="li-pass" label={t.password} t={t} autoComplete="current-password" value={form.password} onChange={set('password')} />
+          <button type="button" className="text-btn forgot" onClick={() => go('forgot')}>{t.forgot}</button>
           {failed}{submit(t.login)}
         </form>
-        <div className="row"><button type="button" className="text-btn" onClick={() => go('forgot')}>{t.forgot}</button><A className="text-btn" href={paths.signup}>{t.startTrial}</A></div>
+        <p className="after">{t.newHere} <A href={paths.signup}>{t.startTrial}</A></p>
         {contact.storePanel && (
-          <form className="store-code" action={`${contact.storePanel}/login`} method="get">
-            <h2>{t.storeTitle}</h2><p>{t.storeText}</p>
+          <details className="store-code"><summary>{t.storeTitle}</summary><form action={`${contact.storePanel}/login`} method="get">
             <div><label className="sr" htmlFor="li-code">{t.storeCode}</label><input id="li-code" name="code" dir="ltr" placeholder={t.storeCode} autoComplete="off" autoCapitalize="characters" required maxLength={20} /><button type="submit" className="btn btn-line btn-s">{t.storeOpen}</button></div>
-          </form>
+          </form></details>
         )}
       </>
     ),
@@ -151,14 +160,8 @@ export default function Auth({ start, block }) {
     <div className="auth">
       <div className="auth-form">
         <div className="auth-top"><A href={site.sites[variant].home}><img src="/images/nclean-logo.png" width="160" height="35" alt="NClean" /></A>{other && <A className="pill" href={other} lang={lang === 'ar' ? 'en' : 'ar'}>{lang === 'ar' ? 'English' : 'العربية'}</A>}</div>
-        <main id="main" ref={box}><div key={step} className={step === start ? undefined : 'step'}>{steps[step]()}</div></main>
+        <main id="main" ref={box} className={step === 'details' ? 'signup-card' : undefined}><div key={step} className={step === start ? undefined : 'step'}>{steps[step]()}</div></main>
       </div>
-      <aside>
-        <div className="auth-site">{uae ? <Flag /> : <Globe />}<span>{site.settings[variant].name}</span></div>
-        <p className="auth-title">{side.sideTitle}</p>
-        <div className="auth-list">{side.sideItems.map((i, n) => <div key={n}><Check color="#7fe0ff" /><span>{i}</span></div>)}</div>
-        <Water edge={null} />
-      </aside>
     </div>
   );
 }

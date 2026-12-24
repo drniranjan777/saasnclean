@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { country, isArabic } from '../i18n';
 
 /**
  * Company Code: one panel for every client, each with a server of its own. At sign-in the code is looked up in the
@@ -24,6 +25,17 @@ export const readCompany = (key) => {
 };
 export const saveCompany = (key, company) => {
   if (company) localStorage.setItem(key, JSON.stringify(company));
+};
+
+/**
+ * Where the owner of a free trial goes after logging out: the sign-in on our website, which opens their store again (and
+ * ?out also ends the sign-in there). Null for everyone else: a client's own store and a trial's staff have no account on
+ * the website, so they stay on the panel's login page.
+ */
+const WEBSITE = (import.meta.env.VITE_WEBSITE_URL || '').replace(/\/+$/, '');
+export const websiteLogin = (role) => {
+  if (!WEBSITE || role !== 'admin' || !readCompany(STORE_COMPANY)?.apiUrl.includes('/trials/')) return null;
+  return WEBSITE + (isArabic ? '/uae/ar' : country.code === 'AE' ? '/uae' : '') + '/login?out=1';
 };
 
 /** Address of the API: the company's server. With codes on and no company there is none (sign in first). */

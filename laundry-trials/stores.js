@@ -1,0 +1,156 @@
+const fs = require('fs');
+const net = require('net');
+const path = require('path');
+const crypto = require('crypto');
+const { spawn } = require('child_process');
+
+/**
+ * Every trial is a real store: a database, secrets and a picture folder of its own, served by the same backend as a
+ * paying client's. A store's process runs only while somebody uses it.
+ */
+const CODE = /^T[A-Z0-9]{8}$/;
+const KEPT_MS = 7 * 24 * 60 * 60 * 1000; // after the end the store is locked by itself; a week later it no longer opens
+const problem = (status, message) => Object.assign(new Error(message), { status });
+// What a child process needs from this one. Never the whole environment: it holds our token.
+const SYSTEM = ['PATH', 'Path', 'SystemRoot', 'TEMP', 'TMP', 'HOME', 'LANG'];
+const base = () => Object.fromEntries(SYSTEM.filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
+
+const createStores = (config) => {
+  const { Client } = config.need('pg'); const jwt = config.need('jsonwebtoken');
+  const running = new Map(); // code → { child, port, ready, used, busy }
+  const working = new Map(); // code → a store being made
+  const template = `${config.prefix}template`;
+  const dbOf = (code) => config.prefix + code.toLowerCase();
+  const dirOf = (code) => path.join(config.data, code);
+  const read = (code) => { try { return CODE.test(code) ? JSON.parse(fs.readFileSync(path.join(dirOf(code), 'store.json'), 'utf8')) : null; } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };
+  const write = (code, store) => {
+    const file = path.join(dirOf(code), 'store.json');
+    fs.mkdirSync(path.join(dirOf(code), 'uploads'), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(`${file}.new`, JSON.stringify(store, null, 2), { mode: 0o600 }); fs.renameSync(`${file}.new`, file);
+  };
+  const list = () => (fs.existsSync(config.data) ? fs.readdirSync(config.data).filter((c) => CODE.test(c)) : []);
+
+  const query = async (database, text, values) => {
+    const c = new Client({ ...config.db, database });
+    await c.connect();
+    try { return await c.query(text, values); } finally { await c.end(); }
+  };
+  const envOf = (code, store) => ({
+    ...base(), NODE_ENV: 'production', HOST: '127.0.0.1', TRUST_PROXY: '1', TRIAL_STORE: '1', CORS_ORIGIN: config.storesUrl, PUBLIC_BASE_URL: `${config.publicUrl}/trials/${code}`,
+    DB_HOST: config.db.host, DB_PORT: String(config.db.port), DB_USER: config.db.user, DB_PASSWORD: config.db.password, DB_NAME: dbOf(code), DB_POOL_MAX: '3',
+    ...store.secrets, UPLOADS_DIR: path.join(dirOf(code), 'uploads'), APP_NAME: store.name, TAG_BRAND: 'TRY', STORE_COUNTRY: store.country, SUPPORT_PHONE: store.phone, SUPPORT_EMAIL: store.email,
+  });
+  const run = (args, env, cwd) => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    let said = ''; const hear = (d) => { said = (said + d).slice(-2000); };
+    child.stdout.on('data', hear); child.stderr.on('data', hear); child.on('error', reject);
+    child.on('exit', (status) => (status === 0 ? resolve(said) : reject(new Error(`${path.basename(args[0])} failed: ${said.trim()}`))));
+  });
+
+  // ===== Making a store =====
+
+  /** The empty store every trial is copied from, and every trial's tables, brought up to the backend's version */
+  const prepare = async (log = () => {}) => {
+    const cli = path.join(path.dirname(config.need.resolve('sequelize-cli/package.json')), 'lib', 'sequelize');
+    const migrate = (database) => run([cli, 'db:migrate'], { ...base(), NODE_ENV: 'production', DB_HOST: config.db.host, DB_PORT: String(config.db.port), DB_USER: config.db.user, DB_PASSWORD: config.db.password, DB_NAME: database }, config.backend);
+    if (!(await query('postgres', 'SELECT 1 FROM pg_database WHERE datname = $1', [template])).rowCount) await query('postgres', `CREATE DATABASE "${template}"`);
+    await migrate(template); log('New trials: ready');
+    for (const code of list()) if (read(code)?.ready) { await migrate(dbOf(code)); log(`${code}: up to date`); }
+  };
+
+  let queue = Promise.resolve(); // one at a time: a database can't be copied while it is in use
+  const make = (code, owner) => {
+    const work = queue.then(async () => {
+      const old = read(code);
+      if (!old && list().length >= config.maxStores) throw problem(503, 'No more trial stores can be opened today');
+      const hex = (n) => crypto.randomBytes(n).toString('hex');
+      const store = {
+        name: owner.laundry, country: owner.country, phone: owner.phone, email: owner.email, endsAt: owner.endsAt, active: true, ready: false,
+        secrets: { JWT_SECRET: hex(48), JWT_REFRESH_SECRET: hex(48), SETTINGS_ENCRYPTION_KEY: hex(32) }, madeAt: new Date().toISOString(),
+      };
+      write(code, store);
+      await query('postgres', `DROP DATABASE IF EXISTS "${dbOf(code)}"`); // left from a try that failed before the store was ever opened
+      await query('postgres', `CREATE DATABASE "${dbOf(code)}" TEMPLATE "${template}"`);
+      const env = envOf(code, store);
+      await run([path.join(config.backend, 'scripts', 'starter-data.js')], env, dirOf(code));
+      await run([path.join(config.backend, 'scripts', 'trial-store.js')], { ...env, TRIAL_OWNER: JSON.stringify(owner) }, dirOf(code));
+      store.ready = true; write(code, store);
+      return store;
+    });
+    queue = work.catch(() => {});
+    return work;
+  };
+
+  // ===== Running it =====
+
+  const freePort = () => new Promise((resolve, reject) => { const s = net.createServer().once('error', reject); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
+  const stop = (code) => { const r = running.get(code); if (!r) return; running.delete(code); r.child?.kill(); };
+  const start = (code, store) => {
+    const awake = running.get(code);
+    if (awake) return awake.ready;
+    if (running.size >= config.maxRunning) {
+      const [oldest] = [...running].filter(([, r]) => !r.busy && Date.now() - r.used > 60000).sort((a, b) => a[1].used - b[1].used);
+      if (!oldest) return Promise.reject(problem(503, 'Many trials are open right now. Please try again in a few minutes.'));
+      stop(oldest[0]);
+    }
+    const r = { used: Date.now(), busy: 0, child: null, port: 0 };
+    running.set(code, r);
+    r.ready = (async () => {
+      r.port = await freePort();
+      const log = fs.openSync(path.join(dirOf(code), 'last.log'), 'w', 0o600);
+      r.child = spawn(process.execPath, ['--max-old-space-size=192', path.join(config.backend, 'server.js')], { cwd: dirOf(code), env: { ...envOf(code, store), PORT: String(r.port) }, stdio: ['ignore', 'ignore', log, 'ipc'], windowsHide: true });
+      fs.closeSync(log);
+      let gone = false;
+      const ended = () => { gone = true; if (running.get(code) === r) running.delete(code); };
+      r.child.on('exit', ended); r.child.on('error', ended);
+      for (let i = 0; i < 200 && !gone; i += 1) {
+        if (await fetch(`http://127.0.0.1:${r.port}/health`).then((x) => x.ok, () => false)) return r;
+        await new Promise((ok) => { setTimeout(ok, 100); });
+      }
+      stop(code);
+      throw problem(503, 'The store did not start. Please try again in a minute.');
+    })();
+    r.ready.catch((e) => { if (running.get(code) === r) running.delete(code); console.error(`${code}: ${e.message}`); });
+    return r.ready;
+  };
+  const sweep = setInterval(() => { for (const [code, r] of running) if (!r.busy && Date.now() - r.used > config.idleMs) stop(code); }, 30000);
+  sweep.unref();
+
+  // ===== For the website's backend and for visitors =====
+
+  /** The end date and "blocked" from the website's account, put on the store */
+  const setState = async (code, { endsAt, active }) => {
+    const store = read(code);
+    if (!store?.ready) return false;
+    const next = { ...store, ...(endsAt && { endsAt }), ...(typeof active === 'boolean' && { active }) };
+    if (next.endsAt !== store.endsAt) await query(dbOf(code), 'UPDATE store_account SET paid_until = $1, updated_at = NOW() WHERE id = 1 AND on_trial', [next.endsAt]);
+    write(code, next);
+    if (!next.active) stop(code);
+    return true;
+  };
+  /** Makes the store the first time, wakes it, and gives a pass that signs its owner in once */
+  const open = async (code, owner) => {
+    if (!CODE.test(code)) throw problem(422, 'Not a trial code');
+    if (!read(code)?.ready) {
+      if (!working.has(code)) working.set(code, make(code, owner).finally(() => working.delete(code)));
+      await working.get(code);
+    } else await setState(code, { endsAt: owner.endsAt, active: true });
+    const store = read(code);
+    await start(code, store);
+    const ticket = jwt.sign({ use: 'trial-login', jti: crypto.randomUUID() }, `${store.secrets.JWT_SECRET}.trial-login`, { algorithm: 'HS256', expiresIn: 180 });
+    return { ticket };
+  };
+  const reach = async (code) => {
+    const store = read(code);
+    if (!store?.ready) throw problem(404, 'This trial store was not found');
+    if (!store.active) throw problem(403, 'This trial is switched off. Please contact support.');
+    if (Date.now() > Date.parse(store.endsAt) + KEPT_MS) throw problem(403, 'This trial has ended. Your data is kept: choose a plan on ncleanpos.com to go on.');
+    return start(code, store);
+  };
+  const lookup = (code) => { const s = read(code); return s?.ready && s.active ? { code, name: s.name, apiUrl: `${config.publicUrl}/trials/${code}/api/v1` } : null; };
+  const close = () => { clearInterval(sweep); [...running.keys()].forEach(stop); };
+
+  return { prepare, open, setState, reach, lookup, list, read, stop, close, running };
+};
+
+module.exports = { createStores, CODE };

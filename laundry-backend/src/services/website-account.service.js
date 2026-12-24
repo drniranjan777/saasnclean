@@ -9,11 +9,14 @@ const { WEBSITE_COUNTRIES, EMIRATES, fullPhone } = require('../config/website-co
 const storeAccount = require('./store-account.service');
 const website = require('./website.service');
 const mail = require('./website-mail.service');
+const trials = require('./trial-stores.service');
 
 /**
- * Laundries that sign up on our website: an email code, then a 7-day trial in a workspace of its own on the website.
- * A real store needs its own server and database (scripts/new-client.js), so it is made by us; its Company Code is then
- * put on the account in the Super Admin and the laundry goes on to stores.ncleanpos.com.
+ * Laundries that sign up on our website: an email code, then a 7-day trial in a store of its own on
+ * stores.ncleanpos.com (trial-stores.service.js). Where trial stores are not set up, or the panel doesn't know the
+ * country yet, the trial is the small workspace on the website.
+ * The store they pay for is made by us (scripts/new-client.js); its Company Code is then put on the account in the
+ * Super Admin, and the website opens that one.
  */
 const DAY = 24 * 60 * 60 * 1000;
 const TRIAL_DAYS = 7;
@@ -204,10 +207,29 @@ const view = async (a) => {
   return {
     id: a.id, name: a.name, laundry: a.laundry, email: a.email, phone: a.phone, country: a.country, countryName: country.name, region: a.region, language: a.language,
     trial: { endsAt: a.trialEndsAt, ended: end <= now, daysLeft: Math.max(0, Math.ceil((end - now) / DAY)) },
-    companyCode: a.companyCode, planAsked: a.planAsked, symbol: money ? money.symbol : '',
+    companyCode: a.companyCode, trialCode: a.trialCode, storeOpens: opensStore(a), planAsked: a.planAsked, symbol: money ? money.symbol : '',
     plans: plans.map((p) => ({ period: p.period, label: p.label, price: p.price, tax: p.tax, taxPercent: p.taxPercent, taxName: p.taxName, total: p.total, symbol: p.symbol, description: p.description })),
     workspace: cleanWorkspace(a.workspace),
   };
+};
+
+/** Can "Open my store" work for this account? */
+const opensStore = (a) => !!a.companyCode || (trials.enabled() && trials.supports(a.country) && new Date(a.trialEndsAt) > new Date());
+/** The address that opens the laundry's store: the one it pays for, else its trial store, already signed in */
+const openStore = async (a) => {
+  const { contact } = await website.readSettings();
+  const login = `${process.env.STORE_PANEL_URL || contact.storePanel || 'https://stores.ncleanpos.com'}/login`;
+  if (a.companyCode) return `${login}?code=${encodeURIComponent(a.companyCode)}`;
+  if (new Date(a.trialEndsAt) <= new Date()) throw problem(402, 'Your trial has ended. Your data is kept: choose a plan to go on.');
+  if (!opensStore(a)) throw problem(404, 'A store can’t be opened for this account');
+  if (!a.trialCode) {
+    // Two tabs at once: only the first one's code is kept
+    await WebsiteAccount.update({ trialCode: trials.newCode() }, { where: { id: a.id, trialCode: null } });
+    await a.reload();
+  }
+  const { ticket } = await trials.open(a);
+  // The pass is after #: browsers keep that part to themselves, so it is in no server's log
+  return `${login}?code=${a.trialCode}&lang=${a.language}#ticket=${ticket}`;
 };
 const saveWorkspace = async (a, workspace) => {
   if (new Date(a.trialEndsAt) <= new Date()) throw problem(402, 'Your trial has ended. Your data is kept: choose a plan to go on.');
@@ -231,11 +253,11 @@ const askPlan = async (a, period) => {
 
 const adminView = (a) => ({
   id: a.id, name: a.name, laundry: a.laundry, email: a.email, phone: a.phone, country: a.country, countryName: WEBSITE_COUNTRIES[a.country]?.name || a.country, region: a.region, language: a.language,
-  signedUpAt: a.created_at, lastLoginAt: a.lastLoginAt, trialEndsAt: a.trialEndsAt, companyCode: a.companyCode || '', planAsked: a.planAsked, planAskedAt: a.planAskedAt, note: a.note || '', isActive: a.isActive, orders: a.workspace?.orders?.length || 0,
+  signedUpAt: a.created_at, lastLoginAt: a.lastLoginAt, trialEndsAt: a.trialEndsAt, companyCode: a.companyCode || '', trialCode: a.trialCode || '', planAsked: a.planAsked, planAskedAt: a.planAskedAt, note: a.note || '', isActive: a.isActive, orders: a.workspace?.orders?.length || 0,
 });
 const listAccounts = async ({ search = '', page = 1 } = {}) => {
   const like = `%${String(search).trim().replace(/[\\%_]/g, '\\$&')}%`;
-  const where = String(search).trim() ? { [Op.or]: ['name', 'laundry', 'email', 'phone', 'companyCode'].map((k) => ({ [k]: { [Op.iLike]: like } })) } : {};
+  const where = String(search).trim() ? { [Op.or]: ['name', 'laundry', 'email', 'phone', 'companyCode', 'trialCode'].map((k) => ({ [k]: { [Op.iLike]: like } })) } : {};
   const limit = 25; const at = Math.max(1, Number(page) || 1);
   const { rows, count } = await WebsiteAccount.findAndCountAll({ where, order: [['created_at', 'DESC']], limit, offset: (at - 1) * limit });
   return { accounts: rows.map(adminView), total: count, page: at, pages: Math.max(1, Math.ceil(count / limit)) };
@@ -257,7 +279,9 @@ const updateAccount = async (id, body = {}) => {
   if (typeof body.isActive === 'boolean') a.isActive = body.isActive;
   await a.save();
   if (!a.isActive) await WebsiteSession.destroy({ where: { accountId: a.id } });
+  // More days also reach the store at its owner's next visit from the website; a block has to reach it now
+  if (a.trialCode && (body.addDays !== undefined || body.isActive !== undefined)) await trials.setState(a).catch((e) => { if (!a.isActive) throw problem(503, 'Blocked on the website, but the trial store could not be reached. Try once more.'); logger.error(e.message); });
   return adminView(a);
 };
 
-module.exports = { signUp, resend, verify, logIn, openSession, closeSession, accountOf, askReset, resetPassword, view, saveWorkspace, saveProfile, changePassword, askPlan, listAccounts, updateAccount };
+module.exports = { openStore, signUp, resend, verify, logIn, openSession, closeSession, accountOf, askReset, resetPassword, view, saveWorkspace, saveProfile, changePassword, askPlan, listAccounts, updateAccount };

@@ -77,8 +77,8 @@ const BLOCKS = {
     heading: F.text('Heading (H1; leave empty in an article)'), intro: F.area('Introduction', 1500), dateLabel: F.text('Text before the last update (empty: no date)', 60), tocTitle: F.text('Title of the list', 60),
     items: F.list('Sections', { heading: F.text('Heading', 200), body: F.rich('Text') }, { itemLabel: 'heading' }),
   } },
-  signup: { label: 'Sign-up form', only: true, fields: { heading: F.text('Heading (H1)'), text: F.text('Text'), sideTitle: F.text('Title beside the form'), sideItems: F.texts('List beside the form', { maxItems: 8 }) } },
-  login: { label: 'Log-in form', only: true, fields: { heading: F.text('Heading (H1)'), text: F.text('Text'), sideTitle: F.text('Title beside the form'), sideItems: F.texts('List beside the form', { maxItems: 8 }) } },
+  signup: { label: 'Sign-up form', only: true, fields: { heading: F.text('Heading (H1)'), text: F.text('Text') } },
+  login: { label: 'Log-in form', only: true, fields: { heading: F.text('Heading (H1)'), text: F.text('Text') } },
 };
 const COMMON = { anchor: F.text('Name for links to this block, e.g. faq', 40), hidden: F.bool('Hide this block') };
 

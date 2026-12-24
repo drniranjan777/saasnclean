@@ -53,4 +53,6 @@ const savePassword = answer('Password changed', (req) => accounts.changePassword
 const saveWorkspace = answer('Saved', (req) => accounts.saveWorkspace(req.siteAccount, req.body));
 const askPlan = answer('We will contact you soon', (req) => accounts.askPlan(req.siteAccount, req.body?.period));
 
-module.exports = { onlyOurs, site, page, signUp, resend, verify, logIn, logOut, forgot, reset, signedIn, me, saveMe, savePassword, saveWorkspace, askPlan };
+const openStore = wrap(async (req, res) => sendSuccess(res, 200, 'Your store is open', { url: await accounts.openStore(req.siteAccount) }));
+
+module.exports = { openStore, onlyOurs, site, page, signUp, resend, verify, logIn, logOut, forgot, reset, signedIn, me, saveMe, savePassword, saveWorkspace, askPlan };

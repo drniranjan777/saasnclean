@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import api, { forgetStorePick, SIGNOUT_REASON_KEY } from '../api/axios';
@@ -9,11 +9,17 @@ import { isArabic, setLanguage } from '../i18n';
 import CompanyCodeField from '../components/CompanyCodeField';
 import { findCompany, readCompany, saveCompany, STORE_COMPANY, usesCompanyCode } from '../api/company';
 
+// From ncleanpos.com into a trial store: ?code=…&lang=… and, after #, a pass that signs its owner in once
+const TICKET = new URLSearchParams(window.location.hash.slice(1)).get('ticket');
+const LANG = new URLSearchParams(window.location.search).get('lang');
+
 export default function LoginPage() {
   const [code, setCode] = useState(() => (new URLSearchParams(window.location.search).get('code') || readCompany(STORE_COMPANY)?.code || '').slice(0, 20)); // ?code= comes from ncleanpos.com
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [opening, setOpening] = useState(() => !!TICKET && window.location.hash.includes('ticket='));
+  const opened = useRef(false);
   // Why the panel just signed this tab out (api/axios.js), shown once: read here, cleared after the first render
   const [signOutReason] = useState(() => {
     try { return sessionStorage.getItem(SIGNOUT_REASON_KEY) || ''; } catch { return ''; }
@@ -24,6 +30,31 @@ export default function LoginPage() {
   useEffect(() => {
     try { sessionStorage.removeItem(SIGNOUT_REASON_KEY); } catch { /* storage may be blocked */ }
   }, []);
+
+  // The company first: the token belongs to its server. A store picked at another company means nothing here.
+  const enter = (company, data) => {
+    if (company && company.code !== readCompany(STORE_COMPANY)?.code) forgetStorePick();
+    saveCompany(STORE_COMPANY, company);
+    login(data.token, data.user);
+  };
+
+  useEffect(() => {
+    if (!opening || opened.current) return;
+    opened.current = true;
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search); // the pass doesn't stay in the address
+    (async () => {
+      try {
+        const company = usesCompanyCode ? await findCompany(code) : null;
+        const res = await api.post('/admin/trial-login', { ticket: TICKET }, company ? { baseURL: company.apiUrl } : undefined);
+        enter(company, res.data);
+        navigate('/orders', { replace: true });
+        if (['ar', 'en'].includes(LANG) && (LANG === 'ar') !== isArabic) setTimeout(() => setLanguage(LANG));
+      } catch (err) {
+        toast.error(err?.message || err?.error || 'Log in with your email and password');
+        setOpening(false);
+      }
+    })();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -44,10 +75,7 @@ export default function LoginPage() {
         toast.error('This account can\'t use the store panel');
         return;
       }
-      // The company first: the token belongs to its server. A store picked at another company means nothing here.
-      if (company && company.code !== readCompany(STORE_COMPANY)?.code) forgetStorePick();
-      saveCompany(STORE_COMPANY, company);
-      login(res.data.token, res.data.user);
+      enter(company, res.data);
       toast.success('Login successful!');
       navigate('/orders');
     } catch (err) {
@@ -57,6 +85,10 @@ export default function LoginPage() {
       setLoading(false);
     }
   };
+
+  if (opening) {
+    return <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-gray-50 px-4" role="status"><img src={logoFull} alt="NClean POS" className="w-64" /><p className="text-gray-600">Opening your store…</p></div>;
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
