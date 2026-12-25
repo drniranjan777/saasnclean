@@ -15,7 +15,7 @@ import 'price_list_page.dart';
 Future<bool> showItemSheet(BuildContext context, WidgetRef ref, {required List<Map<String, dynamic>> categories, Map<String, dynamic>? item, String categoryId = ''}) async {
   var cat = str(item?['categoryId'] ?? categoryId);
   var sub = str(item?['subCategoryId']);
-  var name = str(item?['name']), brand = str(item?['brand']), icon = str(item?['icon']);
+  var name = str(item?['name']), brand = str(item?['brand']), icon = str(item?['icon']), image = str(item?['imageUrl']);
   var price = item == null ? '' : plainPrice(item['basePrice'] ?? item['price']);
   final old = item == null ? null : wasPrice(item);
   var oldPrice = old == null ? '' : plainPrice(old);
@@ -59,7 +59,7 @@ Future<bool> showItemSheet(BuildContext context, WidgetRef ref, {required List<M
           AppField(label: 'Old price', hint: 'Optional', prefix: currencyPrefix, kind: FieldKind.number, initial: oldPrice, helper: 'Shown crossed out', onChanged: (v) => oldPrice = v),
         ]),
         _ServicePrices(itemId: id, usual: price, edits: edits, onChanged: () => set(() {})),
-        IconField(value: icon, auto: auto, autoLabel: 'Automatic: ${auto.label}', onChanged: (v) => set(() => icon = v)),
+        IconField(value: icon, image: image, auto: auto, autoLabel: 'Automatic: ${auto.label}', onChanged: (v) => set(() => (icon: icon, image: image) = v)),
         FieldRow([
           AppField(label: 'Brand', hint: 'Optional', initial: brand, onChanged: (v) => brand = v),
           AppField(label: 'Discount %', hint: '0', kind: FieldKind.integer, maxLength: 3, initial: discount, onChanged: (v) => discount = v),
@@ -81,7 +81,7 @@ Future<bool> showItemSheet(BuildContext context, WidgetRef ref, {required List<M
     onSave: () async {
       final api = ref.read(apiProvider);
       final body = itemPayload(
-          categoryId: cat, subCategoryId: sub, name: name, brand: brand, price: price, oldPrice: oldPrice, discount: discount, colors: colors, sizes: sizes, icon: icon, addOn: addOn, limited: limited, was: item);
+          categoryId: cat, subCategoryId: sub, name: name, brand: brand, price: price, oldPrice: oldPrice, discount: discount, colors: colors, sizes: sizes, icon: icon, image: image, addOn: addOn, limited: limited, was: item);
       if (id.isEmpty) {
         id = str((await api.post('/admin/items', body)).map['id']);
       } else {

@@ -7,6 +7,7 @@ const trials = require('../services/trial-stores.service');
 const storeSms = require('../services/store-sms.service');
 const clientStores = require('../services/client-stores.service');
 const usage = require('../services/usage.service');
+const icons = require('../services/icon.service');
 const mail = require('../services/website-mail.service');
 const { BLOCKS, COMMON, PAGE, POST, SETTINGS, SITES } = require('../config/website-blocks');
 const { saveDataUrlImage, UPLOADS_DIR } = require('../services/upload.service');
@@ -47,6 +48,12 @@ const addImage = wrap(async (req, res) => {
   sendSuccess(res, 201, 'Picture added', { image: await saveDataUrlImage(req.body?.dataUrl, FOLDER, name) });
 });
 
+/** Icons for every store's items and categories */
+const listIcons = wrap(async (req, res) => sendSuccess(res, 200, 'Icons', await icons.listShared()));
+const addIcon = wrap(async (req, res) => sendSuccess(res, 201, 'Icon added', await icons.addShared(req.body, req.user.id)));
+const renameIcon = wrap(async (req, res) => sendSuccess(res, 200, 'Saved', await icons.renameShared(req.params.id, req.body?.name, req.user.id)));
+const removeIcon = wrap(async (req, res) => { await icons.removeShared(req.params.id, req.user.id); sendSuccess(res, 200, 'Icon deleted'); });
+
 const listAccounts = wrap(async (req, res) => sendSuccess(res, 200, 'Sign-ups', await accounts.listAccounts(req.query)));
 const updateAccount = wrap(async (req, res) => sendSuccess(res, 200, 'Saved', await accounts.updateAccount(req.params.id, req.body)));
 
@@ -77,4 +84,4 @@ const saveSmsPrices = wrap(async (req, res) => sendSuccess(res, 200, 'Prices sav
 const changeAccount = wrap(async (req, res) => { await clientStores.changeAccount(req.params.code, req.body); sendSuccess(res, 200, 'Saved'); });
 const storePassword = wrap(async (req, res) => sendSuccess(res, 200, 'New password made', await clientStores.resetPassword(req.params.code)));
 
-module.exports = { storesUsage, storesPayments, saveSmsPrices, changeAccount, listStores, createStore, switchStore, openStore, storePassword, listDemos, updateDemo, removeDemo, demoStore, resetDemoStore, openDemoStore, onlyOurs, overview, pages, page, create, save, remove, step, settings, images, addImage, accounts: listAccounts, updateAccount };
+module.exports = { listIcons, addIcon, renameIcon, removeIcon, storesUsage, storesPayments, saveSmsPrices, changeAccount, listStores, createStore, switchStore, openStore, storePassword, listDemos, updateDemo, removeDemo, demoStore, resetDemoStore, openDemoStore, onlyOurs, overview, pages, page, create, save, remove, step, settings, images, addImage, accounts: listAccounts, updateAccount };

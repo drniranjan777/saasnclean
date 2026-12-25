@@ -9,6 +9,7 @@ const { sendSuccess, sendError } = require('../utils/response');
 const Address = require('../models/address.model');
 const { Op, fn, col, where: sqlWhere } = require('sequelize');
 const { REGIONS, PLACE, areaProblem } = require('../utils/place');
+const icons = require('../services/icon.service');
 
 // ========== CATEGORIES ==========
 
@@ -20,7 +21,7 @@ const createCategory = async (req, res, next) => {
     const exists = await Category.findOne({ where: { slug } });
     if (exists) return sendError(res, 409, 'Category with this slug already exists');
 
-    const category = await Category.create({ name, slug, icon, imageUrl });
+    const category = await Category.create({ name, slug, icon, imageUrl: icons.pictureValue(imageUrl) });
     return sendSuccess(res, 201, 'Category created', category);
   } catch (error) {
     next(error);
@@ -32,8 +33,8 @@ const updateCategory = async (req, res, next) => {
     const category = await Category.findByPk(req.params.id);
     if (!category) return sendError(res, 404, 'Category not found');
 
-    const { name, slug, icon, imageUrl, isActive } = req.body;
-    await category.update({ name, slug, icon, imageUrl, isActive });
+    const { name, slug, icon, isActive } = req.body;
+    await category.update({ name, slug, icon, imageUrl: icons.pictureFor(req.body, category), isActive });
     return sendSuccess(res, 200, 'Category updated', category);
   } catch (error) {
     next(error);
@@ -94,6 +95,14 @@ const deleteSubCategory = async (req, res, next) => {
   }
 };
 
+// ========== ICONS (own pictures for items and categories) ==========
+
+const wrap = (fn) => async (req, res, next) => { try { await fn(req, res); } catch (e) { next(e); } };
+const listIcons = wrap(async (req, res) => sendSuccess(res, 200, 'Icons', await icons.all()));
+/** { image: data URL, name } */
+const addIcon = wrap(async (req, res) => sendSuccess(res, 201, 'Icon added', await icons.addOwn(req.body)));
+const removeIcon = wrap(async (req, res) => { await icons.removeOwn(req.params.id); sendSuccess(res, 200, 'Icon deleted'); });
+
 // ========== CATALOGUE (ITEMS) ==========
 
 // Icon key from the admin panel's cloth icon library; '' or null = pick one from the item's name
@@ -110,7 +119,7 @@ const createItem = async (req, res, next) => {
     if (!category) return sendError(res, 404, 'Category not found');
 
     const item = await Item.create({
-      categoryId, subCategoryId: subCategoryId || null, name, brand, description, imageUrl,
+      categoryId, subCategoryId: subCategoryId || null, name, brand, description, imageUrl: icons.pictureValue(imageUrl),
       icon: icon || null,
       price: parseFloat(price),
       originalPrice: originalPrice ? parseFloat(originalPrice) : null,
@@ -132,10 +141,10 @@ const updateItem = async (req, res, next) => {
     const item = await Item.findByPk(req.params.id);
     if (!item) return sendError(res, 404, 'Item not found');
 
-    const { name, brand, description, imageUrl, icon, price, originalPrice, discountPercent, colors, sizes, isAddOn, isLimitedOffer, isActive, subCategoryId } = req.body;
+    const { name, brand, description, icon, price, originalPrice, discountPercent, colors, sizes, isAddOn, isLimitedOffer, isActive, subCategoryId } = req.body;
     if (!isIconValue(icon)) return sendError(res, 422, 'Icon must be a key from the icon library');
     await item.update({
-      name, brand, description, imageUrl, subCategoryId,
+      name, brand, description, imageUrl: icons.pictureFor(req.body, item), subCategoryId,
       icon: icon === undefined ? undefined : (icon || null), // left out = keep the current icon
 
       price: price ? parseFloat(price) : item.price,
@@ -477,6 +486,7 @@ const deleteFaq = async (req, res, next) => {
 };
 
 module.exports = {
+  listIcons, addIcon, removeIcon,
   createCategory, updateCategory, deleteCategory,
   createSubCategory, updateSubCategory, deleteSubCategory,
   createItem, updateItem, deleteItem,

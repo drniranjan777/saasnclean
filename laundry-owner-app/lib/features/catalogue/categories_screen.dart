@@ -114,7 +114,7 @@ class CategoriesScreen extends ConsumerWidget {
 
   Future<void> _editCategory(BuildContext context, WidgetRef ref, [Map<String, dynamic>? c]) async {
     final slug = TextEditingController(text: str(c?['slug']));
-    var name = str(c?['name']), icon = str(c?['icon']);
+    var name = str(c?['name']), icon = str(c?['icon']), image = str(c?['imageUrl']);
     final ok = await showFormSheet(
       context,
       title: c == null ? 'Add category' : 'Edit category',
@@ -129,12 +129,12 @@ class CategoriesScreen extends ConsumerWidget {
             if (c == null) slug.text = slugOf(v);
           },
         ),
-        IconField(value: icon, auto: iconFor(icon: icon), autoLabel: 'No icon (hanger)', onChanged: (v) => set(() => icon = v)),
+        IconField(value: icon, image: image, auto: iconFor(icon: icon), autoLabel: 'No icon (hanger)', onChanged: (v) => set(() => (icon: icon, image: image) = v)),
         AppField(label: 'Code', controller: slug, helper: 'Filled in from the name. Each category needs its own.'),
       ],
       problem: () => name.trim().isEmpty || slug.text.trim().isEmpty ? 'Enter a name and a code' : null,
       onSave: () async {
-        final body = {'name': name.trim(), 'slug': slug.text.trim(), 'icon': icon};
+        final body = {'name': name.trim(), 'slug': slug.text.trim(), 'icon': icon, 'imageUrl': image.isEmpty ? null : image};
         final api = ref.read(apiProvider);
         await (c == null ? api.post('/admin/categories', body) : api.put('/admin/categories/${c['id']}', body));
         return c == null ? 'Category added' : 'Category saved';

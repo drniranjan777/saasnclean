@@ -5,11 +5,12 @@ import { categoryIcon, clothIcon, iconKeyForName } from '../../components/clothI
 
 /**
  * Owner only: a new category for every store and the customer app, without leaving the bill.
- * onAdd({ name, icon }) saves it and throws an error with a message when it can't; onAdded(category) closes the dialog.
+ * onAdd({ name, icon, imageUrl }) saves it and throws an error with a message when it can't; onAdded(category) closes the dialog.
  */
 export default function AddCategoryDialog({ onAdd, onAdded, onClose }) {
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // Categories show only an icon of their own, so the one guessed from the name is saved with it
@@ -21,7 +22,7 @@ export default function AddCategoryDialog({ onAdd, onAdded, onClose }) {
     setBusy(true);
     setError('');
     try {
-      onAdded(await onAdd({ name: name.trim(), icon: icon || guessed || null }));
+      onAdded(await onAdd({ name: name.trim(), icon: icon || guessed || null, imageUrl: imageUrl || null }));
     } catch (err) {
       setError(err?.message || 'The category could not be added. Try again.');
       setBusy(false);
@@ -49,7 +50,8 @@ export default function AddCategoryDialog({ onAdd, onAdded, onClose }) {
         <p className="text-xs font-medium text-gray-600 mb-1">Icon</p>
         <ClothIconPicker
           value={icon}
-          onChange={setIcon}
+          image={imageUrl}
+          onChange={(key, picture) => { setIcon(key); setImageUrl(picture); }}
           autoIcon={categoryIcon(guessed)}
           autoLabel={guessed ? `From the name: ${clothIcon(guessed).label}` : 'Hanger (general)'}
         />

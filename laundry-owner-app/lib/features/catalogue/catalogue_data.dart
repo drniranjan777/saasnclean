@@ -60,6 +60,7 @@ Map<String, dynamic> itemPayload({
   required String colors,
   required String sizes,
   required String icon,
+  String image = '',
   required bool addOn,
   required bool limited,
   Map<String, dynamic>? was,
@@ -76,6 +77,7 @@ Map<String, dynamic> itemPayload({
       'colors': splitList(colors),
       'sizes': splitList(sizes),
       'icon': icon.isEmpty ? null : icon,
+      'imageUrl': image.isEmpty ? null : image,
       'isAddOn': addOn,
       'isLimitedOffer': limited,
     };

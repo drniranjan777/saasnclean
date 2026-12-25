@@ -221,13 +221,13 @@ export function useCatalogue(storeId) {
   }, [itemById, services]);
 
   /** Owner only: adds a category and returns it. Throws an error with a message to show. */
-  const addCategory = useCallback(async ({ name, icon }) => {
+  const addCategory = useCallback(async ({ name, icon, imageUrl }) => {
     const label = String(name || '').trim().replace(/\s+/g, ' ');
     if (!label) throw new Error('Enter a name for the category.');
     if (categories.some(c => c.name.trim().toLowerCase() === label.toLowerCase())) throw new Error(`There is already a category called “${label}”.`);
     let created;
     try {
-      created = (await api.post('/admin/categories', { name: label, slug: slugOf(label), icon: icon || null })).data;
+      created = (await api.post('/admin/categories', { name: label, slug: slugOf(label), icon: icon || null, imageUrl: imageUrl || null })).data;
     } catch (err) {
       if (/slug already exists/i.test(err?.message || '')) throw new Error('A category with this name already exists. It may be switched off: see Categories in the More menu.');
       throw new Error(err?.message || 'The category could not be added. Try again.');

@@ -1,13 +1,17 @@
 import { tServer } from '../i18n';
 import { useState, useMemo } from 'react';
 import { HiOutlineSearch, HiX } from 'react-icons/hi';
+import IconPicture from './IconPicture';
+import OwnIcons from './OwnIcons';
 import { CLOTH_ICONS, ICON_GROUPS, clothIcon } from './clothIcons';
 
 /**
  * Picks an icon key from the cloth icon library. '' = no icon of its own; `autoIcon` / `autoLabel`
  * describe what is shown then (e.g. the icon guessed from the item's name).
+ * `image`: an uploaded picture, shown instead of the icon. onChange(key, image): one of them is '' unless a picture is
+ * chosen over an icon, which then stays behind it.
  */
-export default function ClothIconPicker({ value, onChange, autoIcon: AutoIcon, autoLabel = 'Automatic', emptyLabel = 'Auto', clearLabel = 'Use automatic', className = '' }) {
+export default function ClothIconPicker({ value, image = '', onChange, autoIcon: AutoIcon, autoLabel = 'Automatic', emptyLabel = 'Auto', clearLabel = 'Use automatic', className = '' }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const selected = clothIcon(value);
@@ -19,22 +23,20 @@ export default function ClothIconPicker({ value, onChange, autoIcon: AutoIcon, a
     return ICON_GROUPS.map(g => [g, matches.filter(i => i.group === g)]).filter(([, icons]) => icons.length);
   }, [search]);
 
-  const pick = (key) => { onChange(key); setOpen(false); setSearch(''); };
+  const pick = (key, picture = '') => { onChange(key, picture); setOpen(false); setSearch(''); };
 
   return (
     <div className={className}>
       <div className="flex items-center gap-3">
-        <div className="w-12 h-12 rounded-xl bg-primary/15 text-secondary flex items-center justify-center flex-shrink-0">
-          {Current && <Current className="w-7 h-7" />}
-        </div>
+        <IconPicture image={image} Icon={Current} box="w-12 h-12 rounded-xl" glyph="w-7 h-7" />
         <div className="min-w-0">
-          <p className="text-sm font-medium text-gray-700">{selected ? tServer(selected.label) : autoLabel}</p>
-          <p className="text-[11px] text-gray-400">{selected ? 'Chosen from the icon library' : 'No icon chosen; shown automatically'}</p>
+          <p className="text-sm font-medium text-gray-700">{image ? 'Your own picture' : selected ? tServer(selected.label) : autoLabel}</p>
+          <p className="text-[11px] text-gray-400">{image ? 'Shown instead of an icon' : selected ? 'Chosen from the icon library' : 'No icon chosen; shown automatically'}</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
-          {selected && <button type="button" onClick={() => pick('')} className="text-xs text-gray-400 hover:text-red-500">{clearLabel}</button>}
+          {(image || selected) && <button type="button" onClick={() => pick('')} className="text-xs text-gray-400 hover:text-red-500">{clearLabel}</button>}
           <button type="button" onClick={() => setOpen(!open)} className="px-3 py-1.5 border rounded-lg text-xs text-gray-600 hover:bg-gray-50" aria-expanded={open}>
-            {open ? 'Close' : 'Choose icon'}
+            {open ? 'Close' : 'Choose or upload icon'}
           </button>
         </div>
       </div>
@@ -51,18 +53,19 @@ export default function ClothIconPicker({ value, onChange, autoIcon: AutoIcon, a
           <div className="max-h-80 overflow-y-auto space-y-3 pr-1">
             {!search.trim() && (
               <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-8 gap-1.5">
-                <IconButton label={emptyLabel} Icon={AutoIcon} active={!selected} onClick={() => pick('')} />
+                <IconButton label={emptyLabel} Icon={AutoIcon} active={!selected && !image} onClick={() => pick('')} />
               </div>
             )}
+            <OwnIcons image={image} search={search} onPick={(picture) => pick(value, picture)} />
             {groups.map(([group, icons]) => (
               <div key={group}>
                 <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide mb-1.5">{tServer(group)}</p>
                 <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-8 gap-1.5">
-                  {icons.map(i => <IconButton key={i.key} label={tServer(i.label)} Icon={i.Icon} active={value === i.key} onClick={() => pick(i.key)} />)}
+                  {icons.map(i => <IconButton key={i.key} label={tServer(i.label)} Icon={i.Icon} active={!image && value === i.key} onClick={() => pick(i.key)} />)}
                 </div>
               </div>
             ))}
-            {groups.length === 0 && <p className="text-sm text-gray-400 text-center py-4">No icons match “{search}”.</p>}
+            {groups.length === 0 && <p className="text-sm text-gray-400 text-center py-4">No icons in the library match “{search}”.</p>}
           </div>
         </div>
       )}

@@ -4,11 +4,12 @@ import api from '../api/axios';
 import toast from 'react-hot-toast';
 import { HiPlus, HiPencil, HiTrash, HiX, HiSearch } from 'react-icons/hi';
 import ClothIconPicker from '../components/ClothIconPicker';
+import IconPicture from '../components/IconPicture';
 import { clothIcon, iconKeyForName, itemIcon } from '../components/clothIcons';
 
 const EMPTY_FORM = {
   categoryId: '', subCategoryId: '', name: '', brand: '', price: '', originalPrice: '',
-  discountPercent: '', colors: '', sizes: '', icon: '', isAddOn: false, isLimitedOffer: false,
+  discountPercent: '', colors: '', sizes: '', icon: '', imageUrl: '', isAddOn: false, isLimitedOffer: false,
 };
 
 export default function CataloguePage() {
@@ -103,6 +104,7 @@ export default function CataloguePage() {
         colors: form.colors ? form.colors.split(',').map(c => c.trim()).filter(Boolean) : null,
         sizes: form.sizes ? form.sizes.split(',').map(s => s.trim()).filter(Boolean) : null,
         icon: form.icon || null,
+        imageUrl: form.imageUrl || null,
         isAddOn: form.isAddOn,
         isLimitedOffer: form.isLimitedOffer,
       };
@@ -127,6 +129,7 @@ export default function CataloguePage() {
       colors: item.colors ? item.colors.join(', ') : '',
       sizes: item.sizes ? item.sizes.join(', ') : '',
       icon: item.icon || '',
+      imageUrl: item.imageUrl || '',
       isAddOn: item.isAddOn || false, isLimitedOffer: item.isLimitedOffer || false,
     });
     setEditId(item.id);
@@ -180,7 +183,8 @@ export default function CataloguePage() {
             <ClothIconPicker
               className="sm:col-span-2 lg:col-span-3 pt-3 border-t"
               value={form.icon}
-              onChange={(icon) => setForm({ ...form, icon })}
+              image={form.imageUrl}
+              onChange={(icon, imageUrl) => setForm((f) => ({ ...f, icon, imageUrl }))}
               autoIcon={itemIcon({ name: form.name, categoryIcon: formCategoryIcon })}
               autoLabel={`Automatic: ${autoIconEntry ? autoIconEntry.label : 'hanger'}`}
               emptyLabel="Auto (from name)"
@@ -237,7 +241,7 @@ export default function CataloguePage() {
                   <tr key={item.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 font-medium">
                       <div className="flex items-center gap-2.5">
-                        <span className="w-8 h-8 rounded-lg bg-primary/15 text-secondary flex items-center justify-center flex-shrink-0"><Icon className="w-5 h-5" /></span>
+                        <IconPicture image={item.imageUrl} Icon={Icon} box="w-8 h-8 rounded-lg" glyph="w-5 h-5" />
                         {item.name}
                       </div>
                     </td>

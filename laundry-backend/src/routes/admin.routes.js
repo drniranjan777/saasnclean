@@ -206,6 +206,9 @@ router.put('/subcategories/:id', adminManage.updateSubCategory);
 router.delete('/subcategories/:id', adminManage.deleteSubCategory);
 
 // Catalogue (Items) CRUD
+router.get('/icons', adminManage.listIcons);
+router.post('/icons', adminManage.addIcon);
+router.delete('/icons/:id', adminManage.removeIcon);
 router.post('/items', adminManage.createItem);
 router.put('/items/:id', adminManage.updateItem);
 router.delete('/items/:id', adminManage.deleteItem);

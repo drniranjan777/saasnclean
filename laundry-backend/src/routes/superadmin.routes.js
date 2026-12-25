@@ -51,6 +51,10 @@ router.post('/website/pages/:id/:step(publish|unpublish|discard)', websiteAdmin.
 router.put('/website/settings', websiteAdmin.settings);
 router.get('/website/images', websiteAdmin.images);
 router.post('/website/images', websiteAdmin.addImage);
+router.get('/website/icons', websiteAdmin.listIcons);
+router.post('/website/icons', websiteAdmin.addIcon);
+router.put('/website/icons/:id', websiteAdmin.renameIcon);
+router.delete('/website/icons/:id', websiteAdmin.removeIcon);
 router.get('/website/demos', websiteAdmin.listDemos);
 router.patch('/website/demos/:id', websiteAdmin.updateDemo);
 router.delete('/website/demos/:id', websiteAdmin.removeDemo);

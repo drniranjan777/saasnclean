@@ -213,6 +213,14 @@ Your Razorpay keys are entered **once**, in NClean's own Super Admin → **Store
 - **Super Admin → Website → Payments** lists the plan payments of every store made here: Paid, Failed (with Razorpay's reason) and Not completed. A failed one shows within about 10 minutes and never adds time. Attempts older than 3 days when this update goes in stay Not completed. Update the backends and `laundry-trials` before the panel, or the page shows an error.
 - **A store on a server of its own** needs the three `NCLEAN_SMS_…` lines (above) for this too.
 
+## Own icons for items and categories
+
+Nothing of its own to set up: no database update, no `.env` value. Update the backends (NClean's and the copy in `/var/www/nclean-trials/backend`) before the panel.
+
+- **A store's owner:** Catalogue or Categories → edit → **Choose or upload icon**, or the same in the owner app from version 1.5.0. Best size: square, 512 × 512 pixels, PNG with a clear background. Every picture is made 512 × 512, and nothing is cut off.
+- **Super Admin → Website → Icons:** icons added there can be chosen in every store. Each store keeps a copy in its own `uploads`, so an icon in use stays when it is deleted here.
+- Back up the `uploads` folder of NClean's backend too: our icons are in `uploads/shared-icons`.
+
 ## Time, stores allowed and usage of each customer
 
 Nothing of its own to set up: it comes with the steps above. Database update **050** is part of `npm run migrate` (step 1) and `node prepare.js` (step 3); a store on a server of its own needs `npm run migrate` there. It only adds one empty field: **every store that already runs keeps no limit** until you set one. A new store starts with 1.

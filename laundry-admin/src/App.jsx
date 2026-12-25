@@ -45,6 +45,7 @@ const WebsitePageEditor = lazy(() => import('./pages/superadmin/website/PageEdit
 const WebsiteSettings = lazy(() => import('./pages/superadmin/website/SettingsPage'));
 const WebsiteDemos = lazy(() => import('./pages/superadmin/website/DemosPage'));
 const WebsiteStores = lazy(() => import('./pages/superadmin/website/StoresPage'));
+const WebsiteIcons = lazy(() => import('./pages/superadmin/website/IconsPage'));
 const WebsitePayments = lazy(() => import('./pages/superadmin/website/PaymentsPage'));
 const WebsiteAccounts = lazy(() => import('./pages/superadmin/website/AccountsPage'));
 
@@ -139,6 +140,7 @@ export default function App() {
           <Route path="demos" element={<WebsiteDemos />} />
           <Route path="stores" element={<WebsiteStores />} />
           <Route path="payments" element={<WebsitePayments />} />
+          <Route path="icons" element={<WebsiteIcons />} />
           <Route path="accounts" element={<WebsiteAccounts />} />
         </Route>
         <Route path="*" element={<Navigate to="/superadmin" replace />} />

@@ -3,6 +3,7 @@ import api from '../api/axios';
 import toast from 'react-hot-toast';
 import { HiPlus, HiPencil, HiTrash, HiX } from 'react-icons/hi';
 import ClothIconPicker from '../components/ClothIconPicker';
+import IconPicture from '../components/IconPicture';
 import { categoryIcon, clothIcon } from '../components/clothIcons';
 
 export default function CategoriesPage() {
@@ -12,7 +13,7 @@ export default function CategoriesPage() {
   // Category form
   const [showCatForm, setShowCatForm] = useState(false);
   const [catEditId, setCatEditId] = useState(null);
-  const [catForm, setCatForm] = useState({ name: '', slug: '', icon: '' });
+  const [catForm, setCatForm] = useState({ name: '', slug: '', icon: '', imageUrl: '' });
 
   // Sub-category form
   const [showSubForm, setShowSubForm] = useState(false);
@@ -35,7 +36,7 @@ export default function CategoriesPage() {
   };
 
   // ===== Category =====
-  const resetCatForm = () => { setCatForm({ name: '', slug: '', icon: '' }); setCatEditId(null); setShowCatForm(false); };
+  const resetCatForm = () => { setCatForm({ name: '', slug: '', icon: '', imageUrl: '' }); setCatEditId(null); setShowCatForm(false); };
 
   const handleSaveCat = async () => {
     if (!catForm.name || !catForm.slug) { toast.error('Name and slug are required'); return; }
@@ -53,7 +54,7 @@ export default function CategoriesPage() {
   };
 
   const handleEditCat = (cat) => {
-    setCatForm({ name: cat.name, slug: cat.slug, icon: cat.icon || '' });
+    setCatForm({ name: cat.name, slug: cat.slug, icon: cat.icon || '', imageUrl: cat.imageUrl || '' });
     setCatEditId(cat.id);
     setShowCatForm(true);
     setShowSubForm(false);
@@ -124,7 +125,8 @@ export default function CategoriesPage() {
             <ClothIconPicker
               className="sm:col-span-3 pt-3 border-t"
               value={catForm.icon}
-              onChange={(icon) => setCatForm({ ...catForm, icon })}
+              image={catForm.imageUrl}
+              onChange={(icon, imageUrl) => setCatForm((f) => ({ ...f, icon, imageUrl }))}
               autoIcon={categoryIcon(catForm.icon)}
               autoLabel={catForm.icon ? `Icon: ${catForm.icon}` : 'No icon (hanger)'}
               emptyLabel="None (hanger)"
@@ -164,7 +166,7 @@ export default function CategoriesPage() {
             <div key={cat.id} className="bg-white rounded-xl shadow-sm p-5">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-3">
-                  <span className="w-10 h-10 rounded-xl bg-primary/15 text-secondary flex items-center justify-center flex-shrink-0"><Icon className="w-6 h-6" /></span>
+                  <IconPicture image={cat.imageUrl} Icon={Icon} />
                   <div>
                     <h3 className="font-semibold text-gray-800">{cat.name}</h3>
                     <p className="text-xs text-gray-400">Slug: {cat.slug} {cat.icon && `| Icon: ${clothIcon(cat.icon)?.label || cat.icon}`}</p>
