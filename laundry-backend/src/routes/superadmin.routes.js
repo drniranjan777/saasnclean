@@ -54,6 +54,10 @@ router.delete('/website/demos/:id', websiteAdmin.removeDemo);
 router.get('/website/demo-store', websiteAdmin.demoStore);
 router.post('/website/demo-store/reset', websiteAdmin.resetDemoStore);
 router.post('/website/demo-store/open', websiteAdmin.openDemoStore);
+router.get('/website/stores', websiteAdmin.listStores);
+router.post('/website/stores', websiteAdmin.createStore);
+router.patch('/website/stores/:code', websiteAdmin.switchStore);
+router.post('/website/stores/:code/password', websiteAdmin.storePassword);
 router.get('/website/accounts', websiteAdmin.accounts);
 router.patch('/website/accounts/:id', websiteAdmin.updateAccount);
 

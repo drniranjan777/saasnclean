@@ -15,7 +15,8 @@ const load = (env = process.env) => {
     backend, token, port: number('PORT', 5070), storesUrl: new URL(need('STORES_URL')).origin,
     publicUrl: new URL(env.PUBLIC_URL || need('STORES_URL')).origin,
     db: { host: env.DB_HOST || 'localhost', port: number('DB_PORT', 5432), user: need('DB_USER'), password: need('DB_PASSWORD') },
-    data: path.resolve(env.DATA_DIR || path.join(__dirname, 'stores')), prefix: env.DB_PREFIX || 'nclean_trial_',
+    data: path.resolve(env.DATA_DIR || path.join(__dirname, 'stores')), prefix: env.DB_PREFIX || 'nclean_trial_', realPrefix: env.STORE_DB_PREFIX || 'nclean_store_',
+    directoryUrl: new URL(env.DIRECTORY_URL || 'http://127.0.0.1:5050').origin, // the Company Codes: a new store's must be free
     idleMs: number('IDLE_MINUTES', 15) * 60000, maxRunning: number('MAX_RUNNING', 10), maxStores: number('MAX_STORES', 300),
     // pg and jsonwebtoken are the backend's own copies: nothing to install here
     need: createRequire(path.join(backend, 'package.json')),

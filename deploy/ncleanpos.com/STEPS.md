@@ -172,7 +172,31 @@ Sign up के बाद हर ग्राहक का अपना अलग
 - Bahrain, Kenya, Kuwait, Malaysia, Nigeria, Oman और South Africa का panel अभी नहीं बना है. इन देशों के लोगों को website वाला छोटा dashboard ही मिलता है.
 - `TRIALS_URL` खाली करके backend restart करें तो सबको पहले जैसा छोटा dashboard मिलेगा.
 
-## असली store देना
+## Create store: a customer's real store
 
-ग्राहक plan ले तो `new-client.js` से उसका store बनाएँ और Demo requests में उसे **Won** करें.
-पुराने trial वाले ग्राहक का Company Code Trial sign-ups में भी भरें: तब website से login करने पर trial की जगह यही store खुलता है. Trial का data इसमें अपने-आप नहीं आता.
+Super Admin → Website → **Stores** → **Create store**. Or open a demo request and press **Create store** there: the form is filled in, and the request becomes Won. The store is ready in about half a minute, and the page shows the login details to send. The password is shown only once; **New password for the owner** makes another.
+
+Each store has its own database (`nclean_store_<code>`), secrets and pictures, starts with a 7-day trial and **always runs**: plan about 150 MB of memory for each. It needs no address, nginx or https of its own.
+
+**Set up once** (first do "Moving a live website from free trial to demo" above, also for the backend copy in `/var/www/nclean-trials/backend`):
+
+1. Put the new `laundry-trials` files into `/var/www/nclean-trials/service` (keep its `.env` and `stores`), then:
+
+   ```
+   node prepare.js
+   pm2 restart nclean-trials
+   ```
+   If the Company Code service is not on port 5050, set `DIRECTORY_URL` in its `.env` first.
+2. Put the new `laundry-directory` files in (keep `clients.json`) and run `pm2 restart company-codes`. It must have been started with `TRIALS_URL` (step 3 of the trial section).
+3. Add the `location /store/ { … }` part of `deploy/stores.ncleanpos.com/nginx.conf` to the https `server` block of the stores site on the server. Then `sudo nginx -t` and `sudo systemctl reload nginx`.
+4. Put in the new NClean backend and the new panel, and restart the backend.
+5. Make sure the stores come back when the server restarts: `pm2 save` and `pm2 startup`.
+6. Create a test store and sign in with its details. Then switch it off.
+
+**After creating a store**, open its Super Admin from the list (your usual email and password, as they were when the store was made) and set the SMS provider and your Razorpay keys. Until SMS is set, its customers get no code.
+
+- **Back up every day:** all `nclean_store_…` databases and `/var/www/nclean-trials/service/stores`. The folder holds each store's keys: without it, saved SMS and payment settings can't be read.
+- **After a backend update**, do the same in `/var/www/nclean-trials/backend`, back up, then `node prepare.js` and `pm2 restart nclean-trials`. All stores stop for some seconds.
+- **Switch off** stops a store and deletes nothing. Nothing on the page deletes a store.
+- A store on a server of its own is still made with `new-client.js` (`laundry-directory/README.md`).
+- An earlier trial customer: also fill in the new Company Code under Trial sign-ups, so the website opens this store. The trial's data is not moved.

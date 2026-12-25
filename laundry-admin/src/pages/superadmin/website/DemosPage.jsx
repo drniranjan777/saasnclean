@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import superApi from '../../../api/superadmin';
 import { dark, day, fail, input, plain, useWebsite } from './shared';
@@ -71,7 +72,7 @@ function Demo({ d, changed }) {
       </button>
       {open && (
         <div className="mt-4 space-y-4">
-          <div className="flex flex-wrap gap-2"><a className={dark} href={`tel:${d.phone}`}>Call</a><a className={plain} href={`https://wa.me/${digits}`} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>{d.email && <a className={plain} href={`mailto:${d.email}`}>Email</a>}{d.language === 'ar' && <span className="self-center text-sm text-gray-500">Wrote from the Arabic website</span>}</div>
+          <div className="flex flex-wrap gap-2"><a className={dark} href={`tel:${d.phone}`}>Call</a><a className={plain} href={`https://wa.me/${digits}`} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>{d.email && <a className={plain} href={`mailto:${d.email}`}>Email</a>}<Link className={plain} to="/superadmin/website/stores" state={{ demo: d }}>Create store</Link>{d.language === 'ar' && <span className="self-center text-sm text-gray-500">Wrote from the Arabic website</span>}</div>
           <p className="text-sm text-gray-600">{d.opens ? `Opened the demo ${d.opens === 1 ? 'once' : `${d.opens} times`}, last on ${when(d.openedAt)}.` : 'Has not opened the demo store yet.'}{d.email && ' The email is confirmed with a code.'}</p>
           <div role="group" aria-label="Step"><p className="text-xs text-gray-500 mb-1">Step{d.status !== 'new' && ` (since ${day(d.statusAt)})`}</p><div className="flex flex-wrap gap-2">{Object.entries(STATUS).map(([k, [label]]) => <button key={k} type="button" disabled={busy || d.status === k} aria-pressed={d.status === k} onClick={() => send({ status: k })} className={`px-3 py-1.5 rounded-lg text-sm font-medium border ${d.status === k ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>{label}</button>)}</div></div>
           <div><label className="text-xs text-gray-500">Your note (the customer never sees it)<textarea rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} className={input} /></label><div className="mt-2 flex flex-wrap justify-between gap-2"><button type="button" disabled={busy || note === d.note} onClick={() => send({ note })} className={plain}>Save note</button><button type="button" disabled={busy} onClick={() => window.confirm(`Delete the request of ${d.laundry}? This can't be undone.`) && run(() => superApi.delete(`/website/demos/${d.id}`))} className={`${plain} text-red-700`}>Delete</button></div></div>

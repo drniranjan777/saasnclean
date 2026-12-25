@@ -24,6 +24,7 @@ const NAV = [
 // Shown on the server that keeps our own website
 const WEBSITE = { title: 'Website', items: [
   { path: '/superadmin/website/demos', label: 'Demo requests', icon: HiOutlinePhone },
+  { path: '/superadmin/website/stores', label: 'Stores', icon: HiOutlineOfficeBuilding },
   { path: '/superadmin/website/pages', label: 'Pages', icon: HiOutlineGlobeAlt },
   { path: '/superadmin/website/blog', label: 'Blog', icon: HiOutlineNewspaper },
   { path: '/superadmin/website/settings', label: 'Menus and contact', icon: HiOutlineLink },

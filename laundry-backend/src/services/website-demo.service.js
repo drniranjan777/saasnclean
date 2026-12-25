@@ -79,7 +79,7 @@ const open = async (key) => {
 };
 
 const adminView = (d) => ({
-  id: d.id, name: d.name, laundry: d.laundry, city: d.city, countryName: WEBSITE_COUNTRIES[d.country]?.name || d.country, phone: d.phone, email: d.email || '', opens: d.opens, openedAt: d.openedAt, language: d.language,
+  id: d.id, name: d.name, laundry: d.laundry, city: d.city, country: d.country, countryName: WEBSITE_COUNTRIES[d.country]?.name || d.country, phone: d.phone, email: d.email || '', opens: d.opens, openedAt: d.openedAt, language: d.language,
   stores: CHOICES.stores[d.stores], orders: CHOICES.orders[d.orders], starts: d.starts, startsText: CHOICES.starts[d.starts],
   status: d.status, statusAt: d.statusAt, note: d.note || '', askedAt: d.created_at,
 });

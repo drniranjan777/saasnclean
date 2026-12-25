@@ -44,7 +44,7 @@ beforeAll(async () => {
   savedPages = await WebsitePage.findAll({ raw: true }); savedSettings = await WebsiteSettings.findAll({ raw: true });
   await WebsitePage.destroy({ where: {} }); await WebsiteSettings.destroy({ where: {} });
   for (const role of ['superadmin', 'admin']) {
-    const u = await User.create({ name: `Site ${role}`, phone: `9${crypto.randomInt(100000000, 999999999)}`, email: `site-${role}-${RUN}@test.local`, role, isVerified: true });
+    const u = await User.create({ name: `Site ${role}`, phone: `9${crypto.randomInt(100000000, 999999999)}`, email: `site-${role}-${RUN}@test.local`, role, isVerified: true, password: `$2a$12$${'x'.repeat(53)}` });
     users.push(u.id); tokens[role] = generateToken({ id: u.id, role });
   }
 });
@@ -272,6 +272,37 @@ describe('Demo requests', () => {
       expect((await boss('post', '/demo-store/reset', { country: 'US' })).status).toBe(422);
       expect((await boss('post', '/demo-store/reset', { country: 'AE' })).body.data).toEqual({ ready: true, made: true, making: true });
       expect(JSON.parse(global.fetch.mock.calls.at(-1)[1].body)).toEqual({ do: 'reset', country: 'AE' });
+    } finally { global.fetch = realFetch; delete process.env.TRIALS_URL; delete process.env.TRIALS_TOKEN; }
+  });
+
+  test('a real store is made from the Super Admin; the password is told once and only its hash goes on', async () => {
+    const bcrypt = require('bcryptjs');
+    const form1 = { code: 'freshwash', laundry: 'Fresh Wash', country: 'IN', city: 'Pune', name: 'Asha Rao', email: 'Owner@Fresh.test', phone: '98765 43210' };
+    expect((await boss('get', '/stores')).body.data).toEqual({ ready: false });
+    expect((await boss('post', '/stores', form1)).status).toBe(404);
+    process.env.TRIALS_URL = 'http://trials.test'; process.env.TRIALS_TOKEN = 'token'; const realFetch = global.fetch;
+    const answer = (status, body) => { global.fetch = jest.fn(async () => ({ ok: status < 400, status, json: async () => body })); };
+    const sent = () => JSON.parse(global.fetch.mock.calls.at(-1)[1].body);
+    try {
+      answer(200, { data: {} });
+      for (const [method, at, body] of [['get', '/stores'], ['post', '/stores', form1], ['patch', '/stores/FRESHWASH', { active: false }], ['post', '/stores/FRESHWASH/password']]) expect((await as('admin', method, at, body)).status).toBe(403);
+      for (const wrong of [{ code: 'A-B' }, { code: 'DEMOX' }, { code: 'TAAAAAAAA' }, { laundry: '' }, { country: 'KE' }, { country: 'constructor' }, { city: '' }, { name: '' }, { email: 'x' }, { phone: '12' }, { supportPhone: '12' }, { supportEmail: 'x' }, { country: 'AE', phone: '0501234567' }]) expect((await boss('post', '/stores', { ...form1, ...wrong })).status).toBe(422);
+      const me = (await request(app).get('/api/v1/superadmin/me').set('Authorization', `Bearer ${tokens.superadmin}`)).body.data; expect((await boss('post', '/stores', { ...form1, email: (me.user || me).email })).status).toBe(422);
+      expect(global.fetch).not.toHaveBeenCalled();
+
+      const [d] = (await list()).demos;
+      const made = await boss('post', '/stores', { ...form1, demoId: d.id });
+      expect(made.status).toBe(202); expect(made.body.data).toEqual({ code: 'FRESHWASH', email: 'owner@fresh.test', password: expect.stringMatching(/^[a-z2-9]{4}(-[a-z2-9]{4}){2}$/) });
+      expect(sent()).toMatchObject({ do: 'create', code: 'FRESHWASH', laundry: 'Fresh Wash', country: 'IN', region: 'Pune', phone: '+919876543210', email: 'owner@fresh.test', owner: { name: 'Asha Rao', phone: '+919876543210' } });
+      expect(JSON.stringify(sent())).not.toContain(made.body.data.password); expect(await bcrypt.compare(made.body.data.password, sent().owner.passwordHash)).toBe(true); expect(sent().boss.passwordHash).toMatch(/^\$2/);
+      expect((await list({ status: 'won' })).demos.map((x) => x.id)).toEqual([d.id]);
+
+      answer(409, { message: 'The Company Code FRESHWASH is already used' });
+      const taken = await boss('post', '/stores', form1); expect(taken.status).toBe(409); expect(taken.body.message).toMatch(/already used/);
+      answer(403, { message: 'x' }); expect((await boss('post', '/stores', form1)).status).toBe(503); // a 401 or 403 would sign the Super Admin out
+      answer(200, { data: { email: 'owner@fresh.test' } });
+      const again = (await boss('post', '/stores/FRESHWASH/password')).body.data; expect(await bcrypt.compare(again.password, sent().passwordHash)).toBe(true); expect(again.password).not.toBe(made.body.data.password);
+      expect((await boss('patch', '/stores/FRESHWASH', { active: 'no' })).status).toBe(422); expect((await boss('patch', '/stores/FRESHWASH', { active: false })).status).toBe(200); expect(sent()).toEqual({ do: 'switch', code: 'FRESHWASH', active: false });
     } finally { global.fetch = realFetch; delete process.env.TRIALS_URL; delete process.env.TRIALS_TOKEN; }
   });
 

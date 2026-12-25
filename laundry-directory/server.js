@@ -27,14 +27,17 @@ const send = (res, status, body) => {
 };
 const fail = (res, status, message) => send(res, status, { success: false, message });
 
-// Free trials from ncleanpos.com, and the demo stores (DEMO, DEMOIN, DEMOAE), are kept by laundry-trials on this machine, not in the list. Empty: no trials.
+// Stores made in the Super Admin, the demo stores and earlier free trials are kept by laundry-trials on this machine, not in the list. Empty: none.
 const findTrial = async (code) => {
   const trials = (process.env.TRIALS_URL || '').replace(/\/+$/, '');
-  if (!trials || !/^(T[A-Z0-9]{8}|DEMO(IN|AE)?)$/.test(code)) return null;
+  if (!trials || !validCode(code)) return null;
   try {
     const res = await fetch(`${trials}/clients/${code}`, { signal: AbortSignal.timeout(5000) });
-    return res.ok ? (await res.json()).data : null;
-  } catch (e) { console.error('Could not ask for a trial:', e.message); return null; }
+    if (res.status === 403) return { off: true };
+    if (res.status === 404) return null;
+    if (res.ok) return (await res.json()).data;
+    throw new Error(`answer ${res.status}`);
+  } catch (e) { console.error('Could not ask for a store:', e.message); return { down: true }; }
 };
 
 const server = http.createServer(async (req, res) => {
@@ -61,9 +64,10 @@ const server = http.createServer(async (req, res) => {
   }
   const client = validCode(code) && Object.hasOwn(clients, code) ? clients[code] : null;
   const trial = client ? null : await findTrial(code);
+  if (trial?.down) return fail(res, 503, 'Sign-in is not available right now. Please try again in a few minutes.');
+  if (client?.active === false || trial?.off) return fail(res, 403, 'This company\'s account is switched off. Please contact support.');
   if (trial) return send(res, 200, { success: true, data: { code, name: trial.name, apiUrl: trial.apiUrl } });
   if (!client) return fail(res, 404, 'Company Code not found. Please check it and try again.');
-  if (client.active === false) return fail(res, 403, 'This company\'s account is switched off. Please contact support.');
   return send(res, 200, { success: true, data: { code, name: client.name, apiUrl: client.apiUrl } });
 });
 

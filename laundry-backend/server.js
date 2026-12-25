@@ -7,8 +7,8 @@ require('./src/models/index');
 
 const PORT = env.PORT || 5000;
 
-// A trial store is started by laundry-trials and ends with it
-if (process.env.TRIAL_STORE === '1' && process.send) process.on('disconnect', () => process.exit(0));
+// A store started by laundry-trials ends with it
+if ((process.env.TRIAL_STORE === '1' || process.env.CLIENT_STORE === '1') && process.send) process.on('disconnect', () => process.exit(0));
 
 const startServer = async () => {
   try {

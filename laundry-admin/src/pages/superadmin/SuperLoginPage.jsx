@@ -10,7 +10,7 @@ import { findCompany, readCompany, saveCompany, SUPER_COMPANY, usesCompanyCode }
 
 /** Super Admin sign-in: its own page and accounts; store admins and branch managers sign in at /login */
 export default function SuperLoginPage() {
-  const [code, setCode] = useState(() => readCompany(SUPER_COMPANY)?.code || '');
+  const [code, setCode] = useState(() => (new URLSearchParams(window.location.search).get('code') || readCompany(SUPER_COMPANY)?.code || '').slice(0, 20)) // ?code= comes from the list of stores;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);

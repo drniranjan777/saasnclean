@@ -1,18 +1,21 @@
 const fs = require('fs');
 const net = require('net');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 
 /**
- * Every trial is a real store: a database, secrets and a picture folder of its own, served by the same backend as a
- * paying client's. A store's process runs only while somebody uses it.
+ * Every store here has a database, secrets and a picture folder of its own, served by the same backend.
+ * Trials and demos run only while somebody uses them. A client's store, made in the Super Admin, has `client: true` in
+ * its store.json: it always runs, never ends by itself, and nothing here ever deletes its data.
  */
 const DEMO = 'DEMO'; // the store we show to laundries: made again at every reset, and it never ends
 // What visitors of the website see after their email code: one for each country, only to look at (server.js), and made
 // again every few hours so its orders are of today. Whoever is in it then needs a new code.
 const LOOK = { IN: 'DEMOIN', AE: 'DEMOAE' };
 const CODE = /^(T[A-Z0-9]{8}|DEMO(IN|AE)?)$/;
+const CLIENT = { test: (code) => /^[A-Z0-9]{3,20}$/.test(code) && !/^(T[A-Z0-9]{8}|DEMO.*)$/.test(code) }; // never the same as a trial's or a demo's
 const isDemo = (code) => /^DEMO(IN|AE)?$/.test(code);
 const lookOnly = (code) => Object.values(LOOK).includes(code);
 const OLD_MS = 6 * 60 * 60 * 1000;
@@ -27,25 +30,28 @@ const createStores = (config) => {
   const running = new Map(); // code → { child, port, ready, used, busy }
   const working = new Map(); // code → a store being made
   const template = `${config.prefix}template`;
-  const dbOf = (code) => config.prefix + code.toLowerCase();
+  const dbOf = (code) => (CLIENT.test(code) ? config.realPrefix : config.prefix) + code.toLowerCase();
   const dirOf = (code) => path.join(config.data, code);
-  const read = (code) => { try { return CODE.test(code) ? JSON.parse(fs.readFileSync(path.join(dirOf(code), 'store.json'), 'utf8')) : null; } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };
+  const read = (code) => { try { return CODE.test(code) || CLIENT.test(code) ? JSON.parse(fs.readFileSync(path.join(dirOf(code), 'store.json'), 'utf8')) : null; } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };
   const write = (code, store) => {
     const file = path.join(dirOf(code), 'store.json');
     fs.mkdirSync(path.join(dirOf(code), 'uploads'), { recursive: true, mode: 0o700 });
     fs.writeFileSync(`${file}.new`, JSON.stringify(store, null, 2), { mode: 0o600 }); fs.renameSync(`${file}.new`, file);
   };
-  const list = () => (fs.existsSync(config.data) ? fs.readdirSync(config.data).filter((c) => CODE.test(c)) : []);
+  const folders = (kind) => (fs.existsSync(config.data) ? fs.readdirSync(config.data).filter((c) => kind.test(c)) : []);
+  const list = () => folders(CODE);
+  const clients = () => folders(CLIENT);
 
   const query = async (database, text, values) => {
     const c = new Client({ ...config.db, database });
     await c.connect();
     try { return await c.query(text, values); } finally { await c.end(); }
   };
+  const addressOf = (code) => `${config.publicUrl}/${CLIENT.test(code) ? 'store' : 'trials'}/${code}`;
   const envOf = (code, store) => ({
-    ...base(), NODE_ENV: 'production', HOST: '127.0.0.1', TRUST_PROXY: '1', TRIAL_STORE: '1', ...(isDemo(code) && { DEMO_STORE: '1' }), CORS_ORIGIN: config.storesUrl, PUBLIC_BASE_URL: `${config.publicUrl}/trials/${code}`,
-    DB_HOST: config.db.host, DB_PORT: String(config.db.port), DB_USER: config.db.user, DB_PASSWORD: config.db.password, DB_NAME: dbOf(code), DB_POOL_MAX: '3',
-    ...store.secrets, UPLOADS_DIR: path.join(dirOf(code), 'uploads'), APP_NAME: store.name, TAG_BRAND: 'TRY', STORE_COUNTRY: store.country, SUPPORT_PHONE: store.phone, SUPPORT_EMAIL: store.email,
+    ...base(), NODE_ENV: 'production', HOST: '127.0.0.1', TRUST_PROXY: '1', ...(store.client ? { CLIENT_STORE: '1' } : { TRIAL_STORE: '1' }), ...(isDemo(code) && { DEMO_STORE: '1' }), CORS_ORIGIN: config.storesUrl, PUBLIC_BASE_URL: addressOf(code),
+    DB_HOST: config.db.host, DB_PORT: String(config.db.port), DB_USER: config.db.user, DB_PASSWORD: config.db.password, DB_NAME: dbOf(code), DB_POOL_MAX: store.client ? '5' : '3',
+    ...store.secrets, UPLOADS_DIR: path.join(dirOf(code), 'uploads'), APP_NAME: store.name, TAG_BRAND: store.client ? code.slice(0, 3) : 'TRY', ...(store.client && { APP_TAGLINE: 'Laundry, picked up and delivered' }), STORE_COUNTRY: store.country, SUPPORT_PHONE: store.phone, SUPPORT_EMAIL: store.email,
   });
   const run = (args, env, cwd) => new Promise((resolve, reject) => {
     const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
@@ -61,8 +67,8 @@ const createStores = (config) => {
     const cli = path.join(path.dirname(config.need.resolve('sequelize-cli/package.json')), 'lib', 'sequelize');
     const migrate = (database) => run([cli, 'db:migrate'], { ...base(), NODE_ENV: 'production', DB_HOST: config.db.host, DB_PORT: String(config.db.port), DB_USER: config.db.user, DB_PASSWORD: config.db.password, DB_NAME: database }, config.backend);
     if (!(await query('postgres', 'SELECT 1 FROM pg_database WHERE datname = $1', [template])).rowCount) await query('postgres', `CREATE DATABASE "${template}"`);
-    await migrate(template); log('New trials: ready');
-    for (const code of list()) if (read(code)?.ready) { await migrate(dbOf(code)); log(`${code}: up to date`); }
+    await migrate(template); log('New stores: ready');
+    for (const code of [...list(), ...clients()]) if (read(code)?.ready) { await migrate(dbOf(code)); log(`${code}: up to date`); }
   };
 
   /** The connections of a store that was just stopped may need a moment to end */
@@ -99,6 +105,41 @@ const createStores = (config) => {
     return work;
   };
 
+  /**
+   * A client's store. `owner`: { name, email, phone, passwordHash }, `boss`: our Super Admin's { email, passwordHash }.
+   * Goes on after the answer: ask for the list until its state is no longer 'making'. A try that failed can be made again.
+   */
+  const create = async (code, { laundry, country, region, owner, boss, phone, email }) => {
+    if (!CLIENT.test(code)) throw problem(422, 'Choose another Company Code: 3 to 20 letters and digits, not starting with DEMO, and not T with 8 more');
+    const free = () => { if (working.has(code) || read(code)?.ready) throw problem(409, `The Company Code ${code} is already used`); };
+    free();
+    // The list of the Company Code service comes first at sign-in, so a code in it would lead to that store
+    const known = await fetch(`${config.directoryUrl}/clients/${code}`, { signal: AbortSignal.timeout(8000) }).then((r) => r.status, () => 0);
+    if (known === 200 || known === 403) throw problem(409, `The Company Code ${code} is already used`);
+    if (known !== 404) throw problem(503, 'The Company Codes could not be checked. Please try again in a minute.');
+    // A database without our note about it may hold someone's data: never touched
+    if (!read(code) && (await query('postgres', 'SELECT 1 FROM pg_database WHERE datname = $1', [dbOf(code)])).rowCount) throw problem(409, `There is already a database for ${code}. Choose another Company Code.`);
+    free();
+    const hex = (n) => crypto.randomBytes(n).toString('hex');
+    const store = {
+      client: true, name: laundry, country, phone, email, owner: { name: owner.name, email: owner.email, phone: owner.phone }, active: true, ready: false,
+      secrets: { JWT_SECRET: hex(48), JWT_REFRESH_SECRET: hex(48), SETTINGS_ENCRYPTION_KEY: hex(32) }, madeAt: new Date().toISOString(),
+    };
+    write(code, store);
+    const work = queue.then(async () => {
+      await drop(dbOf(code)); // only from a try that failed: no ready store gets here
+      await query('postgres', `CREATE DATABASE "${dbOf(code)}" TEMPLATE "${template}"`);
+      const env = envOf(code, store);
+      await run([path.join(config.backend, 'scripts', 'starter-data.js')], env, dirOf(code));
+      await run([path.join(config.backend, 'scripts', 'trial-store.js')], { ...env, TRIAL_OWNER: JSON.stringify({ ...owner, laundry, country, region, boss }) }, dirOf(code));
+      store.ready = true; write(code, store);
+    }).finally(() => working.delete(code));
+    queue = work.catch(() => {});
+    working.set(code, work);
+    work.then(() => start(code, store)).catch((e) => console.error(`${code}: ${e.message}`));
+    return { code };
+  };
+
   // ===== Running it =====
 
   const freePort = () => new Promise((resolve, reject) => { const s = net.createServer().once('error', reject); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
@@ -107,8 +148,8 @@ const createStores = (config) => {
   const start = (code, store) => {
     const awake = running.get(code);
     if (awake) return awake.ready;
-    if (running.size >= config.maxRunning && !isDemo(code)) { // a demo store always finds room
-      const [oldest] = [...running].filter(([c, r]) => !isDemo(c) && !r.busy && Date.now() - r.used > 60000).sort((a, b) => a[1].used - b[1].used);
+    if (!store.client && !isDemo(code) && [...running.keys()].filter((c) => CODE.test(c)).length >= config.maxRunning) { // a client's and a demo store always find room
+      const [oldest] = [...running].filter(([c, r]) => CODE.test(c) && !isDemo(c) && !r.busy && Date.now() - r.used > 60000).sort((a, b) => a[1].used - b[1].used);
       if (!oldest) return Promise.reject(problem(503, 'Many trials are open right now. Please try again in a few minutes.'));
       stop(oldest[0]);
     }
@@ -116,14 +157,15 @@ const createStores = (config) => {
     running.set(code, r);
     r.ready = (async () => {
       r.port = await freePort();
+      if (running.get(code) !== r) throw problem(503, 'The store was switched off'); // meanwhile
       const log = fs.openSync(path.join(dirOf(code), 'last.log'), 'w', 0o600);
-      r.child = spawn(process.execPath, ['--max-old-space-size=192', path.join(config.backend, 'server.js')], { cwd: dirOf(code), env: { ...envOf(code, store), PORT: String(r.port) }, stdio: ['ignore', 'ignore', log, 'ipc'], windowsHide: true });
+      r.child = spawn(process.execPath, [`--max-old-space-size=${store.client ? 384 : 192}`, path.join(config.backend, 'server.js')], { cwd: dirOf(code), env: { ...envOf(code, store), PORT: String(r.port) }, stdio: ['ignore', 'ignore', log, 'ipc'], windowsHide: true });
       fs.closeSync(log);
       let gone = false;
       const ended = () => { gone = true; if (running.get(code) === r) running.delete(code); };
       r.child.on('exit', ended); r.child.on('error', ended);
       for (let i = 0; i < 200 && !gone; i += 1) {
-        if (await fetch(`http://127.0.0.1:${r.port}/health`).then((x) => x.ok, () => false)) return r;
+        if (await fetch(`http://127.0.0.1:${r.port}/health`).then((x) => x.ok, () => false)) { r.up = true; return r; }
         await new Promise((ok) => { setTimeout(ok, 100); });
       }
       stop(code);
@@ -132,8 +174,17 @@ const createStores = (config) => {
     r.ready.catch((e) => { if (running.get(code) === r) running.delete(code); console.error(`${code}: ${e.message}`); });
     return r.ready;
   };
-  const sweep = setInterval(() => { for (const [code, r] of running) if (!r.busy && Date.now() - r.used > config.idleMs) stop(code); }, 30000);
+  const sweep = setInterval(() => { for (const [code, r] of running) if (CODE.test(code) && !r.busy && Date.now() - r.used > config.idleMs) stop(code); }, 30000);
   sweep.unref();
+  let waking = false;
+  /** Clients' stores always run: after a restart of the server, and after one stopped by itself. One after the other, so they don't slow each other down. */
+  const keepRunning = async () => {
+    if (waking) return;
+    waking = true;
+    try {
+      for (const code of clients()) { const s = read(code); if (s?.ready && s.active && !running.has(code)) await start(code, s).catch(() => {}); } // the reason is in the log; tried again next time
+    } finally { waking = false; }
+  };
 
   // ===== For the website's backend and for visitors =====
 
@@ -162,12 +213,45 @@ const createStores = (config) => {
   const reach = async (code) => {
     const store = read(code);
     if (isDemo(code) && working.has(code)) throw problem(503, 'The demo store is being made ready. Please try again in a minute.');
+    if (store?.client) {
+      if (!store.ready) throw problem(503, 'The store is being made ready. Please try again in a minute.');
+      if (!store.active) throw problem(403, 'This store is switched off. Please contact support.');
+      return start(code, store);
+    }
     if (!store?.ready) throw problem(404, 'This trial store was not found');
     if (!store.active) throw problem(403, 'This trial is switched off. Please contact support.');
     if (Date.now() > Date.parse(store.endsAt) + KEPT_MS) throw problem(403, 'This trial has ended. Your data is kept: choose a plan on ncleanpos.com to go on.');
     return start(code, store);
   };
-  const lookup = (code) => { const s = read(code); return s?.ready && s.active ? { code, name: s.name, apiUrl: `${config.publicUrl}/trials/${code}/api/v1` } : null; };
+  const lookup = (code) => {
+    const s = read(code);
+    if (s?.client && s.ready && !s.active) throw problem(403, 'This company\'s account is switched off. Please contact support.');
+    return s?.ready && s.active ? { code, name: s.name, apiUrl: `${addressOf(code)}/api/v1` } : null;
+  };
+
+  // ===== Clients' stores, for the Super Admin =====
+
+  const clientState = (code) => {
+    const s = read(code);
+    return { code, name: s.name, country: s.country, owner: s.owner, madeAt: s.madeAt, apiUrl: `${addressOf(code)}/api/v1`, state: working.has(code) ? 'making' : !s.ready ? 'failed' : !s.active ? 'off' : running.get(code)?.up ? 'on' : 'starting' };
+  };
+  const clientStore = (code) => { const s = CLIENT.test(code) ? read(code) : null; if (!s?.ready || working.has(code)) throw problem(404, 'Store not found'); return s; };
+  const client = async (what, { code, ...body } = {}) => {
+    if (what === 'create') return create(String(code || ''), body);
+    if (what === 'list') return { stores: clients().filter((c) => read(c)).map(clientState).sort((a, b) => b.madeAt.localeCompare(a.madeAt)), freeMb: Math.round(os.freemem() / 1048576) };
+    const s = clientStore(code);
+    if (what === 'switch') {
+      write(code, { ...s, active: body.active === true });
+      if (body.active === true) keepRunning(); else await stopped(code);
+      return clientState(code);
+    }
+    if (what === 'password') { // the owner is the store's first admin, also after a change of email
+      const { rows: [row] } = await query(dbOf(code), "UPDATE users SET password = $1, updated_at = NOW() WHERE id = (SELECT id FROM users WHERE role = 'admin' ORDER BY created_at LIMIT 1) RETURNING email", [body.passwordHash]);
+      if (!row) throw problem(404, 'This store has no owner');
+      return { ...clientState(code), email: row.email };
+    }
+    throw problem(422, 'Unknown request');
+  };
 
   // ===== The demo store =====
 
@@ -221,7 +305,7 @@ const createStores = (config) => {
   };
   const close = () => { clearInterval(sweep); [...running.keys()].forEach(stop); };
 
-  return { prepare, freshen, demo, open, setState, reach, lookup, list, read, stop, close, running };
+  return { prepare, freshen, keepRunning, client, demo, open, setState, reach, lookup, list, read, stop, close, running };
 };
 
-module.exports = { createStores, CODE, lookOnly };
+module.exports = { createStores, CODE, CLIENT, lookOnly };

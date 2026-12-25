@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const { COUNTRIES } = require('../config/countries');
 const logger = require('../utils/logger');
 
-/** Trial stores, made and run by laundry-trials on this machine (TRIALS_URL, TRIALS_TOKEN in .env) */
+/** Trial, demo and clients' stores, made and run by laundry-trials on this machine (TRIALS_URL, TRIALS_TOKEN in .env) */
 const enabled = () => !!(process.env.TRIALS_URL && process.env.TRIALS_TOKEN);
 const supports = (country) => Object.hasOwn(COUNTRIES, country);
 
@@ -10,7 +10,8 @@ const supports = (country) => Object.hasOwn(COUNTRIES, country);
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode = () => `T${Array.from({ length: 8 }, () => LETTERS[crypto.randomInt(LETTERS.length)]).join('')}`;
 
-const ask = async (path, body, timeout) => {
+/** `tell`: our own team asks, so what the service says about a wrong entry is shown to them */
+const ask = async (path, body, timeout, tell = false) => {
   let res; let answer;
   try {
     res = await fetch(`${process.env.TRIALS_URL.replace(/\/+$/, '')}${path}`, {
@@ -22,6 +23,7 @@ const ask = async (path, body, timeout) => {
     throw Object.assign(new Error('Your store could not be opened. Please try again in a minute.'), { statusCode: 503 });
   }
   if (res.ok) return answer.data;
+  if (tell && [404, 409, 422, 503].includes(res.status)) throw Object.assign(new Error(answer.message), { statusCode: res.status });
   logger.error(`Trial stores: ${res.status} ${answer.message}`);
   throw Object.assign(new Error('Your store could not be opened. Please try again in a minute.'), { statusCode: 503 });
 };
@@ -47,4 +49,10 @@ const demo = (what, country) => {
   return ask('/demo', { do: what, country }, 60000);
 };
 
-module.exports = { demo, enabled, supports, newCode, open, setState };
+/** Clients' stores: 'list', 'create' (goes on after the answer, about half a minute), 'switch' on or off, 'password' of the owner */
+const stores = (what, body = {}) => {
+  if (!enabled()) throw Object.assign(new Error('Stores can’t be made on this server yet (TRIALS_URL and TRIALS_TOKEN)'), { statusCode: 404 });
+  return ask('/stores', { do: what, ...body }, 30000, true);
+};
+
+module.exports = { stores, demo, enabled, supports, newCode, open, setState };

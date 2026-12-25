@@ -21,9 +21,9 @@ before(async () => {
 });
 after(() => { server.closeAllConnections(); server.close(); fs.rmSync(dir, { recursive: true }); });
 
-test('a trial code is asked from the trial stores; a client of ours comes first', async () => {
+test('a code not in the list is asked from the stores service; one in the list comes first', async () => {
   const seen = [];
-  const trials = require('node:http').createServer((q, r) => { seen.push(q.url); const ok = ['/clients/TAAAAAAAA', '/clients/DEMO', '/clients/DEMOAE'].includes(q.url); r.statusCode = ok ? 200 : 404; r.end(JSON.stringify({ data: { name: 'Try Wash', apiUrl: 'https://stores.example.com/trials/TAAAAAAAA/api/v1', secret: 'x' } })); });
+  const trials = require('node:http').createServer((q, r) => { seen.push(q.url); const ok = ['/clients/TAAAAAAAA', '/clients/DEMO', '/clients/DEMOAE'].includes(q.url); r.statusCode = ok ? 200 : { '/clients/CLOSED': 403, '/clients/BROKEN': 500 }[q.url] || 404; r.end(JSON.stringify({ data: { name: 'Try Wash', apiUrl: 'https://stores.example.com/trials/TAAAAAAAA/api/v1', secret: 'x' } })); });
   await new Promise((done) => { trials.listen(0, '127.0.0.1', done); });
   try {
     assert.equal((await look('TAAAAAAAA')).status, 404);
@@ -32,7 +32,8 @@ test('a trial code is asked from the trial stores; a client of ours comes first'
     assert.deepEqual((await look('taaaaaaaa')).body.data, { code: 'TAAAAAAAA', name: 'Try Wash', apiUrl: 'https://stores.example.com/trials/TAAAAAAAA/api/v1' });
     assert.equal((await look('TBBBBBBBB')).status, 404); assert.equal((await look('NOTRIAL')).status, 404);
     client(['add', 'TCCCCCCCC', 'Real', 'https://real.example.com/api/v1']); assert.equal((await look('TCCCCCCCC')).body.data.name, 'Real');
-    assert.deepEqual(seen, ['/clients/DEMO', '/clients/DEMOAE', '/clients/TAAAAAAAA', '/clients/TBBBBBBBB']);
+    assert.equal((await look('CLOSED')).status, 403); assert.equal((await look('BROKEN')).status, 503); assert.equal((await look('A-B')).status, 404);
+    assert.deepEqual(seen, ['/clients/DEMO', '/clients/DEMOAE', '/clients/DEMOXX', '/clients/TAAAAAAAA', '/clients/TBBBBBBBB', '/clients/NOTRIAL', '/clients/CLOSED', '/clients/BROKEN']);
   } finally { delete process.env.TRIALS_URL; trials.closeAllConnections(); trials.close(); }
 });
 

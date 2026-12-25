@@ -1,11 +1,13 @@
-# Trial stores
+# Trial, demo and clients' stores
 
-This service keeps the **demo stores**, and the stores of the free trials from before sign-up was closed.
+This service keeps the **clients' stores** made in the Super Admin, the **demo stores**, and the stores of the free trials from before sign-up was closed.
 It makes and runs them. The steps for the server are in `deploy/ncleanpos.com/STEPS.md`.
 
 - **A trial is a real store:** its own database (`nclean_trial_<code>`), secrets, pictures and Company Code (`T` and 8
   more). No trial sees another one, or a real client.
-- **It runs only while used:** the first visit starts its backend, 15 quiet minutes stop it.
+- **A client's store** (Super Admin → Website → Stores) has the Company Code we choose, the database `nclean_store_<code>` and
+  the address `/store/<CODE>`. It always runs, starts again by itself, and never ends or loses data by itself.
+- **A trial runs only while used:** the first visit starts its backend, 15 quiet minutes stop it.
 - **The backend is a copy** of `laundry-backend` without a `.env`. A folder with a `.env` is a real store's and is refused.
 - **Signing in:** the website hands the owner a pass that works once, for 3 minutes. The email and password of the sign-up
   work too, in the panel and the owner app with the Company Code. A password changed later on the website is not changed
@@ -18,13 +20,13 @@ It makes and runs them. The steps for the server are in `deploy/ncleanpos.com/ST
 
 | Address | For |
 | --- | --- |
-| `/trials/<CODE>/…` | The panel and the apps, through nginx. The only one open to the internet |
+| `/trials/<CODE>/…`, `/store/<CODE>/…` | The panel and the apps, through nginx. The only ones open to the internet |
 | `/clients/<CODE>` | The Company Code service |
-| `/open`, `/state`, `/demo` | Our website's backend, with `TRIALS_TOKEN` |
+| `/open`, `/state`, `/demo`, `/stores` | Our website's backend, with `TRIALS_TOKEN` |
 | `/health` | How many stores are awake |
 
 ```
-node prepare.js   # before the first start and after every backend update: updates all trial databases
+node prepare.js   # before the first start and after every backend update: updates the databases of all stores
 node server.js
 npm test
 ```

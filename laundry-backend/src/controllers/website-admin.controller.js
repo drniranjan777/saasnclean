@@ -4,6 +4,7 @@ const website = require('../services/website.service');
 const accounts = require('../services/website-account.service');
 const demos = require('../services/website-demo.service');
 const trials = require('../services/trial-stores.service');
+const clientStores = require('../services/client-stores.service');
 const mail = require('../services/website-mail.service');
 const { BLOCKS, COMMON, PAGE, POST, SETTINGS, SITES } = require('../config/website-blocks');
 const { saveDataUrlImage, UPLOADS_DIR } = require('../services/upload.service');
@@ -63,4 +64,9 @@ const openDemoStore = wrap(async (req, res) => {
   sendSuccess(res, 200, 'The demo store is open', { url: `${await accounts.panelLogin()}?code=DEMO#ticket=${ticket}` });
 });
 
-module.exports = { listDemos, updateDemo, removeDemo, demoStore, resetDemoStore, openDemoStore, onlyOurs, overview, pages, page, create, save, remove, step, settings, images, addImage, accounts: listAccounts, updateAccount };
+const listStores = wrap(async (req, res) => sendSuccess(res, 200, 'Stores', await clientStores.list()));
+const createStore = wrap(async (req, res) => sendSuccess(res, 202, 'The store is being made', await clientStores.create(req.body, req.user)));
+const switchStore = wrap(async (req, res) => sendSuccess(res, 200, 'Saved', await clientStores.switchStore(req.params.code, req.body?.active)));
+const storePassword = wrap(async (req, res) => sendSuccess(res, 200, 'New password made', await clientStores.resetPassword(req.params.code)));
+
+module.exports = { listStores, createStore, switchStore, storePassword, listDemos, updateDemo, removeDemo, demoStore, resetDemoStore, openDemoStore, onlyOurs, overview, pages, page, create, save, remove, step, settings, images, addImage, accounts: listAccounts, updateAccount };

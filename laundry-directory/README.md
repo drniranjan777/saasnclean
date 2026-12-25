@@ -21,8 +21,8 @@ once, without a restart.
 stop everything, stop that client's server. After `set-url`, people sign in again to move to the new address, so keep the
 old address working until they have.
 
-With `TRIALS_URL` set (e.g. `http://127.0.0.1:5070`), the codes of free trials are looked up in `laundry-trials`. A client in
-the list always comes first.
+With `TRIALS_URL` set (e.g. `http://127.0.0.1:5070`), a code that is not in the list is looked up in `laundry-trials`: the stores
+made in the Super Admin, demos and earlier trials. A client in the list always comes first.
 
 ## Put it live
 
@@ -38,6 +38,9 @@ else to the panel's files. `deploy/stores.ncleanpos.com` holds a ready package w
 Without that address the panel and the owner app work for a single client, as before.
 
 ## Add a client
+
+The short way is Super Admin → Website → Stores → Create store (`deploy/ncleanpos.com/STEPS.md`). The steps below are for a client on
+a server or address of its own.
 
 1. **Server:** copy `laundry-backend` to a new folder on the server, without `.env`, `node_modules` and `uploads`. In it:
 
