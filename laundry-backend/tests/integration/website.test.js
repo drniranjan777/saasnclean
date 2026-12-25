@@ -6,13 +6,14 @@
  */
 process.env.WEBSITE_ENABLED = '1';
 process.env.WEBSITE_URL = 'https://ncleanpos.test';
+process.env.WEBSITE_TRIALS = '1'; // closed on our own server; the accounts it made still work
 const request = require('supertest');
 const crypto = require('crypto');
 const app = require('../../src/app');
 const { sequelize } = require('../../src/config/db');
 const { generateToken } = require('../../src/config/jwt');
 const { User } = require('../../src/models');
-const { WebsitePage, WebsiteSettings, WebsiteAccount, WebsitePending } = require('../../src/models/website.model');
+const { WebsitePage, WebsiteSettings, WebsiteAccount, WebsiteDemo, WebsitePending } = require('../../src/models/website.model');
 const mail = require('../../src/services/website-mail.service');
 const website = require('../../src/services/website.service');
 
@@ -53,6 +54,7 @@ afterAll(async () => {
   const { Op } = require('sequelize');
   await WebsiteAccount.destroy({ where: { email: { [Op.like]: `site-${RUN}-%` } } });
   await WebsitePending.destroy({ where: { email: { [Op.like]: `site-${RUN}-%` } } });
+  await WebsiteDemo.destroy({ where: { laundry: { [Op.like]: `%${RUN}%` } } });
   await User.destroy({ where: { id: users } });
   await sequelize.close();
 });
@@ -67,7 +69,7 @@ describe('Pages', () => {
   test('the website gets its menus, plans and the list of pages, without their blocks', async () => {
     const { data } = (await request(app).get(`${API}/site`)).body;
     expect(data.url).toBe('https://ncleanpos.test');
-    expect(data.settings.uae.trialHref).toBe('/uae/signup');
+    expect(data.settings.uae.trialHref).toBe('/uae/demo');
     expect(data.countries.AE.dial).toBe('971');
     const post = data.pages.find((p) => p.path === '/blog/choose-laundry-software');
     expect(post).toMatchObject({ kind: 'post', category: 'Running a shop', noindex: false });
@@ -147,6 +149,95 @@ describe('Pages', () => {
       expect((await request(app).get(`${API}/site`)).status).toBe(404);
       expect((await request(app).post(`${API}/signup`).send(form('off'))).status).toBe(404);
     } finally { process.env.WEBSITE_ENABLED = '1'; }
+  });
+});
+
+describe('From the free trial to a demo', () => {
+  test('texts of ours change, a changed one stays and is listed, and the old addresses lead to the form', async () => {
+    const pages = await WebsitePage.findAll({ raw: true }); const settings = await WebsiteSettings.findAll({ raw: true });
+    try {
+      // The website as it was before
+      const { TEXTS } = require('../../scripts/website-content/trial-to-demo');
+      expect(new Set(TEXTS.map(([a]) => a)).size).toBe(TEXTS.length);
+      await WebsitePage.destroy({ where: { path: ['/demo', '/uae/demo'] } });
+      const signup = (heading) => ({ title: 'Sign up, Global', seo: { title: 'Start your free trial | NClean' }, blocks: [{ type: 'signup', heading, text: 'No credit card needed.' }] });
+      const { cleanDoc } = require('../../src/config/website-blocks');
+      await WebsitePage.create({ path: '/signup', site: 'global', kind: 'page', locked: true, translationKey: 'signup', draft: cleanDoc('page', signup('Start your 7-day free trial')), live: cleanDoc('page', signup('Start your 7-day free trial')) });
+      await WebsitePage.create({ path: '/uae/signup', site: 'uae', kind: 'page', locked: true, translationKey: 'signup', draft: cleanDoc('page', signup('My own free trial words')), live: cleanDoc('page', signup('Start your 7-day free trial')) });
+      const s = await website.readSettings(); s.global.trialLabel = 'Start free trial'; s.global.trialHref = '/signup'; await website.saveSettings(s);
+
+      const { changed, left } = await website.trialToDemo();
+      expect(changed.sort()).toEqual(['/demo', '/uae/demo', 'menus and settings']);
+      expect(left).toEqual([['/uae/demo', 'My own free trial words']]);
+      expect((await website.readSettings()).global).toMatchObject({ trialLabel: 'Book a demo', trialHref: '/demo' });
+      expect((await request(app).get(`${API}/page?path=/signup`)).body.data).toEqual({ redirect: '/demo' });
+      const page = (await request(app).get(`${API}/page?path=/demo`)).body.data;
+      expect(page).toMatchObject({ key: 'demo', doc: { seo: { title: 'Book a demo | NClean' }, blocks: [{ type: 'demo', heading: 'Book a demo', doneTitle: 'Thank you. We will call you.' }] } });
+      expect((await website.trialToDemo()).changed).toEqual([]);
+      expect(await website.addMissing()).toEqual([]); // nothing twice
+    } finally {
+      await WebsitePage.destroy({ where: {} }); await WebsiteSettings.destroy({ where: {} });
+      await WebsitePage.bulkCreate(pages); await WebsiteSettings.bulkCreate(settings);
+    }
+  });
+});
+
+describe('Demo requests', () => {
+  const phone = `98${crypto.randomInt(10000000, 99999999)}`;
+  const ask = (more) => request(app).post(`${API}/demo`).send({ name: 'Asha Rao', laundry: `Fresh ${RUN}`, country: 'IN', city: 'Pune', phone, stores: '2-3', orders: '20-50', starts: 'now', ...more });
+  const list = async (query = {}) => (await boss('get', `/demos?${new URLSearchParams({ search: RUN, ...query })}`)).body.data;
+
+  test('a request is kept and told to us once; sent again before the call it stays one line', async () => {
+    const tell = jest.spyOn(mail, 'tellUs').mockResolvedValue();
+    const res = await ask();
+    expect(res.status).toBe(201); expect(res.body.data ?? null).toBeNull();
+    expect((await ask({ city: 'Mumbai' })).status).toBe(201);
+    expect((await ask({ laundry: `Late ${RUN}`, country: 'AE', region: 'Dubai', city: '', phone: '050 765 4321', starts: 'later', language: 'ar' })).status).toBe(201);
+    expect((await ask({ laundry: `Robot ${RUN}`, phone: '9811111111', website: 'http://spam.test' })).status).toBe(201);
+    const { demos, counts } = await list({ status: 'new' });
+    expect(demos.map((d) => [d.laundry, d.city, d.phone.slice(0, 3), d.startsText])).toEqual([[`Fresh ${RUN}`, 'Mumbai', '+91', 'Wants to start this month'], [`Late ${RUN}`, 'Dubai', '+97', 'Only looking for now']]); // the soonest first
+    expect(counts).toEqual({ new: 2, called: 0, demo: 0, won: 0, lost: 0 });
+    await new Promise((r) => { setTimeout(r, 100); });
+    expect(tell).toHaveBeenCalledTimes(2); expect(tell.mock.calls[0][1]).toBe(`Demo request: Fresh ${RUN}`); tell.mockRestore();
+  });
+
+  test.each([['name', { name: ' ' }], ['city', { city: '' }], ['phone', { phone: '12' }], ['country', { country: 'constructor' }], ['Emirate', { country: 'AE', phone: '0501234567' }], ['stores', { stores: 'toString' }], ['orders', { orders: '' }], ['starts', { starts: null }]])(
+    'a wrong %s is refused', async (_, more) => {
+      const before = await WebsiteDemo.count();
+      const res = await request(app).post(`${API}/demo`).set('X-Forwarded-For', '203.0.113.9').send({ name: 'A', laundry: `Bad ${RUN}`, country: 'IN', city: 'Pune', phone, stores: '1', orders: '0-20', starts: 'now', ...more });
+      expect([422, 429]).toContain(res.status); expect(await WebsiteDemo.count()).toBe(before);
+    },
+  );
+
+  test('our team moves it along, notes and deletes it; nobody else sees it', async () => {
+    const [d] = (await list({ status: 'new' })).demos;
+    expect((await as('admin', 'get', '/demos')).status).toBe(403);
+    expect((await boss('patch', `/demos/${d.id}`, { status: 'sold' })).status).toBe(422);
+    const called = (await boss('patch', `/demos/${d.id}`, { status: 'called', note: 'Friday 4 pm' })).body.data;
+    expect(called).toMatchObject({ status: 'called', note: 'Friday 4 pm' });
+    expect((await list()).counts).toMatchObject({ new: 1, called: 1 });
+    expect((await list({ status: 'called' })).demos).toHaveLength(1);
+    expect((await boss('delete', `/demos/${d.id}`)).status).toBe(200);
+    expect((await boss('patch', `/demos/${d.id}`, { note: 'x' })).status).toBe(404);
+  });
+
+  test('the demo store is opened and reset from the Super Admin only', async () => {
+    expect((await boss('get', '/demo-store')).body.data).toEqual({ ready: false });
+    expect((await boss('post', '/demo-store/open')).status).toBe(404);
+    process.env.TRIALS_URL = 'http://trials.test'; process.env.TRIALS_TOKEN = 'token'; const realFetch = global.fetch;
+    try {
+      global.fetch = jest.fn(async (url, { body }) => ({ ok: true, status: 200, json: async () => ({ data: JSON.parse(body).do === 'open' ? { ticket: 'pass' } : { made: true, making: JSON.parse(body).do === 'reset' } }) }));
+      expect((await as('admin', 'post', '/demo-store/reset', { country: 'AE' })).status).toBe(403); expect(global.fetch).not.toHaveBeenCalled();
+      expect((await boss('post', '/demo-store/open')).body.data.url).toMatch(/\/login\?code=DEMO#ticket=pass$/);
+      expect((await boss('post', '/demo-store/reset', { country: 'US' })).status).toBe(422);
+      expect((await boss('post', '/demo-store/reset', { country: 'AE' })).body.data).toEqual({ ready: true, made: true, making: true });
+      expect(JSON.parse(global.fetch.mock.calls.at(-1)[1].body)).toEqual({ do: 'reset', country: 'AE' });
+    } finally { global.fetch = realFetch; delete process.env.TRIALS_URL; delete process.env.TRIALS_TOKEN; }
+  });
+
+  test('free trials are closed on our server', async () => {
+    delete process.env.WEBSITE_TRIALS;
+    try { expect((await request(app).post(`${API}/signup`).send(form('closed'))).status).toBe(410); } finally { process.env.WEBSITE_TRIALS = '1'; }
   });
 });
 

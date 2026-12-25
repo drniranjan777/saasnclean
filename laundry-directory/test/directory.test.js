@@ -23,15 +23,16 @@ after(() => { server.closeAllConnections(); server.close(); fs.rmSync(dir, { rec
 
 test('a trial code is asked from the trial stores; a client of ours comes first', async () => {
   const seen = [];
-  const trials = require('node:http').createServer((q, r) => { seen.push(q.url); const ok = q.url === '/clients/TAAAAAAAA'; r.statusCode = ok ? 200 : 404; r.end(JSON.stringify({ data: { name: 'Try Wash', apiUrl: 'https://stores.example.com/trials/TAAAAAAAA/api/v1', secret: 'x' } })); });
+  const trials = require('node:http').createServer((q, r) => { seen.push(q.url); const ok = ['/clients/TAAAAAAAA', '/clients/DEMO'].includes(q.url); r.statusCode = ok ? 200 : 404; r.end(JSON.stringify({ data: { name: 'Try Wash', apiUrl: 'https://stores.example.com/trials/TAAAAAAAA/api/v1', secret: 'x' } })); });
   await new Promise((done) => { trials.listen(0, '127.0.0.1', done); });
   try {
     assert.equal((await look('TAAAAAAAA')).status, 404);
     process.env.TRIALS_URL = `http://127.0.0.1:${trials.address().port}/`;
+    assert.equal((await look('demo')).body.data.code, 'DEMO');
     assert.deepEqual((await look('taaaaaaaa')).body.data, { code: 'TAAAAAAAA', name: 'Try Wash', apiUrl: 'https://stores.example.com/trials/TAAAAAAAA/api/v1' });
     assert.equal((await look('TBBBBBBBB')).status, 404); assert.equal((await look('NOTRIAL')).status, 404);
     client(['add', 'TCCCCCCCC', 'Real', 'https://real.example.com/api/v1']); assert.equal((await look('TCCCCCCCC')).body.data.name, 'Real');
-    assert.deepEqual(seen, ['/clients/TAAAAAAAA', '/clients/TBBBBBBBB']);
+    assert.deepEqual(seen, ['/clients/DEMO', '/clients/TAAAAAAAA', '/clients/TBBBBBBBB']);
   } finally { delete process.env.TRIALS_URL; trials.closeAllConnections(); trials.close(); }
 });
 

@@ -171,6 +171,39 @@ const saveSettings = async (data) => {
   return clean;
 };
 
+/**
+ * From "free trial" to "book a demo" (scripts/website-content/trial-to-demo.js), in what is published and in the drafts.
+ * The sign-up pages become the demo pages; their old addresses lead there. Returns the changed pages, and the texts of
+ * ours that still speak of a trial because someone had changed them. Run again, it changes nothing.
+ */
+const trialToDemo = () => sequelize.transaction(async (t) => {
+  const { LINKS, toDemo, stillTrial } = require('../../scripts/website-content/trial-to-demo');
+  const changed = []; const left = [];
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const settings = await WebsiteSettings.findByPk(1, { transaction: t, lock: t.LOCK.UPDATE });
+  if (settings) {
+    const data = cleanSettings(toDemo(settings.data));
+    if (!same(data, cleanSettings(settings.data))) { settings.data = data; await settings.save({ transaction: t }); changed.push('menus and settings'); }
+    stillTrial(data).forEach((text) => left.push(['menus and settings', text]));
+  }
+  for (const page of await WebsitePage.findAll({ order: ORDER, transaction: t, lock: t.LOCK.UPDATE })) {
+    const convert = (doc) => doc && cleanDoc(page.kind, toDemo(doc));
+    const draft = convert(page.draft); const live = convert(page.live);
+    const path = Object.hasOwn(LINKS, page.path) && draft.blocks.some((b) => b.type === 'demo') ? LINKS[page.path] : page.path;
+    if (path !== page.path) {
+      await free(path, page.id, t);
+      Object.assign(page, { path, oldPaths: [...page.oldPaths, page.path], translationKey: page.translationKey === 'signup' ? 'demo' : page.translationKey });
+    }
+    if (page.changed() || !same(draft, cleanDoc(page.kind, page.draft)) || (live && !same(live, cleanDoc(page.kind, page.live)))) {
+      Object.assign(page, { draft, live, version: page.version + 1, ...(live && { liveAt: new Date() }) });
+      await page.save({ transaction: t });
+      changed.push(path);
+    }
+    new Set([...stillTrial(draft), ...stillTrial(live)]).forEach((text) => left.push([path, text]));
+  }
+  return { changed, left };
+});
+
 /** The first pages (scripts/website-content), only those whose address isn't there yet. Returns what was added. */
 const addMissing = async () => {
   const { PAGES, SETTINGS } = require('../../scripts/website-content/pages');
@@ -193,4 +226,4 @@ const addMissing = async () => {
   return added;
 };
 
-module.exports = { enabled, siteUrl, problem, getSite, getPage, readSettings, saveSettings, listPages, samples, readPage, createPage, savePage, publishPage, unpublishPage, discardDraft, deletePage, addMissing };
+module.exports = { enabled, siteUrl, problem, getSite, getPage, readSettings, saveSettings, listPages, samples, readPage, createPage, savePage, publishPage, unpublishPage, discardDraft, deletePage, addMissing, trialToDemo };

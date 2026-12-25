@@ -4,7 +4,7 @@ import { A, usePage } from '../lib/context.jsx';
 import { api, signedIn } from '../lib/api.js';
 import { EMIRATES_AR, T, serverText } from '../lib/text.js';
 
-const PATHS = { global: { signup: '/signup', login: '/login' }, uae: { signup: '/uae/signup', login: '/uae/login' }, 'uae-ar': { signup: '/uae/ar/signup', login: '/uae/ar/login' } };
+const PATHS = { global: { demo: '/demo', login: '/login' }, uae: { demo: '/uae/demo', login: '/uae/login' }, 'uae-ar': { demo: '/uae/ar/demo', login: '/uae/ar/login' } };
 
 /** "7-day" stays on one line */
 const whole = (text) => String(text || '').split(/(\d+-\p{L}+)/u).map((part, i) => (i % 2 ? <span key={i} style={{ whiteSpace: 'nowrap' }}>{part}</span> : part));
@@ -132,7 +132,7 @@ export default function Auth({ start, block }) {
           <button type="button" className="text-btn forgot" onClick={() => go('forgot')}>{t.forgot}</button>
           {failed}{submit(t.login)}
         </form>
-        <p className="after">{t.newHere} <A href={paths.signup}>{t.startTrial}</A></p>
+        <p className="after">{t.newHere} <A href={paths.demo}>{t.demo.book}</A></p>
         {contact.storePanel && (
           <details className="store-code"><summary>{t.storeTitle}</summary><form action={`${contact.storePanel}/login`} method="get">
             <div><label className="sr" htmlFor="li-code">{t.storeCode}</label><input id="li-code" name="code" dir="ltr" placeholder={t.storeCode} autoComplete="off" autoCapitalize="characters" required maxLength={20} /><button type="submit" className="btn btn-line btn-s">{t.storeOpen}</button></div>

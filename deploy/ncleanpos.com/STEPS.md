@@ -77,10 +77,45 @@ Privacy policy और Terms किसी वकील को दिखा ले
 ## 7. जाँच
 
 1. `https://ncleanpos.com`, `/uae` और `/uae/ar` खोलें.
-2. अपने email से sign up करें, code डालें, dashboard में test order बनाएँ. वही sign-up Super Admin → Website → Trial sign-ups में दिखे.
+2. **Book a demo** का form भरें. वही request Super Admin → Website → Demo requests में दिखे, और support email पर उसकी खबर आए.
 3. Super Admin में किसी पन्ने का एक शब्द बदलकर Publish करें: 10-20 seconds में website पर दिखे.
 
+## Demo store
+
+Free trials are closed. A visitor books a demo, you call them, and you show the one demo store. Only that store uses memory (about 150 MB, and only while it is open).
+
+**First time, if `laundry-trials` is not on the server yet:** do steps 1 to 6 of the next section. It keeps the demo store too.
+
+**Moving a live website from free trial to demo:**
+
+1. NClean backend: put the new code in, then
+
+   ```
+   npm ci --include=dev
+   npm run migrate
+   node scripts/setup-website.js
+   ```
+
+   The last command changes "free trial" to "Book a demo" on every page, live at once. A text you changed yourself stays as it is and is listed: change it under Super Admin → Website. Restart the backend.
+2. The copy in `/var/www/nclean-trials/backend`: the new code too (no `.env`), `npm ci --include=dev`. The new `laundry-trials` files go into `/var/www/nclean-trials/service` (keep its `.env` and `stores`). There:
+
+   ```
+   node prepare.js
+   pm2 restart nclean-trials
+   ```
+3. Put the new `laundry-directory` files in (keep `clients.json`) and run `pm2 restart company-codes`.
+4. Build and put in the new panel and the new website. Do this right after step 1: the old website has no demo form.
+5. Super Admin → Website → **Demo requests** → choose India or UAE → **Make demo store**. It takes about a minute.
+
+Press **Reset demo** on the day of a demo, so the orders are today's. The Company Code (`DEMO`), email and password for the owner app are on the same page.
+
+- Earlier trials keep working until they end. When none is left, set `MAX_RUNNING=2` in `/var/www/nclean-trials/service/.env`.
+- `WEBSITE_TRIALS=1` in the backend's `.env` lets sign-ups in again. The website has no page for it any more unless you add one.
+
 ## Trial के अपने-आप बनने वाले stores
+
+**अब नए trial बंद हैं.** यह हिस्सा पुराने trials और demo store की service के लिए है.
+
 
 Sign up के बाद हर ग्राहक का अपना अलग store बनता है और वह बिना दोबारा login किए `stores.ncleanpos.com` में पहुँचता है.
 यह काम `laundry-trials` करता है. हर trial का अपना database है. Store तभी चलता है जब कोई उसे खोले, 15 मिनट खाली रहने पर सो जाता है.
@@ -120,7 +155,7 @@ Sign up के बाद हर ग्राहक का अपना अलग
    ```
 6. नया panel और नई website build करके डालें.
 
-जाँच: नया sign up करें. "Opening your store" के बाद `stores.ncleanpos.com/orders` खुले.
+जाँच: Super Admin → Website → Demo requests से demo store बनाएँ और खोलें.
 
 - **Backend update करने पर:** `/var/www/nclean-trials/backend` में भी नया code डालें, `npm ci --include=dev`, फिर service folder में `node prepare.js` और `pm2 restart nclean-trials`.
 - **Logout:** trial का मालिक panel से logout करे तो `ncleanpos.com` का login page खुलता है. असली clients और staff को panel का अपना login page ही मिलता है.
@@ -131,5 +166,5 @@ Sign up के बाद हर ग्राहक का अपना अलग
 
 ## असली store देना
 
-ग्राहक plan माँगे तो `new-client.js` से उसका store बनाएँ, फिर Trial sign-ups में उसका Company Code भरें.
-इसके बाद website से login करने पर trial की जगह यही store खुलता है. Trial का data इसमें अपने-आप नहीं आता.
+ग्राहक plan ले तो `new-client.js` से उसका store बनाएँ और Demo requests में उसे **Won** करें.
+पुराने trial वाले ग्राहक का Company Code Trial sign-ups में भी भरें: तब website से login करने पर trial की जगह यही store खुलता है. Trial का data इसमें अपने-आप नहीं आता.

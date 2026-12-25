@@ -2,6 +2,8 @@ const fs = require('fs/promises');
 const path = require('path');
 const website = require('../services/website.service');
 const accounts = require('../services/website-account.service');
+const demos = require('../services/website-demo.service');
+const trials = require('../services/trial-stores.service');
 const mail = require('../services/website-mail.service');
 const { BLOCKS, COMMON, PAGE, POST, SETTINGS, SITES } = require('../config/website-blocks');
 const { saveDataUrlImage, UPLOADS_DIR } = require('../services/upload.service');
@@ -45,4 +47,20 @@ const addImage = wrap(async (req, res) => {
 const listAccounts = wrap(async (req, res) => sendSuccess(res, 200, 'Sign-ups', await accounts.listAccounts(req.query)));
 const updateAccount = wrap(async (req, res) => sendSuccess(res, 200, 'Saved', await accounts.updateAccount(req.params.id, req.body)));
 
-module.exports = { onlyOurs, overview, pages, page, create, save, remove, step, settings, images, addImage, accounts: listAccounts, updateAccount };
+const listDemos = wrap(async (req, res) => sendSuccess(res, 200, 'Demo requests', await demos.list(req.query)));
+const updateDemo = wrap(async (req, res) => sendSuccess(res, 200, 'Saved', await demos.update(req.params.id, req.body)));
+const removeDemo = wrap(async (req, res) => { await demos.remove(req.params.id); sendSuccess(res, 200, 'Deleted'); });
+
+/** The store we show in a demo: where it is and how to sign in. `ready: false`: not set up on this server. */
+const demoStore = wrap(async (req, res) => sendSuccess(res, 200, 'Demo store', trials.enabled() ? { ready: true, ...(await trials.demo('state')) } : { ready: false }));
+const resetDemoStore = wrap(async (req, res) => {
+  const country = req.body?.country;
+  if (!['IN', 'AE'].includes(country)) throw website.problem(422, 'Choose India or the UAE');
+  sendSuccess(res, 202, 'The demo store is being made', { ready: true, ...(await trials.demo('reset', country)) });
+});
+const openDemoStore = wrap(async (req, res) => {
+  const { ticket } = await trials.demo('open');
+  sendSuccess(res, 200, 'The demo store is open', { url: `${await accounts.panelLogin()}?code=DEMO#ticket=${ticket}` });
+});
+
+module.exports = { listDemos, updateDemo, removeDemo, demoStore, resetDemoStore, openDemoStore, onlyOurs, overview, pages, page, create, save, remove, step, settings, images, addImage, accounts: listAccounts, updateAccount };

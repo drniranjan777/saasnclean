@@ -36,4 +36,14 @@ const setState = async (a) => {
   await ask('/state', { code: a.trialCode, endsAt: new Date(a.trialEndsAt).toISOString(), active: a.isActive }, 10000);
 };
 
-module.exports = { enabled, supports, newCode, open, setState };
+/**
+ * The demo store (Company Code DEMO), which we show to laundries: 'state', 'open' (a pass that signs in once) or 'reset',
+ * which makes it anew with sample orders of the last weeks. A reset goes on after the answer: ask for the state until
+ * `making` is false.
+ */
+const demo = (what, country) => {
+  if (!enabled()) throw Object.assign(new Error('The demo store is not set up on this server (TRIALS_URL and TRIALS_TOKEN)'), { statusCode: 404 });
+  return ask('/demo', { do: what, country }, 60000);
+};
+
+module.exports = { demo, enabled, supports, newCode, open, setState };

@@ -4,7 +4,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 /** Addresses of the first (HTML) version of the website, and what replaced them */
 const OLD = {
-  '/index.html': '/', '/uae.html': '/uae', '/uae-ar.html': '/uae/ar', '/signup.html': '/signup', '/signup-uae.html': '/uae/signup', '/signup-uae-ar.html': '/uae/ar/signup',
+  '/index.html': '/', '/uae.html': '/uae', '/uae-ar.html': '/uae/ar', '/signup.html': '/demo', '/signup-uae.html': '/uae/demo', '/signup-uae-ar.html': '/uae/ar/demo',
   '/login.html': '/login', '/dashboard.html': '/dashboard', '/blog.html': '/blog', '/blog-take-laundry-orders-online.html': '/blog/take-laundry-orders-online', '/privacy-policy.html': '/privacy-policy', '/terms.html': '/terms',
 };
 export const oldAddress = (path) => (Object.hasOwn(OLD, path) ? OLD[path] : null);

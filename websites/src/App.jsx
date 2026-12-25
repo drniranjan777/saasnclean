@@ -7,6 +7,7 @@ import { Header, Footer } from './components/Frame.jsx';
 import { Blocks } from './blocks/Blocks.jsx';
 import Article from './pages/Article.jsx';
 import Auth from './pages/Auth.jsx';
+import Demo from './pages/Demo.jsx';
 import NotFound from './pages/NotFound.jsx';
 
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
@@ -65,11 +66,12 @@ export default function App({ data }) {
 
   const context = useMemo(() => ({ ...shown, variant, lang: info.lang }), [shown, variant, info.lang]);
   const motion = useMemo(() => ({ paused, setPaused, still: paused || reduced }), [paused, reduced]);
-  const form = page?.doc.blocks.find((b) => ['signup', 'login'].includes(b.type) && !b.hidden);
+  const form = page?.doc.blocks.find((b) => ['demo', 'signup', 'login'].includes(b.type) && !b.hidden);
 
   let body;
   if (path === '/dashboard') body = here ? <Suspense fallback={<div className="dash" />}><Dashboard /></Suspense> : <div className="dash" />;
   else if (path === '/reset-password') body = <Auth key="reset" start="forgot" />;
+  else if (form?.type === 'demo') body = <Demo key={page.path} block={form} />;
   else if (form) body = <Auth key={page.path} start={form.type === 'login' ? 'login' : 'details'} block={form} />;
   else {
     body = (

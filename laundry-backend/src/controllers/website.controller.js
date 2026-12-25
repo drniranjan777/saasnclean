@@ -1,5 +1,6 @@
 const website = require('../services/website.service');
 const accounts = require('../services/website-account.service');
+const demos = require('../services/website-demo.service');
 const storeAccount = require('../services/store-account.service');
 const { WEBSITE_COUNTRIES, EMIRATES } = require('../config/website-countries');
 const { sendSuccess } = require('../utils/response');
@@ -26,6 +27,7 @@ const signIn = async (res, account) => {
   setCookie(res, token, expiresAt);
   return accounts.view(account);
 };
+const askDemo = wrap(async (req, res) => { await demos.ask(req.body); sendSuccess(res, 201, 'We will call you soon'); });
 const signUp = wrap(async (req, res) => sendSuccess(res, 201, 'Code sent', await accounts.signUp(req.body)));
 const resend = wrap(async (req, res) => { await accounts.resend(req.body?.id); sendSuccess(res, 200, 'New code sent'); });
 const verify = wrap(async (req, res) => sendSuccess(res, 200, 'Your trial is ready', await signIn(res, await accounts.verify(req.body?.id, req.body?.code))));
@@ -55,4 +57,4 @@ const askPlan = answer('We will contact you soon', (req) => accounts.askPlan(req
 
 const openStore = wrap(async (req, res) => sendSuccess(res, 200, 'Your store is open', { url: await accounts.openStore(req.siteAccount) }));
 
-module.exports = { openStore, onlyOurs, site, page, signUp, resend, verify, logIn, logOut, forgot, reset, signedIn, me, saveMe, savePassword, saveWorkspace, askPlan };
+module.exports = { askDemo, openStore, onlyOurs, site, page, signUp, resend, verify, logIn, logOut, forgot, reset, signedIn, me, saveMe, savePassword, saveWorkspace, askPlan };

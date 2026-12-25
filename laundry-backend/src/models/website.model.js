@@ -65,4 +65,21 @@ const WebsiteSession = sequelize.define('WebsiteSession', {
   expiresAt: { type: DataTypes.DATE, allowNull: false, field: 'expires_at' },
 }, { tableName: 'website_sessions' });
 
-module.exports = { WebsitePage, WebsiteSettings, WebsiteAccount, WebsitePending, WebsiteSession };
+/** A laundry that asked for a demo. The choices are in services/website-demo.service.js */
+const WebsiteDemo = sequelize.define('WebsiteDemo', {
+  id,
+  name: { type: DataTypes.STRING(100), allowNull: false },
+  laundry: { type: DataTypes.STRING(120), allowNull: false },
+  country: { type: DataTypes.STRING(2), allowNull: false },
+  city: { type: DataTypes.STRING(80), allowNull: false },
+  phone: { type: DataTypes.STRING(20), allowNull: false },
+  stores: { type: DataTypes.STRING(10), allowNull: false },
+  orders: { type: DataTypes.STRING(10), allowNull: false },
+  starts: { type: DataTypes.STRING(10), allowNull: false },
+  language: { type: DataTypes.STRING(2), allowNull: false, defaultValue: 'en' },
+  status: { type: DataTypes.STRING(10), allowNull: false, defaultValue: 'new' },
+  statusAt: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW, field: 'status_at' },
+  note: { type: DataTypes.TEXT, allowNull: true },
+}, { tableName: 'website_demos' });
+
+module.exports = { WebsiteDemo, WebsitePage, WebsiteSettings, WebsiteAccount, WebsitePending, WebsiteSession };

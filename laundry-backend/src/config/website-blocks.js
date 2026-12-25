@@ -78,6 +78,7 @@ const BLOCKS = {
     items: F.list('Sections', { heading: F.text('Heading', 200), body: F.rich('Text') }, { itemLabel: 'heading' }),
   } },
   signup: { label: 'Sign-up form', only: true, fields: { heading: F.text('Heading (H1)'), text: F.text('Text') } },
+  demo: { label: 'Book a demo form', only: true, fields: { heading: F.text('Heading (H1)'), text: F.area('Text', 300), doneTitle: F.text('Heading after it is sent', 80), doneText: F.area('Text after it is sent', 300) } },
   login: { label: 'Log-in form', only: true, fields: { heading: F.text('Heading (H1)'), text: F.text('Text') } },
 };
 const COMMON = { anchor: F.text('Name for links to this block, e.g. faq', 40), hidden: F.bool('Hide this block') };
@@ -106,7 +107,7 @@ const SETTINGS = {
 const SITE = {
   name: F.text('Name', 60), topNote: F.text('Line at the top', 100), switchLabel: F.text('Link to the other site', 60), switchHref: F.link('It opens'),
   productsLabel: F.text('Products menu', 40), products: F.list('Products', { name: F.text('Name', 60), text: F.text('Text', 120), href: F.link('Opens'), flag: F.bool('Show the UAE flag') }, { itemLabel: 'name', maxItems: 6 }),
-  menu: links('Menu', { maxItems: 8 }), loginLabel: F.text('Log in', 40), loginHref: F.link('Log in opens'), trialLabel: F.text('Trial button', 40), trialHref: F.link('Trial button opens'),
+  menu: links('Menu', { maxItems: 8 }), loginLabel: F.text('Log in', 40), loginHref: F.link('Log in opens'), trialLabel: F.text('Green button', 40), trialHref: F.link('Green button opens'),
   footerText: F.area('Text in the footer', 300), columns: F.list('Footer columns', { title: F.text('Title', 60), links: links('Links', { maxItems: 12 }) }, { itemLabel: 'title', maxItems: 5 }), companyTitle: F.text('Title of the company column (its links come from Contact and company)', 60), productOf: F.text('Text before the company name', 60), legal: links('Links in the last line', { maxItems: 6 }),
 };
 const SITES = { global: { label: 'NClean Global (English)', lang: 'en', hreflang: 'en', dir: 'ltr', home: '/' }, uae: { label: 'NClean UAE (English)', lang: 'en', hreflang: 'en-AE', dir: 'ltr', home: '/uae' }, 'uae-ar': { label: 'NClean UAE (Arabic)', lang: 'ar', hreflang: 'ar-AE', dir: 'rtl', home: '/uae/ar' } };

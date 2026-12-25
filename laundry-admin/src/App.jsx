@@ -43,6 +43,7 @@ import { can, isStoreRole } from './utils/roles';
 const WebsitePages = lazy(() => import('./pages/superadmin/website/PagesPage'));
 const WebsitePageEditor = lazy(() => import('./pages/superadmin/website/PageEditor'));
 const WebsiteSettings = lazy(() => import('./pages/superadmin/website/SettingsPage'));
+const WebsiteDemos = lazy(() => import('./pages/superadmin/website/DemosPage'));
 const WebsiteAccounts = lazy(() => import('./pages/superadmin/website/AccountsPage'));
 
 /** Signed in to the store panel as a store user (owner, branch manager, counter or workshop staff) */
@@ -133,6 +134,7 @@ export default function App() {
           <Route path="blog" element={<WebsitePages key="post" kind="post" />} />
           <Route path="pages/:id" element={<WebsitePageEditor />} />
           <Route path="settings" element={<WebsiteSettings />} />
+          <Route path="demos" element={<WebsiteDemos />} />
           <Route path="accounts" element={<WebsiteAccounts />} />
         </Route>
         <Route path="*" element={<Navigate to="/superadmin" replace />} />

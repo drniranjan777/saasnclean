@@ -7,8 +7,8 @@ const post = (slug, key, site, p) => ({
     blocks: [
       { type: 'sections', heading: '', intro: p.intro, dateLabel: '', tocTitle: site === 'uae-ar' ? 'في هذا الدليل' : 'In this guide', items: p.items.map(([heading, body]) => ({ heading, body })) },
       site === 'uae-ar'
-        ? { type: 'cta', heading: 'جرّب الطلب عبر الإنترنت في مغسلتك', text: 'NClean مجاني لمدة 7 أيام بدون بطاقة ائتمان.', primaryLabel: 'ابدأ تجربة مجانية 7 أيام', primaryHref: '/uae/ar/signup' }
-        : { type: 'cta', heading: p.cta || 'Try online orders in your own laundry', text: 'NClean is free for 7 days. No credit card.', primaryLabel: 'Start 7-day free trial', primaryHref: '/signup' },
+        ? { type: 'cta', heading: 'شاهد الطلب عبر الإنترنت لمغسلتك', text: 'نعرض عليك ذلك في عرض مجاني مدته 15 دقيقة.', primaryLabel: 'احجز عرضًا توضيحيًا', primaryHref: '/uae/ar/demo' }
+        : { type: 'cta', heading: p.cta || 'See online orders for your own laundry', text: 'We show you how in a free 15-minute demo.', primaryLabel: 'Book a demo', primaryHref: '/demo' },
     ],
   },
 });
@@ -57,10 +57,10 @@ module.exports = [
     ],
   }),
   post('choose-laundry-software', 'post-choose', 'global', {
-    title: 'What to check before buying laundry software', category: SHOP, art: 'checklist', tone: 'ice', cta: 'Test it with your own orders',
+    title: 'What to check before buying laundry software', category: SHOP, art: 'checklist', tone: 'ice', cta: 'Ask us these questions in a demo',
     excerpt: 'Questions to ask in any demo or trial.',
     description: 'A checklist for choosing laundry software: billing speed, garment tags, customer app, rider app, tax invoices, reports, support and price.', keywords: 'best laundry software, laundry software checklist, laundry POS features',
-    intro: 'A demo always looks smooth. The real test is a busy Saturday with a queue at the counter. Use a trial to try the things below with your own prices and your own orders.',
+    intro: 'A demo always looks smooth. The real test is a busy Saturday with a queue at the counter. Ask to see the things below done live, with prices and orders like your own.',
     items: [
       ['Can staff make a bill quickly?', 'Time it. Bill a customer with five garments and two services. If it takes longer than writing on paper, your staff will go back to paper.'],
       ['Can you follow one garment?', 'Ask how a single shirt is found again. Good systems print a tag for each item and show where the order is: received, washing, ready or delivered. Read our [simple tagging routine](/blog/laundry-garment-tagging-routine) before you test this.'],
@@ -68,7 +68,7 @@ module.exports = [
       ['Are the bills right for your country?', 'Print a bill and check the tax name, the tax number and the currency. In India that means GST, in the UAE VAT with your TRN.'],
       ['Who can see what?', 'Ask whether counter staff can open reports or change prices. Each role should see only its own work.'],
       ['What does it cost in a full year?', 'Add up everything: the plan, extra stores, messages, printers and setup. Ask what happens to your data if you stop, and whether you can take it with you.'],
-      ['Who answers when it stops working?', 'Send a question to support during the trial, on a weekend if you work weekends. The answer tells you more than the sales call.'],
+      ['Who answers when it stops working?', 'Send a question to support before you buy, on a weekend if you work weekends. The answer tells you more than the sales call.'],
     ],
   }),
   post('laundry-pricing-per-piece-or-per-kilo', 'post-pricing', 'global', {

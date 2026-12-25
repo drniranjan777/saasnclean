@@ -48,6 +48,12 @@ router.post('/website/pages/:id/:step(publish|unpublish|discard)', websiteAdmin.
 router.put('/website/settings', websiteAdmin.settings);
 router.get('/website/images', websiteAdmin.images);
 router.post('/website/images', websiteAdmin.addImage);
+router.get('/website/demos', websiteAdmin.listDemos);
+router.patch('/website/demos/:id', websiteAdmin.updateDemo);
+router.delete('/website/demos/:id', websiteAdmin.removeDemo);
+router.get('/website/demo-store', websiteAdmin.demoStore);
+router.post('/website/demo-store/reset', websiteAdmin.resetDemoStore);
+router.post('/website/demo-store/open', websiteAdmin.openDemoStore);
 router.get('/website/accounts', websiteAdmin.accounts);
 router.patch('/website/accounts/:id', websiteAdmin.updateAccount);
 

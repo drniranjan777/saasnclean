@@ -8,7 +8,8 @@ const { spawn } = require('child_process');
  * Every trial is a real store: a database, secrets and a picture folder of its own, served by the same backend as a
  * paying client's. A store's process runs only while somebody uses it.
  */
-const CODE = /^T[A-Z0-9]{8}$/;
+const DEMO = 'DEMO'; // the store we show to laundries: made again at every reset, and it never ends
+const CODE = /^(T[A-Z0-9]{8}|DEMO)$/;
 const KEPT_MS = 7 * 24 * 60 * 60 * 1000; // after the end the store is locked by itself; a week later it no longer opens
 const problem = (status, message) => Object.assign(new Error(message), { status });
 // What a child process needs from this one. Never the whole environment: it holds our token.
@@ -36,7 +37,7 @@ const createStores = (config) => {
     try { return await c.query(text, values); } finally { await c.end(); }
   };
   const envOf = (code, store) => ({
-    ...base(), NODE_ENV: 'production', HOST: '127.0.0.1', TRUST_PROXY: '1', TRIAL_STORE: '1', CORS_ORIGIN: config.storesUrl, PUBLIC_BASE_URL: `${config.publicUrl}/trials/${code}`,
+    ...base(), NODE_ENV: 'production', HOST: '127.0.0.1', TRUST_PROXY: '1', TRIAL_STORE: '1', ...(code === DEMO && { DEMO_STORE: '1' }), CORS_ORIGIN: config.storesUrl, PUBLIC_BASE_URL: `${config.publicUrl}/trials/${code}`,
     DB_HOST: config.db.host, DB_PORT: String(config.db.port), DB_USER: config.db.user, DB_PASSWORD: config.db.password, DB_NAME: dbOf(code), DB_POOL_MAX: '3',
     ...store.secrets, UPLOADS_DIR: path.join(dirOf(code), 'uploads'), APP_NAME: store.name, TAG_BRAND: 'TRY', STORE_COUNTRY: store.country, SUPPORT_PHONE: store.phone, SUPPORT_EMAIL: store.email,
   });
@@ -58,22 +59,33 @@ const createStores = (config) => {
     for (const code of list()) if (read(code)?.ready) { await migrate(dbOf(code)); log(`${code}: up to date`); }
   };
 
+  /** The connections of a store that was just stopped may need a moment to end */
+  const drop = async (database) => {
+    for (let i = 0; ; i += 1) {
+      try { return await query('postgres', `DROP DATABASE IF EXISTS "${database}"`); } catch (e) { if (e.code !== '55006' || i > 50) throw e; } // 55006: in use
+      await new Promise((ok) => { setTimeout(ok, 100); });
+    }
+  };
+
   let queue = Promise.resolve(); // one at a time: a database can't be copied while it is in use
   const make = (code, owner) => {
     const work = queue.then(async () => {
       const old = read(code);
-      if (!old && list().length >= config.maxStores) throw problem(503, 'No more trial stores can be opened today');
+      if (!old && code !== DEMO && list().length >= config.maxStores) throw problem(503, 'No more trial stores can be opened today');
       const hex = (n) => crypto.randomBytes(n).toString('hex');
+      if (code === DEMO) { await stopped(code); fs.rmSync(path.join(dirOf(code), 'uploads'), { recursive: true, force: true }); }
       const store = {
         name: owner.laundry, country: owner.country, phone: owner.phone, email: owner.email, endsAt: owner.endsAt, active: true, ready: false,
         secrets: { JWT_SECRET: hex(48), JWT_REFRESH_SECRET: hex(48), SETTINGS_ENCRYPTION_KEY: hex(32) }, madeAt: new Date().toISOString(),
+        ...(code === DEMO && { secrets: owner.secrets, login: owner.login }),
       };
       write(code, store);
-      await query('postgres', `DROP DATABASE IF EXISTS "${dbOf(code)}"`); // left from a try that failed before the store was ever opened
+      await drop(dbOf(code)); // left from a try that failed before the store was ever opened, or the demo store before its reset
       await query('postgres', `CREATE DATABASE "${dbOf(code)}" TEMPLATE "${template}"`);
       const env = envOf(code, store);
       await run([path.join(config.backend, 'scripts', 'starter-data.js')], env, dirOf(code));
       await run([path.join(config.backend, 'scripts', 'trial-store.js')], { ...env, TRIAL_OWNER: JSON.stringify(owner) }, dirOf(code));
+      if (code === DEMO) await run([path.join(config.backend, 'scripts', 'demo-data.js')], env, dirOf(code));
       store.ready = true; write(code, store);
       return store;
     });
@@ -85,11 +97,12 @@ const createStores = (config) => {
 
   const freePort = () => new Promise((resolve, reject) => { const s = net.createServer().once('error', reject); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
   const stop = (code) => { const r = running.get(code); if (!r) return; running.delete(code); r.child?.kill(); };
+  const stopped = (code) => new Promise((ok) => { const child = running.get(code)?.child; stop(code); if (!child || child.exitCode !== null || child.signalCode) ok(); else child.once('exit', ok); });
   const start = (code, store) => {
     const awake = running.get(code);
     if (awake) return awake.ready;
-    if (running.size >= config.maxRunning) {
-      const [oldest] = [...running].filter(([, r]) => !r.busy && Date.now() - r.used > 60000).sort((a, b) => a[1].used - b[1].used);
+    if (running.size >= config.maxRunning && code !== DEMO) { // the demo store always finds room
+      const [oldest] = [...running].filter(([c, r]) => c !== DEMO && !r.busy && Date.now() - r.used > 60000).sort((a, b) => a[1].used - b[1].used);
       if (!oldest) return Promise.reject(problem(503, 'Many trials are open right now. Please try again in a few minutes.'));
       stop(oldest[0]);
     }
@@ -128,29 +141,60 @@ const createStores = (config) => {
     if (!next.active) stop(code);
     return true;
   };
+  const pass = (store) => jwt.sign({ use: 'trial-login', jti: crypto.randomUUID() }, `${store.secrets.JWT_SECRET}.trial-login`, { algorithm: 'HS256', expiresIn: 180 });
   /** Makes the store the first time, wakes it, and gives a pass that signs its owner in once */
   const open = async (code, owner) => {
-    if (!CODE.test(code)) throw problem(422, 'Not a trial code');
+    if (!CODE.test(code) || code === DEMO) throw problem(422, 'Not a trial code');
     if (!read(code)?.ready) {
       if (!working.has(code)) working.set(code, make(code, owner).finally(() => working.delete(code)));
       await working.get(code);
     } else await setState(code, { endsAt: owner.endsAt, active: true });
     const store = read(code);
     await start(code, store);
-    const ticket = jwt.sign({ use: 'trial-login', jti: crypto.randomUUID() }, `${store.secrets.JWT_SECRET}.trial-login`, { algorithm: 'HS256', expiresIn: 180 });
-    return { ticket };
+    return { ticket: pass(store) };
   };
   const reach = async (code) => {
     const store = read(code);
+    if (code === DEMO && working.has(DEMO)) throw problem(503, 'The demo store is being made ready. Please try again in a minute.');
     if (!store?.ready) throw problem(404, 'This trial store was not found');
     if (!store.active) throw problem(403, 'This trial is switched off. Please contact support.');
     if (Date.now() > Date.parse(store.endsAt) + KEPT_MS) throw problem(403, 'This trial has ended. Your data is kept: choose a plan on ncleanpos.com to go on.');
     return start(code, store);
   };
   const lookup = (code) => { const s = read(code); return s?.ready && s.active ? { code, name: s.name, apiUrl: `${config.publicUrl}/trials/${code}/api/v1` } : null; };
+
+  // ===== The demo store =====
+
+  let failed = false;
+  const demoState = () => {
+    const s = read(DEMO); const made = !!s?.ready;
+    return { code: DEMO, making: working.has(DEMO), failed, made, ...(made && { country: s.country, madeAt: s.madeAt, email: s.login.email, password: s.login.password }) };
+  };
+  /** Makes it anew. Its password, secrets and owner stay, so a phone that is signed in stays signed in. */
+  const resetDemo = async (country) => {
+    if (!['IN', 'AE'].includes(country)) throw problem(422, 'The demo store is for India or the UAE');
+    if (working.has(DEMO)) return demoState();
+    const old = read(DEMO); const hex = (n) => crypto.randomBytes(n).toString('hex');
+    const login = old?.login || { id: crypto.randomUUID(), email: 'demo@ncleanpos.com', password: `Demo-${hex(5)}` };
+    const work = config.need('bcryptjs').hash(login.password, 11).then((passwordHash) => make(DEMO, {
+      id: login.id, name: 'Demo Owner', laundry: 'NClean Demo Laundry', country, region: country === 'AE' ? 'Dubai' : 'Bengaluru', phone: country === 'AE' ? '+971500000010' : '9000000010', email: login.email,
+      passwordHash, endsAt: '2999-01-01T00:00:00.000Z', login, secrets: old?.secrets || { JWT_SECRET: hex(48), JWT_REFRESH_SECRET: hex(48), SETTINGS_ENCRYPTION_KEY: hex(32) },
+    }));
+    failed = false;
+    working.set(DEMO, work);
+    work.catch((e) => { failed = true; console.error(`${DEMO}: ${e.message}`); }).finally(() => working.delete(DEMO));
+    return demoState();
+  };
+  const demo = async (what, country) => {
+    if (what === 'reset') return resetDemo(country);
+    if (what === 'state') return demoState();
+    if (what !== 'open') throw problem(422, 'Unknown request');
+    await reach(DEMO);
+    return { ticket: pass(read(DEMO)) };
+  };
   const close = () => { clearInterval(sweep); [...running.keys()].forEach(stop); };
 
-  return { prepare, open, setState, reach, lookup, list, read, stop, close, running };
+  return { prepare, demo, open, setState, reach, lookup, list, read, stop, close, running };
 };
 
 module.exports = { createStores, CODE };

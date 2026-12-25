@@ -84,7 +84,9 @@ const takeCode = async (id, code, purpose, t) => {
   return { error: problem(422, row.tries >= MAX_TRIES ? 'Too many wrong codes. Please ask for a new one.' : 'That code is not right. Please check it and try again.') };
 };
 
+/** Off unless WEBSITE_TRIALS=1: laundries book a demo, and we open a store for those who buy. Accounts already made keep working. */
 const signUp = async (body = {}) => {
+  if (process.env.WEBSITE_TRIALS !== '1') throw problem(410, 'Free trials are closed. Please book a demo.');
   const email = emailOf(body.email);
   const data = { name: text(body.name, 'your name', 100), laundry: text(body.laundry, 'your laundry’s name', 120), ...placeOf(body) };
   const password = passwordOf(body.password);
@@ -213,12 +215,12 @@ const view = async (a) => {
   };
 };
 
+const panelLogin = async () => `${process.env.STORE_PANEL_URL || (await website.readSettings()).contact.storePanel || 'https://stores.ncleanpos.com'}/login`;
 /** Can "Open my store" work for this account? */
 const opensStore = (a) => !!a.companyCode || (trials.enabled() && trials.supports(a.country) && new Date(a.trialEndsAt) > new Date());
 /** The address that opens the laundry's store: the one it pays for, else its trial store, already signed in */
 const openStore = async (a) => {
-  const { contact } = await website.readSettings();
-  const login = `${process.env.STORE_PANEL_URL || contact.storePanel || 'https://stores.ncleanpos.com'}/login`;
+  const login = await panelLogin();
   if (a.companyCode) return `${login}?code=${encodeURIComponent(a.companyCode)}`;
   if (new Date(a.trialEndsAt) <= new Date()) throw problem(402, 'Your trial has ended. Your data is kept: choose a plan to go on.');
   if (!opensStore(a)) throw problem(404, 'A store can’t be opened for this account');
@@ -284,4 +286,4 @@ const updateAccount = async (id, body = {}) => {
   return adminView(a);
 };
 
-module.exports = { openStore, signUp, resend, verify, logIn, openSession, closeSession, accountOf, askReset, resetPassword, view, saveWorkspace, saveProfile, changePassword, askPlan, listAccounts, updateAccount };
+module.exports = { text, placeOf, languageOf, isId, panelLogin, openStore, signUp, resend, verify, logIn, openSession, closeSession, accountOf, askReset, resetPassword, view, saveWorkspace, saveProfile, changePassword, askPlan, listAccounts, updateAccount };

@@ -33,7 +33,7 @@ test('a page is finished HTML with its own head', async () => {
 });
 test('missing, moved and old addresses', async () => {
   assert.equal((await get('/nope')).status, 404); assert.equal((await get('/assets/none.js')).status, 404);
-  for (const [from, to] of [['/uae.html', '/uae'], ['/old-pos', '/pos'], ['/uae/', '/uae'], ['/uae/?a=1', '/uae?a=1']]) { const r = await get(from); assert.equal(r.status, 301); assert.equal(r.headers.get('location'), to); }
+  for (const [from, to] of [['/uae.html', '/uae'], ['/signup.html', '/demo'], ['/old-pos', '/pos'], ['/uae/', '/uae'], ['/uae/?a=1', '/uae?a=1']]) { const r = await get(from); assert.equal(r.status, 301); assert.equal(r.headers.get('location'), to); }
   assert.ok(!/^\/\//.test((await get('//evil.test/')).headers.get('location') || ''));
 });
 test('a preview is shown to its link only, never kept or indexed', async () => {

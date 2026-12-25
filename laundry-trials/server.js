@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const { createStores, CODE } = require('./stores');
 
 /**
- *   /open, /state            only our website's backend, with the token
+ *   /open, /state, /demo     only our website's backend, with the token
  *   /clients/<CODE>          the Company Code service asks here for a trial's address
  *   /trials/<CODE>/…         a trial store; the only part nginx lets the internet reach
  */
@@ -29,9 +29,10 @@ const createServer = (config, stores = createStores(config)) => {
     if (at === '/health') return json(res, 200, { status: 'OK', awake: stores.running.size, stores: stores.list().length });
     if ((m = /^\/trials\/([A-Z0-9]+)(\/(?:api\/v1|uploads)\/.*)$/.exec(req.url)) && CODE.test(m[1])) return toStore(req, res, m[1], m[2]);
     if (req.method === 'GET' && (m = /^\/clients\/([A-Z0-9]+)$/.exec(at))) { const found = stores.lookup(m[1]); return found ? json(res, 200, { success: true, data: found }) : json(res, 404, { success: false, message: 'Company Code not found. Please check it and try again.' }); }
-    if (req.method === 'POST' && ['/open', '/state'].includes(at)) {
+    if (req.method === 'POST' && ['/open', '/state', '/demo'].includes(at)) {
       if (!same(req.headers.authorization, `Bearer ${config.token}`)) return json(res, 401, { success: false, message: 'Not allowed' });
       const { code, ...body } = await bodyOf(req);
+      if (at === '/demo') return json(res, 200, { success: true, data: await stores.demo(body.do, body.country) });
       return json(res, 200, { success: true, data: at === '/open' ? await stores.open(code, body) : { done: await stores.setState(code, body) } });
     }
     return json(res, 404, { success: false, message: 'Not found' });
