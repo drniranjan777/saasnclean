@@ -162,6 +162,23 @@ describe('all stores, on our own server', () => {
     expect(data.sms[code]).toEqual({ today: 1, month: 1, lastMonth: 0 }); expect(data.emails.month).toBeGreaterThan(0); expect(data.prices).toEqual({ IN: null, abroad: null });
   });
 
+  test('the payments of every store in one list, the newest first', async () => {
+    const row = (more) => ({ id: crypto.randomUUID(), period: 'monthly', amount: '1770.00', tax: '270.00', currency: 'INR', source: 'razorpay', status: 'created', environment: 'live', note: null, gatewayPaymentId: null, periodFrom: null, periodTo: null, paidAt: null, created_at: '2098-01-01T10:00:00.000Z', ...more });
+    reply = () => [200, { data: { stores: {
+      SHOPA: { name: 'Shop A', country: 'IN', payments: [row({ note: 'Declined', gatewayPaymentId: 'pay_1' }), row({ created_at: '2098-01-04T10:00:00.000Z' })] },
+      SHOPB: { name: 'Shop B', country: 'AE', payments: [row({ status: 'paid', currency: 'AED', paidAt: '2098-01-03T21:00:00.000Z', periodFrom: '2098-01-03T21:00:00.000Z', periodTo: '2098-02-04T19:59:59.000Z', environment: 'test' })] },
+      SHOPC: { name: 'Shop C', country: 'IN', payments: null },
+    } } }];
+    expect((await call('get', `${STORES}/payments`, 'admin')).status).toBe(403);
+    const { data } = (await call('get', `${STORES}/payments`, 'superadmin')).body;
+    expect(asked).toEqual([{ do: 'payments' }]); expect(data.unread).toEqual(['SHOPC']);
+    expect(data.payments.slice(0, 3)).toEqual([
+      expect.objectContaining({ code: 'SHOPA', name: 'Shop A', state: 'open', amount: 1770, test: false }),
+      expect.objectContaining({ code: 'SHOPB', state: 'paid', symbol: expect.stringContaining('AED'), test: true, from: '2098-01-04', to: '2098-02-04' }),
+      expect.objectContaining({ code: 'SHOPA', state: 'failed', note: 'Declined', reference: 'pay_1' }),
+    ]);
+  });
+
   test('a price for one SMS', async () => {
     const save = (body, role = 'superadmin') => call('put', `${STORES}/prices`, role, body);
     expect((await save({ IN: 1 }, 'admin')).status).toBe(403);

@@ -210,6 +210,7 @@ Your Razorpay keys are entered **once**, in NClean's own Super Admin → **Store
 - Prices are still set for each store, in its own Super Admin.
 - Keys saved in a store earlier are used only while NClean's own are missing or switched off. Webhooks made for single stores can stay or be deleted in Razorpay.
 - When Razorpay reports a payment, NClean tells the store at once. A store that can't be reached then finds the payment by itself within 10 minutes.
+- **Super Admin → Website → Payments** lists the plan payments of every store made here: Paid, Failed (with Razorpay's reason) and Not completed. A failed one shows within about 10 minutes and never adds time. Attempts older than 3 days when this update goes in stay Not completed. Update the backends and `laundry-trials` before the panel, or the page shows an error.
 - **A store on a server of its own** needs the three `NCLEAN_SMS_…` lines (above) for this too.
 
 ## Time, stores allowed and usage of each customer

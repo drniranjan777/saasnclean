@@ -252,6 +252,13 @@ const createStores = (config) => {
       return r || null;
     } catch (e) { console.error(`${code}: ${e.message}`); return null; }
   };
+  /** What one store's owner paid or tried to pay us, straight from its database. Null: can't be read. */
+  const paymentsOf = async (code) => {
+    try {
+      return (await query(dbOf(code), `SELECT id, period, amount, tax, currency, source, status, environment, note, created_at, gateway_payment_id AS "gatewayPaymentId",
+        period_from AS "periodFrom", period_to AS "periodTo", paid_at AS "paidAt" FROM store_plan_payments ORDER BY COALESCE(paid_at, created_at) DESC LIMIT 300`)).rows;
+    } catch (e) { console.error(`${code}: ${e.message}`); return null; }
+  };
   /** A request to a store's own Super Admin, signed in with a pass. Only the paths the Super Admin's backend sends (its CHANGES). */
   const MAY = /^\/store-account\/(months|limit|end-date)$/;
   const inStore = async (code, s, { method, path: at, values }) => {
@@ -269,7 +276,9 @@ const createStores = (config) => {
     return { code };
   };
   const client = async (what, { code, ...body } = {}) => {
-    if (what === 'accounts') return Object.fromEntries(await Promise.all(clients().filter((c) => read(c)?.ready && !working.has(c)).map(async (c) => [c, await accountOf(c)])));
+    const each = async (fn) => Object.fromEntries(await Promise.all(clients().filter((c) => read(c)?.ready && !working.has(c)).map(async (c) => [c, await fn(c)])));
+    if (what === 'accounts') return each(accountOf);
+    if (what === 'payments') return { stores: await each(async (c) => ({ name: read(c).name, country: read(c).country, payments: await paymentsOf(c) })) };
     if (what === 'create') return create(String(code || ''), body);
     if (what === 'list') return { stores: clients().filter((c) => read(c)).map(clientState).sort((a, b) => b.madeAt.localeCompare(a.madeAt)), freeMb: Math.round(os.freemem() / 1048576) };
     const s = clientStore(code);

@@ -45,6 +45,7 @@ const WebsitePageEditor = lazy(() => import('./pages/superadmin/website/PageEdit
 const WebsiteSettings = lazy(() => import('./pages/superadmin/website/SettingsPage'));
 const WebsiteDemos = lazy(() => import('./pages/superadmin/website/DemosPage'));
 const WebsiteStores = lazy(() => import('./pages/superadmin/website/StoresPage'));
+const WebsitePayments = lazy(() => import('./pages/superadmin/website/PaymentsPage'));
 const WebsiteAccounts = lazy(() => import('./pages/superadmin/website/AccountsPage'));
 
 /** Signed in to the store panel as a store user (owner, branch manager, counter or workshop staff) */
@@ -137,6 +138,7 @@ export default function App() {
           <Route path="settings" element={<WebsiteSettings />} />
           <Route path="demos" element={<WebsiteDemos />} />
           <Route path="stores" element={<WebsiteStores />} />
+          <Route path="payments" element={<WebsitePayments />} />
           <Route path="accounts" element={<WebsiteAccounts />} />
         </Route>
         <Route path="*" element={<Navigate to="/superadmin" replace />} />

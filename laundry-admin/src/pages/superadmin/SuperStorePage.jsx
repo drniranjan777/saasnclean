@@ -4,11 +4,11 @@ import superApi from '../../api/superadmin';
 import { errMsg } from '../../utils/billing';
 import IntegrationCard from '../../components/IntegrationCard';
 import WebhookAddress from './WebhookAddress';
+import PaymentsTable from './PaymentsTable';
 import { AddMonths, StoresAllowed, UsageCounts } from './StoreAccountControls';
 
 const NAMES = { monthly: 'Monthly', yearly: 'Yearly' };
 const amount = (n, symbol) => `${symbol}${Number(n).toLocaleString(symbol === '₹' ? 'en-IN' : 'en-GB', { maximumFractionDigits: 2 })}`;
-const money = (p) => amount(p.amount, p.symbol);
 const day = (d) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
 const input = 'mt-1 w-full border rounded-lg px-3 py-2 text-sm text-gray-800';
 const button = 'px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50';
@@ -145,17 +145,7 @@ export default function SuperStorePage() {
 
       <section className="bg-white rounded-xl shadow-sm p-5 overflow-x-auto">
         <h3 className="font-semibold text-gray-800 mb-2">Payments</h3>
-        {data.payments.length === 0 ? <p className="text-sm text-gray-400">No payments yet.</p> : (
-          <table className="w-full text-sm">
-            <thead><tr className="text-left text-xs text-gray-500 border-b"><th className="py-2 pr-4">Paid on</th><th className="py-2 pr-4">Plan</th><th className="py-2 pr-4">Amount</th><th className="py-2 pr-4">How</th><th className="py-2 pr-4">Period</th><th className="py-2">Reference / note</th></tr></thead>
-            <tbody>{data.payments.map((p) => (
-              <tr key={p.id} className="border-b last:border-0">
-                <td className="py-2 pr-4 whitespace-nowrap">{new Date(p.paidAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
-                <td className="py-2 pr-4">{p.label}</td><td className="py-2 pr-4">{money(p)}{p.tax > 0 && <span className="block text-xs text-gray-500">incl. {amount(p.tax, p.symbol)} tax</span>}</td><td className="py-2 pr-4">{p.source === 'manual' ? 'Recorded by you' : 'Razorpay'}</td>
-                <td className="py-2 pr-4 whitespace-nowrap">{day(p.from)} – {day(p.to)}</td><td className="py-2 break-all">{[p.reference, p.note].filter(Boolean).join(' · ') || '—'}</td>
-              </tr>))}</tbody>
-          </table>
-        )}
+        <PaymentsTable payments={data.payments} />
       </section>
     </div>
   );

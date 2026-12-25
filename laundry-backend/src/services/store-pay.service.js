@@ -78,9 +78,9 @@ const find = async ({ code, orderId }) => {
   if (!/^order_\w{1,60}$/.test(String(orderId))) throw problem(422, 'The payment details are missing');
   const creds = await credentials();
   const found = ofStore(code, await paymentService.fetchOrder(orderId, creds));
-  if (found.status !== 'paid') return { order: found };
+  if (found.status === 'created') return { order: found }; // nobody tried to pay yet
   const payments = await paymentService.fetchOrderPayments(orderId, creds);
-  return { order: found, gatewayPaymentId: payments.find((p) => p.status === 'captured')?.id };
+  return { order: found, gatewayPaymentId: payments.find((p) => p.status === 'captured')?.id, failed: paymentService.lastFailure(payments) };
 };
 
 /**

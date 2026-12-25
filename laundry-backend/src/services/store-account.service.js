@@ -117,11 +117,15 @@ const listPlans = async (country) => {
   return Object.keys(COUNTRIES).flatMap((c) => Object.keys(PERIODS).map((k) => rows.find((r) => r.country === c && r.period === k))).filter(Boolean).map(planView);
 };
 
+/** paid | failed (Razorpay told why, in the note) | open: started, and not paid or not known yet */
+const stateOf = (p) => (p.status === 'paid' ? 'paid' : p.note ? 'failed' : 'open');
 const paymentView = (p, offset) => ({
+  state: stateOf(p), startedAt: p.created_at, test: p.source === 'razorpay' && p.environment !== 'live',
   id: p.id, period: p.period, label: labelOf(p.period), amount: Number(p.amount), tax: Number(p.tax), currency: p.currency, symbol: symbolOf(p.currency),
   source: p.source, status: p.status, paidAt: p.paidAt, from: localDay(p.periodFrom, offset), to: localDay(p.periodTo, offset), reference: p.gatewayPaymentId, note: p.note,
 });
-const listPayments = async (offset) => (await StorePlanPayment.findAll({ where: { status: 'paid' }, order: [['paid_at', 'DESC']], limit: 50 })).map((p) => paymentView(p, offset));
+/** What was paid; with `tries`, also what was started and not paid (for the Super Admin only) */
+const listPayments = async (offset, { tries = false, limit = 50 } = {}) => (await StorePlanPayment.findAll({ where: tries ? {} : { status: 'paid' }, order: [[sequelize.literal('COALESCE(paid_at, created_at)'), 'DESC']], limit })).map((p) => paymentView(p, offset));
 
 // ===== Our Razorpay account =====
 
@@ -198,7 +202,7 @@ const settle = async (order, gatewayPaymentId) => {
       throw accountError(400, 'The payment is not complete');
     }
     const { from, to } = await extend(account, row.period, t);
-    Object.assign(row, { status: 'paid', gatewayPaymentId: gatewayPaymentId || null, periodFrom: from, periodTo: to, paidAt: new Date() });
+    Object.assign(row, { status: 'paid', gatewayPaymentId: gatewayPaymentId || null, note: null, periodFrom: from, periodTo: to, paidAt: new Date() });
     await row.save({ transaction: t });
     return { row, repeated: false };
   });
@@ -215,15 +219,22 @@ const confirmPayment = async ({ razorpayOrderId, razorpayPaymentId, razorpaySign
   return settle(order, razorpayPaymentId);
 };
 
+const findOrder = async (orderId, creds) => {
+  const order = await paymentService.fetchOrder(orderId, creds);
+  if (order.status === 'created') return { order }; // nobody tried to pay yet
+  const payments = await paymentService.fetchOrderPayments(orderId, creds);
+  return { order, gatewayPaymentId: payments.find((p) => p.status === 'captured')?.id, failed: paymentService.lastFailure(payments) };
+};
 /** Asks Razorpay about one payment that was started here, and applies it when it is paid → settled now? */
 const checkPayment = async (row, ways) => {
   let trouble = accountError(503, 'Online payments are not set up');
   for (const way of ways.filter((w) => w.environment === row.environment)) {
     try {
-      const { order, gatewayPaymentId } = way.ours ? await storePay.ask('find', { orderId: row.gatewayOrderId }) : { order: await paymentService.fetchOrder(row.gatewayOrderId, way.creds) };
-      if (order.status !== 'paid') return false;
-      const id = way.ours ? gatewayPaymentId : (await paymentService.fetchOrderPayments(row.gatewayOrderId, way.creds)).find((p) => p.status === 'captured')?.id;
-      return !(await settle(order, id)).repeated;
+      const { order, gatewayPaymentId, failed } = way.ours ? await storePay.ask('find', { orderId: row.gatewayOrderId }) : await findOrder(row.gatewayOrderId, way.creds);
+      if (order.status === 'paid') return !(await settle(order, gatewayPaymentId)).repeated;
+      // Only to be seen in the Super Admin. The owner may still pay the same order, so it stays open.
+      if (failed && failed.id !== row.gatewayPaymentId) await StorePlanPayment.update({ note: failed.reason, gatewayPaymentId: failed.id }, { where: { id: row.id, status: 'created' } });
+      return false;
     } catch (error) { trouble = error; }
   }
   throw trouble;
@@ -385,6 +396,6 @@ const recordManual = async (period, { amount, note } = {}, actorId) => {
 
 module.exports = {
   PERIODS, TRIAL_DAYS, PLATFORM, LOCKED_CODE, accountError, endOfDay, addMonths, statusOf, readAccount, isLocked, countryView, forget,
-  listPlans, listPayments, platformCredentials, canPayOnline, checkOrder, startPayment, settle, confirmPayment, checkOpenPayments,
+  listPlans, listPayments, paymentView, platformCredentials, canPayOnline, checkOrder, startPayment, settle, confirmPayment, checkOpenPayments,
   savePlan, setCountry, startTrial, setEndDate, switchOff, recordManual, MONTHS, giveMonths, setLimit, storesOf, assertRoom,
 };

@@ -81,14 +81,15 @@ const webhook = async (req, res) => {
   try {
     const event = JSON.parse(req.body.toString('utf8'));
     const payment = event.payload?.payment?.entity;
-    if (!['payment.captured', 'order.paid'].includes(event.event) || !payment?.order_id) return res.json({ success: true, status: 'ignored' });
+    if (!['payment.captured', 'order.paid', 'payment.failed'].includes(event.event) || !payment?.order_id) return res.json({ success: true, status: 'ignored' });
     if (!await StorePlanPayment.count({ where: { gatewayOrderId: payment.order_id } })) {
       // Another store's, or not ours at all. Razorpay waits only 5 seconds, so it is not kept waiting for the store.
       if (!website.enabled()) return res.json({ success: true, status: 'ignored' });
       storePay.passOn(payment.order_id, payment.id);
       return res.json({ success: true, status: 'passed on' });
     }
-    await account.settle(await paymentService.fetchOrder(payment.order_id, creds), payment.id);
+    if (event.event === 'payment.failed') await account.checkOrder(payment.order_id); // keeps the reason, for the Super Admin
+    else await account.settle(await paymentService.fetchOrder(payment.order_id, creds), payment.id);
     return res.json({ success: true, status: 'processed' });
   } catch (error) {
     logger.error(`Subscription webhook failed: ${error.message}`);
@@ -100,7 +101,7 @@ const webhook = async (req, res) => {
 
 const superView = async () => {
   const a = await account.readAccount();
-  const [plans, payments, canPayOnline, stores, used] = await Promise.all([account.listPlans(), account.listPayments(countryOf(a.country).offset), account.canPayOnline(), account.storesOf(a), usage.ofStore(a.country)]);
+  const [plans, payments, canPayOnline, stores, used] = await Promise.all([account.listPlans(), account.listPayments(countryOf(a.country).offset, { tries: true }), account.canPayOnline(), account.storesOf(a), usage.ofStore(a.country)]);
   return {
     ...account.statusOf(a), period: a.period, country: account.countryView(a), plans, payments, canPayOnline, centralPay: storePay.central(), forAllStores: website.enabled(), trialDays: account.TRIAL_DAYS, months: account.MONTHS, stores, usage: used,
     // The clock, phones and tax are set by STORE_COUNTRY in the server's .env, not here

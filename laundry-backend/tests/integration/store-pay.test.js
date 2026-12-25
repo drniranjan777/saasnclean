@@ -53,7 +53,7 @@ beforeAll(async () => {
     const path = at.pathname.replace('/v1', '');
     if (method === 'POST') { const o = { id: `order_${crypto.randomBytes(7).toString('hex')}`, status: 'created', amount_paid: 0, ...JSON.parse(body) }; orders.set(o.id, o); return answer(200, o); }
     const [, , id, rest] = path.split('/'); if (!orders.has(id)) return answer(404, {});
-    return answer(200, rest ? { items: [{ id: `pay_${id}`, status: 'captured' }] } : orders.get(id));
+    return answer(200, rest ? { items: [...(orders.get(id).tries || []), ...(orders.get(id).status === 'paid' ? [{ id: `pay_${id}`, status: 'captured' }] : [])] } : orders.get(id));
   });
   calls = [];
   saved = { account: await StoreAccount.findByPk(1, { raw: true }), plans: await StorePlan.findAll({ raw: true }), keys: await IntegrationSetting.findOne({ where: { provider: account.PLATFORM }, raw: true }) };
@@ -116,6 +116,26 @@ test('a report to a store is only a hint: Razorpay\'s record decides', async () 
 test('a payment nobody reported is found by the store itself', async () => {
   const { orderId } = (await start()).body.data; const before = await until(); pay(orderId);
   expect((await call('post', `${MINE}/check`, 'admin')).body.message).toMatch(/^Payment found/); expect(await until()).toBeGreaterThan(before);
+});
+
+test('a failed payment shows to the Super Admin with its reason, adds no time, and can still be paid', async () => {
+  const { orderId } = (await start()).body.data; const before = await until(); const where = { where: { gatewayOrderId: orderId } };
+  const { id } = await StorePlanPayment.findOne(where);
+  const inSuper = async () => (await call('get', '/api/v1/superadmin/store-account', 'superadmin')).body.data.payments.find((p) => p.id === id);
+  expect(await inSuper()).toMatchObject({ state: 'open', reference: null, test: true, to: null });
+  const failed = (n, at, more) => ({ id: `pay_f${n}_${orderId}`, status: 'failed', created_at: at, ...more });
+  Object.assign(orders.get(orderId), { status: 'attempted', tries: [failed(2, 200, { error_description: 'Payment was declined by the bank' }), failed(1, 100, { error_reason: 'payment_cancelled' })] });
+  await call('post', `${MINE}/check`, 'admin');
+  expect(await inSuper()).toMatchObject({ state: 'failed', note: 'Payment was declined by the bank', reference: `pay_f2_${orderId}`, paidAt: null });
+  expect(await until()).toBe(before);
+  expect((await call('get', MINE, 'admin')).body.data.payments.some((p) => p.id === id)).toBe(false); // the owner sees what was paid
+  // Razorpay reports a failure on our own server's store, if that event is ticked
+  beOurs(); const body = JSON.stringify({ event: 'payment.failed', payload: { payment: { entity: { id: 'x', order_id: orderId } } } });
+  orders.get(orderId).notes.store = 'FRESHWASH'; orders.get(orderId).tries.push(failed(3, 300, {}));
+  expect((await request(app).post(HOOK).set('Content-Type', 'application/json').set('X-Razorpay-Signature', sign(body, HOOK_SECRET)).send(body)).body.status).toBe('processed');
+  expect(await inSuper()).toMatchObject({ state: 'failed', note: 'Razorpay gave no reason' }); expect(await until()).toBe(before);
+  beStore(); const pid = pay(orderId); await call('post', `${MINE}/check`, 'admin');
+  expect(await inSuper()).toMatchObject({ state: 'paid', note: null, reference: pid }); expect(await until()).toBeGreaterThan(before);
 });
 
 test('our one webhook tells the store it belongs to, and leaves other orders alone', async () => {

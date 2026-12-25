@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { HiOutlineChartBar, HiOutlineChatAlt2, HiOutlineGlobeAlt, HiOutlineKey, HiOutlineLogout, HiOutlineMenu, HiOutlineLink, HiOutlineNewspaper, HiOutlineOfficeBuilding, HiOutlinePhone, HiOutlineShieldCheck, HiOutlineUserAdd, HiOutlineX } from 'react-icons/hi';
+import { HiOutlineChartBar, HiOutlineChatAlt2, HiOutlineCreditCard, HiOutlineGlobeAlt, HiOutlineKey, HiOutlineLogout, HiOutlineMenu, HiOutlineLink, HiOutlineNewspaper, HiOutlineOfficeBuilding, HiOutlinePhone, HiOutlineShieldCheck, HiOutlineUserAdd, HiOutlineX } from 'react-icons/hi';
 import superApi, { goHome, readHome } from '../api/superadmin';
 import { learnCountry } from '../i18n';
 import { useSuperAuth } from '../hooks/useSuperAuth';
@@ -25,6 +25,7 @@ const NAV = [
 const WEBSITE = { title: 'Website', items: [
   { path: '/superadmin/website/demos', label: 'Demo requests', icon: HiOutlinePhone },
   { path: '/superadmin/website/stores', label: 'Stores', icon: HiOutlineOfficeBuilding },
+  { path: '/superadmin/website/payments', label: 'Payments', icon: HiOutlineCreditCard },
   { path: '/superadmin/website/pages', label: 'Pages', icon: HiOutlineGlobeAlt },
   { path: '/superadmin/website/blog', label: 'Blog', icon: HiOutlineNewspaper },
   { path: '/superadmin/website/settings', label: 'Menus and contact', icon: HiOutlineLink },

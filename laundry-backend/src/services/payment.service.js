@@ -61,6 +61,12 @@ const createOrder = async ({ amount, receipt, notes, currency = paymentConfig.cu
 const fetchOrder = (orderId, creds) => razorpayRequest('GET', `/orders/${encodeURIComponent(orderId)}`, undefined, creds);
 const fetchOrderPayments = async (orderId, creds) => (await razorpayRequest('GET', `/orders/${encodeURIComponent(orderId)}/payments`, undefined, creds)).items || [];
 
+/** The latest try that failed, in Razorpay's own words, or null: { id, reason } */
+const lastFailure = (payments) => {
+  const p = payments.filter((x) => x.status === 'failed').sort((a, b) => (b.created_at || 0) - (a.created_at || 0))[0];
+  return p ? { id: p.id, reason: String(p.error_description || p.error_reason || 'Razorpay gave no reason').slice(0, 300) } : null;
+};
+
 /**
  * Check the signature Razorpay Checkout returns after a successful payment.
  */
@@ -97,4 +103,4 @@ const verifyPaidOrder = async ({ razorpayOrderId, razorpayPaymentId, razorpaySig
 
 const toPaise = (amount) => Math.round(parseFloat(amount) * 100);
 
-module.exports = { createOrder, fetchOrder, fetchOrderPayments, verifySignature, verifyPaidOrder, toPaise };
+module.exports = { createOrder, fetchOrder, fetchOrderPayments, lastFailure, verifySignature, verifyPaidOrder, toPaise };

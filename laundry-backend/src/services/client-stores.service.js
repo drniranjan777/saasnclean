@@ -85,6 +85,19 @@ const usage = async () => {
   return { accounts, months: account.MONTHS, ...all };
 };
 
+/**
+ * What every store's owner paid or tried to pay us, the newest first: { payments: [{ code, name, … }], unread: [codes] }.
+ * This server's own store has no code.
+ */
+const MOST = 1000;
+const payments = async () => {
+  const mine = await account.readAccount();
+  const [{ stores: rows = {} }, own] = await Promise.all([trials.enabled() ? trials.stores('payments') : {}, account.listPayments(countryOf(mine.country).offset, { tries: true, limit: 300 })]);
+  const all = Object.entries(rows).flatMap(([code, s]) => (s.payments || []).map((p) => ({ code, name: s.name, ...account.paymentView(p, countryOf(s.country).offset) })));
+  const at = (p) => new Date(p.paidAt || p.startedAt).getTime();
+  return { payments: [...all, ...own.map((p) => ({ code: null, name: 'This server’s own store', ...p }))].sort((a, b) => at(b) - at(a)).slice(0, MOST), unread: Object.keys(rows).filter((c) => !rows[c].payments) };
+};
+
 /** More months, another limit or another last day, through that store's own Super Admin: the same checks and the same history there */
 const CHANGES = {
   months: (b) => ['POST', '/months', { months: b.months, amount: b.amount, note: b.note, shownEnd: b.shownEnd }],
@@ -97,4 +110,4 @@ const changeAccount = (code, body = {}) => {
   return trials.stores('account', { code: codeOf(code), method, path: `/store-account${path}`, values });
 };
 
-module.exports = { usage, changeAccount, list, create, open, switchStore, resetPassword };
+module.exports = { usage, payments, changeAccount, list, create, open, switchStore, resetPassword };

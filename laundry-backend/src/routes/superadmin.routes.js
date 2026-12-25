@@ -60,6 +60,7 @@ router.post('/website/demo-store/open', websiteAdmin.openDemoStore);
 router.get('/website/stores', websiteAdmin.listStores);
 router.post('/website/stores', websiteAdmin.createStore);
 router.get('/website/stores/usage', websiteAdmin.storesUsage);
+router.get('/website/stores/payments', websiteAdmin.storesPayments);
 router.put('/website/stores/prices', websiteAdmin.saveSmsPrices);
 router.post('/website/stores/:code/account', websiteAdmin.changeAccount);
 router.patch('/website/stores/:code', websiteAdmin.switchStore);

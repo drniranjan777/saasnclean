@@ -72,8 +72,9 @@ const openStore = wrap(async (req, res) => sendSuccess(res, 200, 'Opening the st
 const switchStore = wrap(async (req, res) => sendSuccess(res, 200, 'Saved', await clientStores.switchStore(req.params.code, req.body?.active)));
 /** Each store's last day, stores and usage; asked apart from the list, which is asked for often while a store is being made */
 const storesUsage = wrap(async (req, res) => sendSuccess(res, 200, 'Usage', await clientStores.usage()));
+const storesPayments = wrap(async (req, res) => sendSuccess(res, 200, 'Payments', await clientStores.payments()));
 const saveSmsPrices = wrap(async (req, res) => sendSuccess(res, 200, 'Prices saved', await usage.savePrices(req.body, req.user.id)));
 const changeAccount = wrap(async (req, res) => { await clientStores.changeAccount(req.params.code, req.body); sendSuccess(res, 200, 'Saved'); });
 const storePassword = wrap(async (req, res) => sendSuccess(res, 200, 'New password made', await clientStores.resetPassword(req.params.code)));
 
-module.exports = { storesUsage, saveSmsPrices, changeAccount, listStores, createStore, switchStore, openStore, storePassword, listDemos, updateDemo, removeDemo, demoStore, resetDemoStore, openDemoStore, onlyOurs, overview, pages, page, create, save, remove, step, settings, images, addImage, accounts: listAccounts, updateAccount };
+module.exports = { storesUsage, storesPayments, saveSmsPrices, changeAccount, listStores, createStore, switchStore, openStore, storePassword, listDemos, updateDemo, removeDemo, demoStore, resetDemoStore, openDemoStore, onlyOurs, overview, pages, page, create, save, remove, step, settings, images, addImage, accounts: listAccounts, updateAccount };
