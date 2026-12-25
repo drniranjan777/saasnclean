@@ -6,9 +6,11 @@ import 'app.dart';
 import 'core/session/company.dart';
 import 'core/session/session.dart';
 import 'core/session/subscription.dart';
+import 'core/theme/brand_text.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  useBundledFonts();
   final prefs = await SharedPreferences.getInstance();
   restoreCountry(savedCountry(prefs));
   if (savedCompany(prefs) case final c?) useCompany(c);

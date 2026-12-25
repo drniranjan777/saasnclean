@@ -12,7 +12,6 @@ import '../../../catalogue/data/catalogue_repository.dart';
 import '../../../catalogue/presentation/item_card.dart';
 import '../../../catalogue/presentation/item_visual.dart';
 import '../../../../core/theme/brand_text.dart';
-import 'home_cards.dart';
 
 /// The store's categories as coloured tiles; each opens its price list.
 class ServiceGrid extends StatelessWidget {
@@ -57,25 +56,43 @@ class ServiceGrid extends StatelessWidget {
     );
   }
 
+  /// Name on top, a large picture at the bottom, on the tile's own colour
   Widget _tile(BuildContext context, int i, bool wide) {
     final c = categories[i];
     final (color, tint) = _tones[i % _tones.length];
-    final icon = c.imageUrl != null
-        ? ItemVisual(imageUrl: c.imageUrl, icon: c.icon, name: c.name, size: 52)
-        : TintIcon(iconFor(icon: c.icon, name: c.name), color: color, tint: tint, size: 52);
-    final label = Text(
-      c.name,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      textAlign: wide ? TextAlign.start : TextAlign.center,
-      style: Theme.of(context).textTheme.branded.labelLarge?.copyWith(fontWeight: FontWeight.w700, height: 1.2),
-    );
-    return AppCard(
-      onTap: () => context.push('/category/${c.id}'),
-      padding: wide ? const EdgeInsets.all(12) : const EdgeInsets.fromLTRB(6, 14, 6, 12),
-      child: wide
-          ? Row(children: [icon, const SizedBox(width: 12), Expanded(child: label)])
-          : Column(children: [icon, const SizedBox(height: 10), label]),
+    final photo = c.imageUrl != null, picture = garmentPicture(name: c.name, icon: c.icon);
+    final radius = BorderRadius.circular(22);
+    return Material(
+      color: tint,
+      borderRadius: radius,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push('/category/${c.id}'),
+        child: Stack(
+          children: [
+            Positioned(right: -26, bottom: -30, child: Container(width: 118, height: 118, decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.55)))),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 8, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(c.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.branded.titleSmall?.copyWith(fontWeight: FontWeight.w700, color: AppColors.secondary, height: 1.2)),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.bottomRight,
+                    child: photo
+                        ? ItemVisual(imageUrl: c.imageUrl, icon: c.icon, name: c.name, size: 72)
+                        : picture != null
+                            ? Image.asset(picture, width: 78, height: 78, excludeFromSemantics: true)
+                            : Padding(padding: const EdgeInsets.all(12), child: Icon(iconFor(icon: c.icon, name: c.name), color: color, size: 50)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -200,7 +217,7 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme.branded;
-    final radius = BorderRadius.circular(12);
+    final radius = BorderRadius.circular(22);
     final (background, foreground) = small
         ? (selected ? AppColors.accentTint : Colors.transparent, selected ? AppColors.accentText : AppColors.textMuted)
         : (selected ? AppColors.primary : Colors.white, selected ? Colors.white : AppColors.text);
@@ -250,8 +267,8 @@ class _ServiceRow extends ConsumerWidget {
       child: Material(
         color: Colors.white,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: quantity > 0 ? AppColors.primary : AppColors.border),
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: quantity > 0 ? AppColors.primary : const Color(0xFFEDF1F7), width: quantity > 0 ? 1.5 : 1),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

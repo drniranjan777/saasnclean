@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../core/widgets/ui_kit.dart';
@@ -38,6 +39,16 @@ class TintIcon extends StatelessWidget {
 class LiveOrderCard extends ConsumerWidget {
   const LiveOrderCard({super.key});
 
+  static IconData _icon(OrderStatus s) => switch (s) {
+        OrderStatus.pending || OrderStatus.confirmed => Icons.receipt_long_rounded,
+        OrderStatus.pickupScheduled => Icons.event_available_rounded,
+        OrderStatus.outForPickup || OrderStatus.outForDelivery => Icons.local_shipping_rounded,
+        OrderStatus.pickedUp => Icons.shopping_bag_rounded,
+        OrderStatus.ready => Icons.checkroom_rounded,
+        OrderStatus.readyForPickup => Icons.storefront_rounded,
+        _ => Icons.local_laundry_service_rounded,
+      };
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final active = (ref.watch(recentOrdersProvider).value ?? const <Order>[]).where((o) => o.status.isActive).toList();
@@ -66,8 +77,26 @@ class LiveOrderCard extends ConsumerWidget {
                 children: [
                   Row(
                     children: [
-                      const TintIcon(Icons.local_laundry_service_rounded),
-                      const SizedBox(width: 12),
+                      // How far the order is
+                      SizedBox.square(
+                        dimension: 52,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Positioned.fill(
+                              child: CircularProgressIndicator(
+                                value: (current + 1) / steps.length,
+                                strokeWidth: 4.5,
+                                strokeCap: StrokeCap.round,
+                                color: AppColors.primary,
+                                backgroundColor: AppColors.primaryTint,
+                              ),
+                            ),
+                            Icon(_icon(steps[current]), color: AppColors.primary, size: 24),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -81,8 +110,11 @@ class LiveOrderCard extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text('Track', style: text.labelLarge?.copyWith(color: AppColors.primary, fontWeight: FontWeight.w700)),
-                      const Icon(Icons.chevron_right_rounded, color: AppColors.primary, size: 20),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(20)),
+                        child: Text('Track', style: text.labelLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -114,7 +146,7 @@ class LiveOrderCard extends ConsumerWidget {
             if (active.length > 1) ...[
               const Divider(height: 1),
               InkWell(
-                onTap: () => open('/orders'),
+                onTap: () => context.go(Routes.orders),
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 44),
                   alignment: Alignment.center,
@@ -141,7 +173,7 @@ class HomeHero extends ConsumerWidget {
     return Padding(
       padding: _side,
       child: value == null && config.isLoading
-          ? Container(height: 190, decoration: BoxDecoration(color: AppColors.accentTint, borderRadius: BorderRadius.circular(22)))
+          ? Container(height: 190, decoration: BoxDecoration(color: AppColors.accentTint, borderRadius: BorderRadius.circular(26)))
           : (value != null && value.available ? _PickupHero(charges: value.charges) : const _FreshBanner()),
     );
   }
@@ -163,7 +195,7 @@ class _PickupHero extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         gradient: const LinearGradient(colors: [AppColors.accentFrom, AppColors.accentTo], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(26),
         boxShadow: [BoxShadow(color: AppColors.accentDeep.withValues(alpha: 0.28), blurRadius: 20, offset: const Offset(0, 10))],
       ),
       child: Stack(
@@ -187,24 +219,34 @@ class _PickupHero extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Container(
-                      width: 92,
-                      height: 92,
-                      padding: const EdgeInsets.all(9),
-                      decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                      child: Image.asset('assets/images/logo_mark.png', excludeFromSemantics: true),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 112,
+                      height: 100,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        clipBehavior: Clip.none,
+                        children: [
+                          _disc(100, 0.18),
+                          Image.asset('assets/garments/bedsheet.webp', width: 116, height: 116, excludeFromSemantics: true),
+                        ],
+                      ),
                     ),
                   ],
                 ),
                 if (perk != null) ...[
                   const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      const Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
-                      const SizedBox(width: 6),
-                      Expanded(child: Text(perk, style: text.labelLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.w700))),
-                    ],
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(20)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.check_circle_rounded, color: Colors.white, size: 17),
+                        const SizedBox(width: 6),
+                        Flexible(child: Text(perk, style: text.labelMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w700))),
+                      ],
+                    ),
                   ),
                 ],
                 const SizedBox(height: 14),
@@ -241,7 +283,7 @@ class _FreshBanner extends ConsumerWidget {
     final first = ref.watch(categoriesProvider).value?.firstOrNull;
     return Material(
       color: AppColors.primaryTint,
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(26),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: first == null ? null : () => context.push('/category/${first.id}'),

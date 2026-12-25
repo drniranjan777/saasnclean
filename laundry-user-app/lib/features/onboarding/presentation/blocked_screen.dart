@@ -25,7 +25,7 @@ class BlockedScreen extends ConsumerWidget {
           child: Column(
             children: [
               const Spacer(),
-              Image.asset('assets/images/logo_full.png', width: 220, semanticLabel: Env.appName),
+              Image.asset('assets/images/logo_wordmark.png', width: 220, semanticLabel: Env.appName),
               const SizedBox(height: 40),
               Icon(maintenance ? Icons.build_circle_outlined : Icons.system_update_outlined, size: 72, color: AppColors.primary),
               const SizedBox(height: 24),

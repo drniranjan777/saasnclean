@@ -1,5 +1,16 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+
+/// Montserrat comes with the app (assets/fonts: Regular, Medium, SemiBold, Bold and ExtraBold), so the first launch looks right
+/// without internet too. Another weight needs its file there: nothing is downloaded. Call before the app starts.
+void useBundledFonts() {
+  GoogleFonts.config.allowRuntimeFetching = false;
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(['Montserrat'], await rootBundle.loadString('assets/fonts/OFL.txt'));
+  });
+}
 
 /// google_fonts keeps every weight of Montserrat as a font of its own, so `style.copyWith(fontWeight: …)` alone would
 /// thicken the regular letters instead of using the real bold. These styles pick the right font when they are copied.
@@ -91,7 +102,8 @@ class _Brand extends TextStyle {
         overflow: overflow,
       ));
 
-  static TextStyle _fit(TextStyle s) => _isMontserrat(s) ? _Brand(GoogleFonts.montserrat(textStyle: s)) : s;
+  /// Italics are the upright letters, slanted: there is no italic file
+  static TextStyle _fit(TextStyle s) => _isMontserrat(s) ? _Brand(GoogleFonts.montserrat(textStyle: s, fontStyle: FontStyle.normal).copyWith(fontStyle: s.fontStyle)) : s;
 }
 
 bool _isMontserrat(TextStyle s) => s.fontFamily?.startsWith('Montserrat') ?? false;

@@ -1,7 +1,7 @@
 name: laundry_owner
 description: "NClean POS: store management app for the owner and branch staff"
 publish_to: 'none'
-version: 1.1.0+2
+version: 1.2.0+3
 
 environment:
   sdk: ^3.13.4
@@ -37,6 +37,7 @@ flutter:
     - assets/images/
     - assets/sounds/
     - assets/garments/
+    - assets/fonts/
 
 # After changing assets/icon/: dart run flutter_launcher_icons
 flutter_launcher_icons:

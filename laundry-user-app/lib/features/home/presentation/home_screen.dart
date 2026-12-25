@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/env.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/brand_text.dart';
 import '../../catalogue/data/catalogue_repository.dart';
+import '../../onboarding/data/onboarding_repository.dart';
 import '../../orders/data/orders_repository.dart';
 import '../../pickup/data/pickup_repository.dart';
 import '../../subscriptions/data/subscriptions_repository.dart';
@@ -45,6 +47,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final categories = ref.watch(categoriesProvider);
+    final tagline = ref.watch(appConfigProvider)?.tagline ?? '';
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
@@ -102,7 +105,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     const OrderAgainCard(),
                     const HowItWorks(),
                     const SizedBox(height: 28),
-                    Center(child: Image.asset('assets/images/logo_full.png', width: 190, semanticLabel: '${Env.appName}: Dry Cleaning, Wash, Laundry, Iron')),
+                    Center(child: Image.asset('assets/images/logo_wordmark.png', width: 130, semanticLabel: Env.appName)),
+                    if (tagline.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(32, 8, 32, 0),
+                        child: Text(tagline, textAlign: TextAlign.center, style: Theme.of(context).textTheme.branded.bodySmall?.copyWith(color: AppColors.textMuted)),
+                      ),
                   ],
                 ),
               ),

@@ -110,7 +110,7 @@ class AccountScreen extends ConsumerWidget {
                   icon: Icons.local_laundry_service_outlined,
                   value: ongoing == null ? '—' : '$ongoing',
                   label: 'In progress',
-                  onTap: () => _go(context, ref, '/orders'),
+                  onTap: () => context.go(Routes.orders),
                 ),
               ),
               const SizedBox(width: 10),
@@ -127,7 +127,7 @@ class AccountScreen extends ConsumerWidget {
             AppCard(
               padding: EdgeInsets.zero,
               child: Column(children: [
-                _MenuRow(icon: Icons.receipt_long_outlined, title: 'My orders', subtitle: 'Track, cancel or reorder', onTap: () => _go(context, ref, '/orders')),
+                _MenuRow(icon: Icons.receipt_long_outlined, title: 'My orders', subtitle: 'Track, cancel or reorder', onTap: () => context.go(Routes.orders)),
                 const _RowDivider(),
                 _MenuRow(
                   icon: Icons.account_balance_wallet_outlined,

@@ -16,6 +16,7 @@ import '../../checkout/data/online_payment.dart';
 import '../../onboarding/data/onboarding_repository.dart';
 import '../../pickup/data/pickup_repository.dart';
 import '../../wallet/data/wallet_repository.dart';
+import '../../catalogue/presentation/item_visual.dart';
 import '../data/orders_repository.dart';
 import '../../../core/theme/brand_text.dart';
 
@@ -477,12 +478,7 @@ class _ItemsCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(10)),
-                child: const Icon(Icons.checkroom_outlined, color: AppColors.secondary, size: 22),
-              ),
+              ItemVisual(name: l.name, size: 48),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

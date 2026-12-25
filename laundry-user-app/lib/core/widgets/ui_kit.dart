@@ -7,7 +7,7 @@ import '../theme/brand_text.dart';
 
 /// Shared building blocks for the account screens (wallet, orders, subscriptions, help), so they look alike.
 
-/// White rounded card with a hairline border; tappable when [onTap] is set.
+/// White rounded card on a soft shadow; tappable when [onTap] is set.
 class AppCard extends StatelessWidget {
   const AppCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.margin, this.color});
 
@@ -21,11 +21,17 @@ class AppCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: margin ?? EdgeInsets.zero,
-      child: Material(
-        color: color ?? AppColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: AppColors.border)),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [BoxShadow(color: AppColors.secondary.withValues(alpha: 0.06), blurRadius: 18, offset: const Offset(0, 6))],
+        ),
+        child: Material(
+          color: color ?? AppColors.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFFEDF1F7))),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+        ),
       ),
     );
   }

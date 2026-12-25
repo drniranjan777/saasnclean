@@ -83,9 +83,10 @@ lib/
 ```
 
 ## Notes
-- Colours come from The Laundry Store logo (see `AppColors`; the owner app has the same palette): blue `#0B44A8` for buttons and links, navy `#0A1C56` for headings, orange `#FF6000` / `#D94F00` for the main call to action and badges, sky `#00B4FA` for decoration. Small orange text uses the darker `accentText`. Screen layouts follow `/Screens`. The font is Montserrat via `google_fonts`, pinned to 8.2.1 because 9.x needs the new `material_ui` package. Bundle the font files before release so the first launch works offline.
-- Logo files are in `assets/images/`: `logo_full.png` (with the tagline, used on the splash), `logo_wordmark.png` (app bar) and `logo_mark.png` (the orange washing machine).
-- The splash shows the logo and a progress bar (about 1.8 s), then opens the app once loading has finished too.
+- Colours come from The Laundry Store logo (see `AppColors`; the owner app has the same palette): blue `#0B44A8` for buttons and links, navy `#0A1C56` for headings, orange `#FF6000` / `#D94F00` for the main call to action and badges, sky `#00B4FA` for decoration. Small orange text uses the darker `accentText`. Screen layouts follow `/Screens`. The font is Montserrat via `google_fonts`, pinned to 8.2.1 because 9.x needs the new `material_ui` package. Its files are in `assets/fonts/` and nothing is downloaded, so a new weight needs its file there.
+- Logo files are in `assets/images/`: `logo_full.png` (with the tagline; not shown in the app now), `logo_wordmark.png` (splash, foot of Home) and `logo_mark.png` (the orange washing machine).
+- The splash is a washing machine's door whose ring fills (about 2.2 s) while the app loads. The line under the logo is the store's `APP_TAGLINE`, from its server's `.env`. It starts exactly like the phone's own launch screen (`launch_background.xml`; Android 12+: `values-v31/styles.xml`), so keep the two alike.
+- Items without a photo show a picture from `assets/garments/` when their name fits one (`garmentPicture` in `item_visual.dart`), else an icon.
 - The chosen pin code is stored on the device. The backend's `POST /location/save` isn't used because it has a bug (see PLAN.md, B8).
 - Firebase (push, Crashlytics) needs the client's Firebase project. It's planned for Phase 4.
 - UPI / Card uses `razorpay_flutter` and only works on Android and iOS; on web it's disabled. Release builds need Razorpay's ProGuard rules (see the razorpay_flutter README), and the dev Razorpay keys are currently rejected (PLAN.md B13).

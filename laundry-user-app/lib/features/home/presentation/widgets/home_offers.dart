@@ -116,14 +116,14 @@ class _Ticket extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
-                width: 84,
+                width: 92,
                 padding: const EdgeInsets.all(8),
                 alignment: Alignment.center,
-                color: AppColors.accentTint,
+                decoration: const BoxDecoration(gradient: LinearGradient(colors: [AppColors.accentFrom, AppColors.accentTo], begin: Alignment.topLeft, end: Alignment.bottomRight)),
                 child: Text(
                   promo.headline.replaceFirst(' ', '\n'),
                   textAlign: TextAlign.center,
-                  style: text.titleMedium?.copyWith(color: AppColors.accentText, fontWeight: FontWeight.w800, height: 1.15),
+                  style: text.titleMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800, height: 1.15),
                 ),
               ),
               Expanded(

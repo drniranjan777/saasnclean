@@ -8,6 +8,7 @@ import '../../../core/utils/format.dart';
 /// GET /onboarding/app-config: force update, maintenance mode and support contacts.
 class AppConfig {
   const AppConfig({
+    this.tagline = '',
     this.minimumAppVersion = '1.0.0',
     this.forceUpdate = false,
     this.maintenanceMode = false,
@@ -23,6 +24,8 @@ class AppConfig {
     this.regions = const [],
   });
 
+  /// The store's own line under its name (APP_TAGLINE on its server)
+  final String tagline;
   final String minimumAppVersion;
   final bool forceUpdate;
   final bool maintenanceMode;
@@ -42,6 +45,7 @@ class AppConfig {
   final List<String> regions;
 
   factory AppConfig.fromJson(Map<String, dynamic> json) => AppConfig(
+        tagline: (json['tagline'] as String? ?? '').trim(),
         minimumAppVersion: json['minimumAppVersion'] as String? ?? '1.0.0',
         forceUpdate: json['forceUpdate'] as bool? ?? false,
         maintenanceMode: json['maintenanceMode'] as bool? ?? false,

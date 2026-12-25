@@ -14,7 +14,8 @@ import '../../../../core/theme/brand_text.dart';
 /// Top of the header gradient; also fills the status bar area above it.
 const homeHeaderTop = AppColors.headerTop;
 
-/// Blue header: logo, help and avatar; the greeting; where we deliver; and the search field floating on its edge.
+/// The top of Home in the client's colours: its mark and where we deliver, help and the account; the greeting beside fresh
+/// clothes; and the search field floating on the edge.
 class HomeHeader extends ConsumerWidget {
   const HomeHeader({super.key});
 
@@ -32,53 +33,55 @@ class HomeHeader extends ConsumerWidget {
           margin: const EdgeInsets.only(bottom: 28),
           clipBehavior: Clip.antiAlias,
           decoration: const BoxDecoration(
-            gradient: LinearGradient(colors: [homeHeaderTop, AppColors.primary, AppColors.blue], begin: Alignment.topCenter, end: Alignment.bottomCenter),
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+            gradient: LinearGradient(colors: [homeHeaderTop, AppColors.primary, AppColors.blue], begin: Alignment.topLeft, end: Alignment.bottomRight),
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(34)),
           ),
           child: Stack(
             children: [
               const Positioned.fill(child: CustomPaint(painter: _Bubbles())),
+              const Positioned(right: 4, bottom: 34, child: _Clothes()),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 48),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 58),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        // The logo has blue letters, so it sits on white
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Container(
-                              height: 52,
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-                              child: Image.asset('assets/images/logo_wordmark.png', fit: BoxFit.contain, semanticLabel: Env.appName),
-                            ),
-                          ),
+                        // The mark may have any colours, so it sits on white
+                        Container(
+                          width: 46,
+                          height: 46,
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15)),
+                          child: Image.asset('assets/images/logo_mark.png', fit: BoxFit.contain, semanticLabel: Env.appName),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 4),
+                        const Expanded(child: _DeliveringTo()),
+                        const SizedBox(width: 8),
                         IconButton(
                           tooltip: 'Help',
                           style: IconButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.16), foregroundColor: Colors.white, fixedSize: const Size(44, 44)),
                           onPressed: () => context.push('/help'),
                           icon: const Icon(Icons.support_agent_rounded, size: 24),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 8),
                         const BrandAvatar(size: 44),
                       ],
                     ),
-                    const SizedBox(height: 18),
-                    Text(
-                      name.isEmpty ? greeting : '$greeting, $name',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800, height: 1.2),
+                    const SizedBox(height: 24),
+                    FractionallySizedBox(
+                      widthFactor: 0.64,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(name.isEmpty ? greeting : '$greeting,', maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleSmall?.copyWith(color: Colors.white.withValues(alpha: 0.92), fontWeight: FontWeight.w600)),
+                          if (name.isNotEmpty)
+                            Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.headlineMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800, height: 1.25)),
+                          const SizedBox(height: 4),
+                          Text('What can we freshen up today?', style: text.bodyMedium?.copyWith(color: Colors.white.withValues(alpha: 0.92), height: 1.35)),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 4),
-                    Text('What can we freshen up today?', style: text.bodyMedium?.copyWith(color: Colors.white.withValues(alpha: 0.88))),
-                    const SizedBox(height: 16),
-                    const _DeliveringTo(),
                   ],
                 ),
               ),
@@ -91,7 +94,29 @@ class HomeHeader extends ConsumerWidget {
   }
 }
 
-/// "Delivering to Bangalore 560034 · Change"
+/// A shirt and a dress beside the greeting
+class _Clothes extends StatelessWidget {
+  const _Clothes();
+
+  @override
+  Widget build(BuildContext context) {
+    final w = (MediaQuery.sizeOf(context).width * 0.36).clamp(100.0, 160.0);
+    Widget piece(String name, double size, double turn) => Transform.rotate(angle: turn, child: Image.asset('assets/garments/$name.webp', width: size, height: size, excludeFromSemantics: true));
+    return SizedBox(
+      width: w,
+      height: w * 0.8,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(right: 0, top: 0, child: piece('tshirt', w * 0.62, 0.16)),
+          Positioned(left: 0, bottom: 0, child: piece('shirt', w * 0.7, -0.12)),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Delivering to / Hyderabad 500039 v"
 class _DeliveringTo extends ConsumerWidget {
   const _DeliveringTo();
 
@@ -100,31 +125,29 @@ class _DeliveringTo extends ConsumerWidget {
     final text = Theme.of(context).textTheme.branded;
     final area = ref.watch(serviceAreaProvider);
     final place = area == null ? 'Choose location' : usesAreas ? area.label : [area.city ?? area.area, area.pincode].whereType<String>().where((s) => s.isNotEmpty).join(' ');
-    return Material(
-      color: Colors.white.withValues(alpha: 0.14),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Colors.white.withValues(alpha: 0.2))),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.push(Routes.location),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 9, 14, 9),
-          child: Row(
-            children: [
-              const Icon(Icons.location_on_rounded, color: Colors.white, size: 24),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return Semantics(
+      button: true,
+      hint: 'Changes the location',
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.push(Routes.location),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Delivering to', maxLines: 1, overflow: TextOverflow.ellipsis, style: text.labelSmall?.copyWith(color: Colors.white.withValues(alpha: 0.9))),
+                Row(
                   children: [
-                    Text('Delivering to', style: text.labelSmall?.copyWith(color: Colors.white.withValues(alpha: 0.85))),
-                    Text(place, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
+                    Flexible(child: Text(place, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w700))),
+                    const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: 20),
                   ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              Text(area == null ? 'Set' : 'Change', style: text.labelLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
-              const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: 20),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -138,7 +161,7 @@ class _SearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(16);
+    final radius = BorderRadius.circular(20);
     return Semantics(
       button: true,
       child: DecoratedBox(

@@ -47,6 +47,7 @@ class Routes {
   static const completeProfile = '/complete-profile';
   static const location = '/location';
   static const home = '/home';
+  static const orders = '/orders';
   static const favorites = '/favorites';
   static const cart = '/cart';
   static const account = '/account';
@@ -111,8 +112,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _, shell) => MainShell(shell: shell),
         branches: [
           StatefulShellBranch(routes: [GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: Routes.favorites, builder: (_, _) => const FavoritesScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: Routes.orders, builder: (_, _) => const OrdersScreen())]),
           StatefulShellBranch(routes: [GoRoute(path: Routes.cart, builder: (_, _) => const CartScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: Routes.favorites, builder: (_, _) => const FavoritesScreen())]),
           StatefulShellBranch(routes: [GoRoute(path: Routes.account, builder: (_, _) => const AccountScreen())]),
         ],
       ),
@@ -153,8 +155,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           return PickupBookedScreen(booked: done.booked, dayName: done.dayName);
         },
       ),
-      // Account: orders, wallet, membership, help
-      GoRoute(path: '/orders', builder: (_, _) => const OrdersScreen()),
+      // One order; wallet, membership, help
       GoRoute(path: '/orders/:id', builder: (_, state) => OrderDetailScreen(orderId: state.pathParameters['id']!)),
       GoRoute(path: '/wallet', builder: (_, _) => const WalletScreen()),
       GoRoute(

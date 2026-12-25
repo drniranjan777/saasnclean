@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later draw the launch screen themselves, with an icon 288dp wide of which they show the middle. The
+     share left free on each side keeps launch_logo at its 112dp, as on older phones and in the app's own splash. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/launch_logo"
+    android:inset="30.5%" />

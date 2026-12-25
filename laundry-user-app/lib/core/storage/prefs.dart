@@ -9,5 +9,6 @@ final sharedPrefsProvider = Provider<SharedPreferences>(
 class PrefKeys {
   PrefKeys._();
   static const onboardingSeen = 'onboarding_seen';
+  static const tagline = 'tagline';
   static const serviceArea = 'service_area';
 }

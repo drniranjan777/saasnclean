@@ -71,7 +71,45 @@ String? iconKeyForName(String name) {
 IconData iconFor({String? icon, String? name, String? categoryIcon}) =>
     _iconsByKey[icon] ?? _iconsByKey[iconKeyForName(name ?? '')] ?? _iconsByKey[categoryIcon] ?? Icons.checkroom;
 
-/// Item picture: its image if it has one, else its icon on a soft blue tile (as in the admin POS).
+// Names with a garment's word in them that look like something else (same rules as the owner app's garment_picture.dart)
+final _notGarment = RegExp(r'petticoat|pant(y|ies)\b|under ?shirt|night|dressing gown|(track|swim|jump|wet|salwar|punjabi|patiala|ladies) ?-?suit|(denim|jeans?) ?jacket|bed ?skirt|pillow|cushion|material|unstitched|fabric', caseSensitive: false);
+final _garments = [
+  for (final (pattern, picture) in const [
+    (r'blazer|tuxedo|\bcoat\s*(&|\+|and|-)?\s*pants?\b|\bsuits?\b', 'blazer'),
+    (r'\bshorts\b|bermuda|half ?pants?\b', 'shorts'),
+    (r'\bt-?shirt|\btee\b|polo', 'tshirt'),
+    ('kurta|kurti', 'kurta'),
+    ('shirt', 'shirt'),
+    ('jean|denim', 'jeans'),
+    (r'pants?\b|trouser|chino', 'pants'),
+    ('skirt', 'skirt'),
+    ('dress|gown|frock', 'dress'),
+    (r'saree|\bsari\b', 'saree'),
+    ('jacket|windcheater|parka', 'jacket'),
+    ('knit|sweater|cardigan|pullover|jumper', 'sweater'),
+    ('bed|sheet', 'bedsheet'),
+    ('curtain|drape', 'curtain'),
+    ('towel', 'towel'),
+  ])
+    (RegExp(pattern, caseSensitive: false), picture),
+];
+
+// For a name that says nothing ("Garment"), the icon chosen in the panel
+const _garmentByIcon = {
+  'shirt': 'shirt', 'tshirt': 'tshirt', 'polo': 'tshirt', 'kurta': 'kurta', 'trousers': 'pants', 'jeans': 'jeans', 'shorts': 'shorts', 'skirt': 'skirt', 'dress': 'dress',
+  'gown': 'dress', 'frock': 'dress', 'saree': 'saree', 'jacket': 'jacket', 'suit': 'blazer', 'coat': 'blazer', 'sweater': 'sweater', 'bed': 'bedsheet', 'double-bed': 'bedsheet',
+  'single-bed': 'bedsheet', 'curtain': 'curtain', 'door-curtain': 'curtain', 'towel': 'towel',
+};
+
+/// The picture in assets/garments that fits, or null
+String? garmentPicture({String? name, String? icon}) {
+  final n = name ?? '';
+  if (_notGarment.hasMatch(n)) return null;
+  final found = _garments.where((g) => g.$1.hasMatch(n)).firstOrNull?.$2 ?? (iconKeyForName(n) == null ? _garmentByIcon[icon] : null);
+  return found == null ? null : 'assets/garments/$found.webp';
+}
+
+/// Item picture: its own photo if it has one, else a picture of that garment, else its icon; the last two on a soft tile.
 class ItemVisual extends StatelessWidget {
   const ItemVisual({super.key, this.imageUrl, this.icon, this.name, this.categoryIcon, this.size = 64});
 
@@ -90,7 +128,10 @@ class ItemVisual extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(color: AppColors.primaryTint, borderRadius: radius),
       alignment: Alignment.center,
-      child: Icon(iconFor(icon: icon, name: name, categoryIcon: categoryIcon), size: size * 0.5, color: AppColors.primary),
+      child: switch (garmentPicture(name: name, icon: icon)) {
+        final picture? => Image.asset(picture, width: size * 0.84, height: size * 0.84, fit: BoxFit.contain, excludeFromSemantics: true),
+        null => Icon(iconFor(icon: icon, name: name, categoryIcon: categoryIcon), size: size * 0.5, color: AppColors.primary),
+      },
     );
     if (url == null) return fallback;
     return ClipRRect(
