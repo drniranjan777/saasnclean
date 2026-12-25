@@ -13,8 +13,6 @@ const fromPaise = (paise) => Math.round(paise) / 100;
 /** Rupee amount rounded to 2 decimals (via paise) */
 const rupees = (value) => fromPaise(toPaise(value));
 
-const sumPaise = (values) => values.reduce((total, v) => total + toPaise(v), 0);
-
 /** A valid money input: a finite number from 0 to max (rupees) */
 const isAmount = (value, max = 1000000) => {
   if (value === '' || value === null || value === undefined || typeof value === 'boolean') return false;
@@ -48,4 +46,4 @@ const roundToRupee = (paise) => {
   return { total, roundOff: total - paise };
 };
 
-module.exports = { toPaise, fromPaise, rupees, sumPaise, isAmount, gstOn, roundToRupee };
+module.exports = { toPaise, fromPaise, rupees, isAmount, gstOn, roundToRupee };

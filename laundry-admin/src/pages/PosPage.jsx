@@ -56,7 +56,7 @@ function StorePicker() {
 function Counter({ storeId }) {
   const { role } = useLocations();
   const catalogue = useCatalogue(storeId);
-  const { services, config, priceFor, itemById, reload } = catalogue;
+  const { services, config, priceFor, reload } = catalogue;
   const [picked, setPicked] = useState(null);
   const service = services.find(s => s.id === picked) || services.find(s => s.isDefault) || services[0] || null;
   const serviceId = service?.id || null;

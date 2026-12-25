@@ -19,13 +19,11 @@ const generateOrderNumber = async (transaction) => {
  */
 const canChangeStatus = (from, to) => from === to || (ORDER_STATUS_TRANSITIONS[from] || []).includes(to);
 
-const paginate = (page = 1, limit = 10) => {
-  const offset = (parseInt(page) - 1) * parseInt(limit);
-  return { offset, limit: parseInt(limit) };
-};
-
-const formatCurrency = (amount) => {
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount);
+/** ?page= and ?limit= as numbers the database takes, whatever was sent */
+const paging = (query, normal = 20) => {
+  const page = Math.min(Math.max(parseInt(query.page, 10) || 1, 1), 1000000);
+  const limit = Math.min(Math.max(parseInt(query.limit, 10) || normal, 1), 1000);
+  return { page, limit, offset: (page - 1) * limit };
 };
 
 /**
@@ -48,4 +46,4 @@ const cashDue = (booking) => {
   return Math.max(0, Math.round((Number(booking.total) - paid) * 100) / 100);
 };
 
-module.exports = { generateOrderNumber, canChangeStatus, paginate, formatCurrency, cashDue };
+module.exports = { generateOrderNumber, canChangeStatus, paging, cashDue };

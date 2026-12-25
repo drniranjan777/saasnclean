@@ -1,5 +1,5 @@
 const { PromoCode, UserPromoCode } = require('../models/promocode.model');
-const { sendSuccess, sendError } = require('../utils/response');
+const { sendSuccess } = require('../utils/response');
 const { Op } = require('sequelize');
 
 /**

@@ -1,12 +1,10 @@
-const { Op } = require('sequelize');
-const crypto = require('crypto');
 const { sequelize } = require('../config/db');
 const { Item, Category } = require('../models/category.model');
 const { BookingItem } = require('../models/booking.model');
 const { Service, ServiceItemPrice, BookingGarment, InvoiceSettings } = require('../models/billing.model');
 const { Location } = require('../models/location.model');
 const { sendSuccess, sendError } = require('../utils/response');
-const { isUuid, scopedLocationId } = require('../utils/location-scope');
+const { isUuid } = require('../utils/location-scope');
 const { isBranchRole } = require('../utils/roles');
 const { audit } = require('../services/audit.service');
 const { saveDataUrlImage } = require('../services/upload.service');

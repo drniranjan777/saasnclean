@@ -1,6 +1,7 @@
 const User = require('../models/user.model');
 const { Wallet, WalletTransaction } = require('../models/wallet.model');
 const { sendSuccess, sendError } = require('../utils/response');
+const { paging } = require('../utils/helpers');
 const { sequelize } = require('../config/db');
 const { Op } = require('sequelize');
 
@@ -151,8 +152,7 @@ const creditBulk = async (req, res, next) => {
  */
 const getCreditHistory = async (req, res, next) => {
   try {
-    const { page = 1, limit = 20 } = req.query;
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const { page, limit, offset } = paging(req.query);
 
     const { rows, count } = await WalletTransaction.findAndCountAll({
       where: { referenceType: 'admin_credit' },
@@ -162,7 +162,7 @@ const getCreditHistory = async (req, res, next) => {
         attributes: [],
       }],
       order: [['created_at', 'DESC']],
-      limit: parseInt(limit),
+      limit,
       offset,
       raw: true,
     });
@@ -185,8 +185,8 @@ const getCreditHistory = async (req, res, next) => {
     return sendSuccess(res, 200, 'Credit history fetched', {
       transactions: transactionsWithUsers,
       total: count,
-      page: parseInt(page),
-      totalPages: Math.ceil(count / parseInt(limit)),
+      page,
+      totalPages: Math.ceil(count / limit),
     });
   } catch (error) {
     next(error);

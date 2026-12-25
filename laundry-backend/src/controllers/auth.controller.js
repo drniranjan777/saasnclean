@@ -1,5 +1,5 @@
 const authService = require('../services/auth.service');
-const { sendSuccess, sendError } = require('../utils/response');
+const { sendSuccess } = require('../utils/response');
 
 /**
  * POST /api/v1/auth/send-otp

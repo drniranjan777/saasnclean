@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { HiOutlineCalendar, HiOutlineChevronDown, HiOutlineFilter } from 'react-icons/hi';
-import { BOOKING_LABELS, METHOD_LABELS, datePresets, istDay, rangeLabel, validDay } from './helpers';
+import { HiOutlineCalendar, HiOutlineChevronDown } from 'react-icons/hi';
+import { datePresets, istDay, rangeLabel, validDay } from './helpers';
 
 /**
  * A button that opens a panel under it (lined up with its left or right edge, but always kept on the screen,
@@ -111,54 +111,5 @@ export function SelectFilter({ label, value, options, onChange, allLabel = 'All'
         {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     </label>
-  );
-}
-
-/** Payment method, delivery partner and booking type */
-export function MoreFilters({ method, driver, booking, drivers, driversState = 'ok', onChange, onClear }) {
-  const n = [method, driver, booking].filter(Boolean).length;
-  const select = 'mt-0.5 w-full px-2.5 py-2 border rounded-lg text-sm text-gray-700 bg-white';
-  return (
-    <Popover
-      align="right"
-      panelClass="w-72"
-      button={({ open, toggle }) => (
-        <button type="button" onClick={toggle} aria-expanded={open} aria-haspopup="dialog" className={`${pill} ${n ? 'border-primary text-secondary bg-primary/5' : ''}`}>
-          <HiOutlineFilter className="w-4 h-4 text-gray-500" />
-          <span>More filters</span>
-          {n > 0 && <span className="px-1.5 min-w-[1.25rem] text-center rounded-full bg-primary text-white text-xs">{n}</span>}
-          <HiOutlineChevronDown className="w-4 h-4 text-gray-400" />
-        </button>
-      )}
-    >
-      {(close) => (
-        <div className="space-y-3">
-          <label className="block text-xs text-gray-500">Paid by
-            <select value={method} onChange={(e) => onChange('method', e.target.value)} className={select}>
-              <option value="">Any method</option>
-              {Object.entries(METHOD_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-          </label>
-          <label className="block text-xs text-gray-500">Delivery partner
-            <select value={driver} onChange={(e) => onChange('driver', e.target.value)} className={select}>
-              <option value="">All partners</option>
-              <option value="none">No partner yet</option>
-              {drivers.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-              {driver && driver !== 'none' && !drivers.some(d => d.id === driver) && <option value={driver}>{driversState === 'ok' ? 'Partner not at this store or inactive' : 'Loading partners…'}</option>}
-            </select>
-          </label>
-          <label className="block text-xs text-gray-500">Booking
-            <select value={booking} onChange={(e) => onChange('booking', e.target.value)} className={select}>
-              <option value="">All bookings</option>
-              {Object.entries(BOOKING_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-          </label>
-          <div className="flex justify-between pt-1">
-            <button type="button" disabled={!n} onClick={onClear} className="text-sm text-gray-500 hover:text-gray-700 disabled:opacity-40">Clear</button>
-            <button type="button" onClick={close} className="px-3 py-1.5 rounded-lg text-sm font-medium bg-secondary text-white hover:bg-secondary-dark">Done</button>
-          </div>
-        </div>
-      )}
-    </Popover>
   );
 }

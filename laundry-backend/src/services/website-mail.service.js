@@ -1,4 +1,3 @@
-const nodemailer = require('nodemailer');
 const env = require('../config/env');
 const logger = require('../utils/logger');
 
@@ -28,7 +27,7 @@ const sendByApi = async ({ to, subject, text, html }) => {
 const send = async (message) => {
   if (apiKey()) return sendByApi(message);
   const port = Number(process.env.SMTP_PORT) || 587;
-  transport = transport || nodemailer.createTransport({
+  transport = transport || require('nodemailer').createTransport({
     host: process.env.SMTP_HOST, port, secure: port === 465, auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000,
   });
   return transport.sendMail({ from: process.env.SMTP_FROM || process.env.SMTP_USER, ...message });

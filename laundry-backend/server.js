@@ -43,6 +43,15 @@ const startServer = async () => {
       }
       process.exit(1);
     });
+
+    // A restart or an update: finish the requests being answered (a payment, say), then stop
+    const stop = () => {
+      server.close(() => process.exit(0));
+      server.closeIdleConnections();
+      setTimeout(() => process.exit(0), 10000).unref();
+    };
+    process.once('SIGTERM', stop);
+    process.once('SIGINT', stop);
   } catch (error) {
     console.error('Failed to start server:', error.message);
     process.exit(1);

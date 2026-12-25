@@ -3,8 +3,7 @@ const router = express.Router();
 const walletController = require('../controllers/wallet.controller');
 const { authenticate } = require('../middlewares/auth.middleware');
 const { storeOpen } = require('../middlewares/store-open.middleware');
-const { authorize } = require('../middlewares/role.middleware');
-const { body, query } = require('express-validator');
+const { body } = require('express-validator');
 const { validate } = require('../middlewares/validation.middleware');
 
 router.use(authenticate);

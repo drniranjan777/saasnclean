@@ -1,6 +1,5 @@
 const { TIME_ZONE } = require('../config/store-time');
 const { Booking, BookingItem } = require('../models/booking.model');
-const { Item } = require('../models/category.model');
 const User = require('../models/user.model');
 const { Location } = require('../models/location.model');
 const { nextInvoiceNumber } = require('../services/location.service');
@@ -8,7 +7,7 @@ const { startOfIndiaDay } = require('../utils/booking-filters');
 const { isUuid, scopedLocationId, locationFilter, canAccessLocation } = require('../utils/location-scope');
 const { sendSuccess, sendError } = require('../utils/response');
 const { sequelize } = require('../config/db');
-const { generateOrderNumber } = require('../utils/helpers');
+const { generateOrderNumber, paging } = require('../utils/helpers');
 const { Op } = require('sequelize');
 const crypto = require('crypto');
 const GstSettings = require('../models/gst-settings.model');
@@ -300,8 +299,8 @@ const createOfflineOrder = async (req, res, next) => {
  */
 const getOfflineOrders = async (req, res, next) => {
   try {
-    const { page = 1, limit = 20, status, search } = req.query;
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const { status, search } = req.query;
+    const { page, limit, offset } = paging(req.query);
 
     const where = { orderType: 'offline', ...locationFilter(req) };
     if (status) where.status = status;
@@ -318,15 +317,15 @@ const getOfflineOrders = async (req, res, next) => {
       where,
       include: [{ model: BookingItem, as: 'items' }],
       order: [['created_at', 'DESC']],
-      limit: parseInt(limit),
+      limit,
       offset,
     });
 
     return sendSuccess(res, 200, 'Offline orders fetched', {
       orders: rows,
       total: count,
-      page: parseInt(page),
-      totalPages: Math.ceil(count / parseInt(limit)),
+      page,
+      totalPages: Math.ceil(count / limit),
     });
   } catch (error) {
     next(error);

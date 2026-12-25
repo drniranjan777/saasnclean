@@ -1,5 +1,6 @@
 const { Category, SubCategory, Item } = require('../models/category.model');
 const { sendSuccess, sendError } = require('../utils/response');
+const { paging } = require('../utils/helpers');
 const { Op } = require('sequelize');
 const { resolveCatalogueLocationId, getUnavailableItemIds, applyLocationPrices } = require('../services/location.service');
 
@@ -34,8 +35,8 @@ const getCategories = async (req, res, next) => {
 const getItems = async (req, res, next) => {
   try {
     const { categoryId } = req.params;
-    const { subCategoryId, search, page = 1, limit = 20, sort } = req.query;
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const { subCategoryId, search, sort } = req.query;
+    const { page, limit, offset } = paging(req.query);
 
     const locationId = await resolveCatalogueLocationId(req);
     const where = { categoryId, isActive: true };
@@ -60,7 +61,7 @@ const getItems = async (req, res, next) => {
     const { rows, count } = await Item.findAndCountAll({
       where,
       order,
-      limit: parseInt(limit),
+      limit,
       offset,
       include: [
         { model: SubCategory, as: 'subCategory', attributes: ['id', 'name'] },
@@ -71,8 +72,8 @@ const getItems = async (req, res, next) => {
       locationId,
       items: await applyLocationPrices(rows, locationId),
       total: count,
-      page: parseInt(page),
-      totalPages: Math.ceil(count / parseInt(limit)),
+      page,
+      totalPages: Math.ceil(count / limit),
     });
   } catch (error) {
     next(error);
@@ -109,10 +110,10 @@ const getItemById = async (req, res, next) => {
  */
 const searchItems = async (req, res, next) => {
   try {
-    const { q, page = 1, limit = 20 } = req.query;
+    const { q } = req.query;
     if (!q) return sendError(res, 400, 'Search query is required');
 
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const { page, limit, offset } = paging(req.query);
 
     const locationId = await resolveCatalogueLocationId(req);
     const where = {
@@ -131,7 +132,7 @@ const searchItems = async (req, res, next) => {
         { model: Category, as: 'category', attributes: ['id', 'name'] },
         { model: SubCategory, as: 'subCategory', attributes: ['id', 'name'] },
       ],
-      limit: parseInt(limit),
+      limit,
       offset,
       order: [['avgRating', 'DESC']],
     });
@@ -140,8 +141,8 @@ const searchItems = async (req, res, next) => {
       locationId,
       items: await applyLocationPrices(rows, locationId),
       total: count,
-      page: parseInt(page),
-      totalPages: Math.ceil(count / parseInt(limit)),
+      page,
+      totalPages: Math.ceil(count / limit),
     });
   } catch (error) {
     next(error);

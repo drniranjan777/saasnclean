@@ -14,7 +14,6 @@ export default function Dashboard() {
   const { site } = usePage(); const nav = useNavigate(); const navRef = useRef(nav); navRef.current = nav; const navigate = useCallback((...a) => navRef.current(...a), []);
   const [opening, setOpening] = useState(false); const [me, setMe] = useState(null); const [work, setWork] = useState(null); const [tab, setTab] = useState('orders'); const [toast, setToast] = useState(null); const [failed, setFailed] = useState('');
   const lang = me?.language === 'ar' ? 'ar' : 'en'; const d = D[lang]; const home = me?.country === 'AE' ? (lang === 'ar' ? 'uae-ar' : 'uae') : 'global';
-  const paths = { global: '/login', uae: '/uae/login', 'uae-ar': '/uae/ar/login' };
   const title = useRef(null); const saving = useRef({ timer: 0, busy: false, next: null }); const clock = useRef(0);
 
   const say = useCallback((text, bad) => { setToast({ text, bad }); clearTimeout(clock.current); clock.current = setTimeout(() => setToast(null), 3500); }, []);

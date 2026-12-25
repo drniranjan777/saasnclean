@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const locationController = require('../controllers/location.controller');
 const { authenticate } = require('../middlewares/auth.middleware');
-const { body, query } = require('express-validator');
+const { body } = require('express-validator');
 const { validate } = require('../middlewares/validation.middleware');
 const { REGIONS } = require('../config/store-country');
 

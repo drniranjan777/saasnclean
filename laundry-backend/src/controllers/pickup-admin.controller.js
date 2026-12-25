@@ -571,7 +571,7 @@ const billBooking = async (req, res, next) => {
   const lines = Array.isArray(req.body?.items) ? req.body.items : null;
   if (!lines || lines.length === 0) return sendError(res, 422, 'Add at least one item');
   for (const l of lines) {
-    if (!Number.isInteger(Number(l.quantity)) || Number(l.quantity) < 1 || Number(l.quantity) > 1000) return sendError(res, 422, 'Each item needs a quantity from 1 to 1000');
+    if (!l || !Number.isInteger(Number(l.quantity)) || Number(l.quantity) < 1 || Number(l.quantity) > 1000) return sendError(res, 422, 'Each item needs a quantity from 1 to 1000');
     if (l.itemId && !isUuid(l.itemId)) return sendError(res, 422, 'Invalid item');
     if (!l.itemId && (!text(l.name) || !(Number(l.price) >= 0))) return sendError(res, 422, 'Custom items need a name and a price');
     if (l.price !== undefined && l.price !== null && l.price !== '' && !(Number(l.price) >= 0 && Number(l.price) <= 100000)) return sendError(res, 422, 'Prices must be from 0 to 100000');

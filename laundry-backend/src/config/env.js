@@ -43,9 +43,6 @@ module.exports = {
   PAYMENT_KEY: process.env.PAYMENT_KEY || '',
   PAYMENT_SECRET: process.env.PAYMENT_SECRET || '',
 
-  // Firebase
-  FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID || '',
-
   // SMS
   SMS_API_KEY: process.env.SMS_API_KEY || '',
   SMS_SENDER_ID: process.env.SMS_SENDER_ID || '',

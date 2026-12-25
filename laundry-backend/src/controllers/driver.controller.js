@@ -49,7 +49,7 @@ const accountConflict = async ({ phone, email, exceptId }) => {
  */
 const createDeliveryBoy = async (req, res, next) => {
   try {
-    const { name, password, vehicleType, locationId } = req.body;
+    const { name, password, locationId } = req.body;
     const phone = authService.normalisePhone(req.body.phone);
     const email = cleanEmail(req.body.email);
     if (!name || !req.body.phone) {

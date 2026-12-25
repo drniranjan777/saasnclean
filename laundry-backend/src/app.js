@@ -1,3 +1,5 @@
+// Before the routes: an error in any of them must not stop the server
+require('./utils/async-routes');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');

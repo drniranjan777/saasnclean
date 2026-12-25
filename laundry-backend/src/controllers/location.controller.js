@@ -1,4 +1,4 @@
-const { sendSuccess, sendError } = require('../utils/response');
+const { sendSuccess } = require('../utils/response');
 const ServiceablePincode = require('../models/serviceable-pincode.model');
 const { findLocationByPincode } = require('../services/location.service');
 const { Op } = require('sequelize');

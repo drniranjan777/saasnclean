@@ -4,30 +4,6 @@ import { rupees, timeLabel } from '../../utils/orderStatus';
 import { businessName } from '../../api/company';
 import { can, canMove } from '../../utils/roles';
 
-/**
- * Status tabs: each groups the backend statuses it covers (the API takes a comma-separated list).
- * New and Accepted are "stages" the server works out, because a confirmed order belongs to either:
- * - New: app orders without a pickup yet (confirmed: paid, cash, wallet or bulk pickup; pending: online payment not
- *   done, which the store follows up)
- * - Accepted: pickup scheduled or picked up, and store (POS) orders, which are accepted at the counter
- * `statuses` lists what the tab can hold (its Status filter); `stage` is what the list and counts ask for.
- */
-export const TABS = [
-  { key: 'all', label: 'All', statuses: [] },
-  { key: 'new', label: 'New', stage: 'new', statuses: ['pending', 'confirmed'], chip: 'bg-yellow-100 text-yellow-700' },
-  { key: 'accepted', label: 'Accepted', stage: 'accepted', statuses: ['confirmed', 'pickup_scheduled', 'picked_up'], chip: 'bg-blue-100 text-blue-700' },
-  { key: 'in_process', label: 'In Process', statuses: ['in_process'], chip: 'bg-sky-100 text-sky-700' },
-  { key: 'ready', label: 'Ready', statuses: ['ready', 'ready_for_pickup'], chip: 'bg-teal-100 text-teal-700' },
-  { key: 'out_for_delivery', label: 'Out for Delivery', statuses: ['out_for_delivery'], chip: 'bg-orange-100 text-orange-700' },
-  { key: 'completed', label: 'Completed', statuses: ['delivered', 'collected'], chip: 'bg-green-100 text-green-700' },
-  { key: 'cancelled', label: 'Cancelled', statuses: ['cancelled'], chip: 'bg-red-100 text-red-700' },
-];
-export const tabOf = (key) => TABS.find(t => t.key === key) || TABS[0];
-/** The tab a single status belongs to (for links such as /orders?status=ready); confirmed is in two tabs, so All */
-export const tabForStatus = (status) => {
-  const tabs = TABS.filter(t => t.statuses.includes(status));
-  return tabs.length === 1 ? tabs[0].key : 'all';
-};
 /** Is this order in the New stage (same rule as the server)? */
 export const isNewOrder = (b) => b.status === 'pending' || (b.status === 'confirmed' && b.orderType !== 'offline');
 /** A bulk pickup whose garments haven't been priced yet (its total is 0 until billed) */
@@ -35,7 +11,6 @@ export const isUnbilled = (b) => b.bookingType === 'bulk_pickup' && !(Number(b.t
 
 export const PAYMENT_LABELS = { paid: 'Paid', pending: 'Payment pending', failed: 'Payment failed', refunded: 'Refunded' };
 export const METHOD_LABELS = { cod: 'Cash', upi: 'UPI', card: 'Card', wallet: 'Wallet' };
-export const BOOKING_LABELS = { standard: 'App & store orders', bulk_pickup: 'Bulk pickups' };
 
 // ---- Dates (the API reads order dates in India time) ----
 const IST = 'Asia/Kolkata';

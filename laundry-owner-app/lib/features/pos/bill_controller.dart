@@ -122,8 +122,6 @@ class BillController extends Notifier<Bill> {
     _set(state.copyWith(garments: [for (final g in state.garments) if (g.key != gone.key) g]));
   }
 
-  void removeKind(String kind) => edit((b) => b.copyWith(garments: [for (final g in b.garments) if (g.kind != kind) g]));
-
   /// Change garments that are alike: all of them, or just one
   void updateKind(String kind, Garment Function(Garment g) change, {bool onlyOne = false}) => edit((b) {
         var done = false;

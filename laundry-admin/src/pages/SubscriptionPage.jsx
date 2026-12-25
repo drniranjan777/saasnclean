@@ -13,7 +13,7 @@ const day = (d) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString(_loc, { da
 
 /** Your subscription (owner): until when it runs, Monthly or Yearly, and what was paid. Also the lock screen's page. */
 export default function SubscriptionPage() {
-  const { sub, reload, accept } = useSubscription();
+  const { sub, accept } = useSubscription();
   const { user } = useAuth();
   const [busy, setBusy] = useState('');
   const [unconfirmed, setUnconfirmed] = useState(false); // paid, but the server has not said so yet

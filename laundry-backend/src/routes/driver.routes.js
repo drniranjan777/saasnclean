@@ -6,7 +6,7 @@ const { authorize } = require('../middlewares/role.middleware');
 const { body } = require('express-validator');
 const { validate } = require('../middlewares/validation.middleware');
 const { authValidation } = require('../validations/auth.validation');
-const { otpSendLimiter, otpPhoneLimiter, otpVerifyLimiter } = require('../middlewares/rate-limit.middleware');
+const { otpSendLimiter, otpPhoneLimiter, otpVerifyLimiter, passwordLimiters } = require('../middlewares/rate-limit.middleware');
 
 // Public - Driver app login with mobile OTP (only delivery boys created by a store; no sign-up).
 // Token refresh and logout use /auth/refresh-token and /auth/logout.
@@ -15,7 +15,7 @@ router.post('/verify-otp', otpVerifyLimiter, authValidation.verifyOtp, validate,
 router.post('/resend-otp', otpSendLimiter, otpPhoneLimiter, authValidation.sendOtp, validate, driverController.driverResendOtp);
 
 // Public - Driver login with email + password (older login, kept while the app moves to OTP)
-router.post('/login', [
+router.post('/login', passwordLimiters, [
   body('email').isEmail().withMessage('Valid email is required'),
   body('password').notEmpty().withMessage('Password is required'),
 ], validate, driverController.driverLogin);

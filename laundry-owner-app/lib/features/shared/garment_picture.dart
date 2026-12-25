@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/kit.dart';
 
@@ -65,12 +64,4 @@ IconData serviceIcon(Map<String, dynamic> s) {
   if (t.contains('stain')) return Icons.auto_fix_high_rounded;
   if (t.contains('shoe')) return Icons.ice_skating_rounded;
   return Icons.water_drop_rounded;
-}
-
-Tone serviceTone(Map<String, dynamic> s) {
-  final i = serviceIcon(s);
-  if (i == Icons.dry_cleaning_rounded) return Tone.violet;
-  if (i == Icons.iron_rounded) return Tone.orange;
-  if (i == Icons.layers_rounded) return Tone.sky;
-  return Tone.blue;
 }

@@ -224,23 +224,14 @@ Payment pending	الدفع قيد الانتظار
 The online payment is not done yet	لم يتم الدفع الإلكتروني بعد
 View all new orders	عرض كل الطلبات الجديدة
 Ring for new orders	رنين للطلبات الجديدة
-# components/OrderSearch.jsx
+# (shared)
 your store	متجرك
 all stores	كل المتاجر
-the selected store	المتجر المحدد
-Searching…	جارٍ البحث…
-Search failed. Press Enter to try on the Orders page.	فشل البحث. اضغط Enter للمحاولة في صفحة الطلبات.
-No orders match “{0}” in {1}.	لا توجد طلبات تطابق “{0}” في {1}.
 {0} order{1} found	عدد الطلبات التي تم العثور عليها: {0}
 Search orders	البحث في الطلبات
-Close search	إغلاق البحث
-Search orders: #, invoice, name or mobile	ابحث في الطلبات: #، الفاتورة، الاسم أو الجوال
 Clear search	مسح البحث
-Matching orders	الطلبات المطابقة
 Walk-in customer	زبون مباشر
 for “{0}” in	عن “{0}” في
-See all {0} matches	عرض كل النتائج ({0})
-Open in Orders	فتح في الطلبات
 # components/OrderWorkflow.jsx
 piece	قطعة
 Store order	طلب من المتجر
@@ -1579,9 +1570,6 @@ Custom	مخصص
 From	من
 To	إلى
 Apply dates	تطبيق التواريخ
-More filters	مزيد من عوامل التصفية
-Any method	أي طريقة
-No partner yet	بدون مندوب بعد
 Partner not at this store or inactive	المندوب ليس في هذا المتجر أو غير نشط
 Loading partners…	جارٍ تحميل المندوبين…
 Done	تم

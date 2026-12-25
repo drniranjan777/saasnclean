@@ -45,21 +45,6 @@ module.exports = {
     out_for_delivery: ['ready'],
   },
 
-  PAYMENT_STATUS: {
-    PENDING: 'pending',
-    PAID: 'paid',
-    FAILED: 'failed',
-    REFUNDED: 'refunded',
-  },
-
-  PICKUP_STATUS: {
-    SCHEDULED: 'scheduled',
-    ASSIGNED: 'assigned',
-    EN_ROUTE: 'en_route',
-    PICKED_UP: 'picked_up',
-    CANCELLED: 'cancelled',
-  },
-
   PAYMENT_METHODS: {
     CARD: 'card',
     UPI: 'upi',

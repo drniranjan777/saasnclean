@@ -4,7 +4,7 @@
  * Used by scripts/new-client.js.  (database/seeds is for development: it adds test customers and orders.)
  */
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
-const { v4: uuid } = require('uuid');
+const { randomUUID: uuid } = require('crypto');
 const { sequelize } = require('../src/config/db');
 const { TAX } = require('../src/config/store-country');
 

@@ -2,6 +2,7 @@ const Review = require('../models/review.model');
 const { Item } = require('../models/category.model');
 const User = require('../models/user.model');
 const { sendSuccess, sendError } = require('../utils/response');
+const { paging } = require('../utils/helpers');
 const { sequelize } = require('../config/db');
 
 /**
@@ -11,8 +12,7 @@ const { sequelize } = require('../config/db');
 const getItemReviews = async (req, res, next) => {
   try {
     const { itemId } = req.params;
-    const { page = 1, limit = 10 } = req.query;
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const { page, limit, offset } = paging(req.query, 10);
 
     const { rows, count } = await Review.findAndCountAll({
       where: { itemId, isVisible: true },
@@ -22,7 +22,7 @@ const getItemReviews = async (req, res, next) => {
         attributes: ['id', 'name', 'avatar'],
       }],
       order: [['created_at', 'DESC']],
-      limit: parseInt(limit),
+      limit,
       offset,
     });
 
@@ -43,8 +43,8 @@ const getItemReviews = async (req, res, next) => {
     return sendSuccess(res, 200, 'Reviews fetched', {
       reviews: rows,
       total: count,
-      page: parseInt(page),
-      totalPages: Math.ceil(count / parseInt(limit)),
+      page,
+      totalPages: Math.ceil(count / limit),
       ratingBreakdown: breakdown,
     });
   } catch (error) {

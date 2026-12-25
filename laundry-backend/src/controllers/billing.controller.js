@@ -10,7 +10,6 @@ const invoices = require('../services/invoice.service');
 const { listInvoices: invoiceList } = require('../services/invoice-list.service');
 const ledger = require('../services/payment-ledger.service');
 const print = require('../services/print.service');
-const { getEffectiveSettings } = require('../services/invoice-settings.service');
 const { refundToWallet } = require('./wallet.controller');
 const { toPaise, fromPaise, isAmount } = require('../utils/money');
 const { canSetGarmentStatus } = require('../utils/roles');

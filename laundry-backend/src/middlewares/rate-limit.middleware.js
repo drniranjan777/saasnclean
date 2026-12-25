@@ -40,4 +40,15 @@ const otpPhoneLimiter = rateLimit({
 });
 const otpVerifyLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, message: 'Too many attempts. Please try again later.' });
 
-module.exports = { rateLimit, otpSendLimiter, otpPhoneLimiter, otpVerifyLimiter };
+// Password sign-in: tries per address, and per account from that address (so nobody can lock an owner out from elsewhere)
+const passwordLimiters = [
+  rateLimit({ windowMs: 15 * 60 * 1000, max: 60, message: 'Too many sign-in attempts. Please try again in 15 minutes.' }),
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    keyOf: (req) => `${req.ip}|${String(req.body?.email || '').trim().toLowerCase().slice(0, 254)}`,
+    message: 'Too many sign-in attempts. Please try again in 15 minutes.',
+  }),
+];
+
+module.exports = { rateLimit, passwordLimiters, otpSendLimiter, otpPhoneLimiter, otpVerifyLimiter };

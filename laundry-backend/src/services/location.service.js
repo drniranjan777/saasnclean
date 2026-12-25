@@ -1,5 +1,5 @@
 const { sequelize } = require('../config/db');
-const { Location, LocationItemPrice, LocationTimeSlot } = require('../models/location.model');
+const { Location, LocationItemPrice } = require('../models/location.model');
 const ServiceablePincode = require('../models/serviceable-pincode.model');
 const Address = require('../models/address.model');
 const { isUuid } = require('../utils/location-scope');
@@ -68,18 +68,6 @@ const applyLocationPrices = async (items, locationId) => {
 };
 
 /**
- * Orders per day each time slot takes at a location, keyed by slot id: the location's own
- * capacity if it has one, else the slot's maxBookings (also used when locationId is null).
- */
-const getSlotCapacities = async (locationId, slots, transaction) => {
-  const rows = locationId && slots.length
-    ? await LocationTimeSlot.findAll({ where: { locationId, timeSlotId: slots.map(s => s.id) }, transaction })
-    : [];
-  const own = new Map(rows.map(r => [r.timeSlotId, r.maxBookings]));
-  return new Map(slots.map(s => [s.id, own.has(s.id) ? own.get(s.id) : s.maxBookings]));
-};
-
-/**
  * Next invoice number in a location's own series. The counter is bumped in the same
  * UPDATE that reads it, so concurrent bills can't get the same number, and a rolled-back
  * order gives its number back.
@@ -102,6 +90,5 @@ module.exports = {
   getUnavailableItemIds,
   priceAt,
   applyLocationPrices,
-  getSlotCapacities,
   nextInvoiceNumber,
 };

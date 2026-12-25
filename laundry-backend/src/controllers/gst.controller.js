@@ -50,33 +50,4 @@ const updateGstSettings = async (req, res, next) => {
 
 // Invoice numbers come from each location's own series (location.service nextInvoiceNumber)
 
-/**
- * Calculate GST for an amount (internal use)
- */
-const calculateGst = async (subtotal) => {
-  const settings = await GstSettings.findOne();
-  if (!settings || !settings.isEnabled) {
-    return { gstAmount: 0, cgst: 0, sgst: 0, totalWithGst: subtotal, gstRate: 0 };
-  }
-
-  const rate = parseFloat(settings.gstRate);
-  let gstAmount, totalWithGst;
-
-  if (settings.gstType === 'exclusive') {
-    // GST added on top of subtotal
-    gstAmount = (subtotal * rate) / 100;
-    totalWithGst = subtotal + gstAmount;
-  } else {
-    // GST already included in subtotal
-    gstAmount = subtotal - (subtotal * 100) / (100 + rate);
-    totalWithGst = subtotal;
-  }
-
-  gstAmount = Math.round(gstAmount * 100) / 100;
-  const cgst = Math.round((gstAmount / 2) * 100) / 100;
-  const sgst = Math.round((gstAmount / 2) * 100) / 100;
-
-  return { gstAmount, cgst, sgst, totalWithGst: Math.round(totalWithGst * 100) / 100, gstRate: rate };
-};
-
-module.exports = { getGstSettings, updateGstSettings, calculateGst };
+module.exports = { getGstSettings, updateGstSettings };

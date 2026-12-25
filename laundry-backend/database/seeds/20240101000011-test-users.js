@@ -1,9 +1,11 @@
 'use strict';
 const bcrypt = require('bcryptjs');
-const { v4: uuidv4 } = require('uuid');
+const { randomUUID: uuidv4 } = require('crypto');
 
 module.exports = {
   async up(queryInterface) {
+    // Made-up customers, partners and orders: only on a developer's computer
+    if (process.env.ALLOW_TEST_DATA !== '1') return;
     const pwd = await bcrypt.hash('Test1234', 12);
     const now = new Date();
 

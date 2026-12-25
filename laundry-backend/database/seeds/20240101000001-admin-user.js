@@ -1,6 +1,6 @@
 'use strict';
 const bcrypt = require('bcryptjs');
-const { v4: uuidv4 } = require('uuid');
+const { randomUUID: uuidv4 } = require('crypto');
 
 // Admin login from .env (loaded by src/config/database.js): ADMIN_EMAIL (optional), ADMIN_PASSWORD (required)
 const adminEmail = () => (process.env.ADMIN_EMAIL || 'admin@expresslaundry.com').trim();

@@ -1,8 +1,10 @@
 'use strict';
-const { v4: uuidv4 } = require('uuid');
+const { randomUUID: uuidv4 } = require('crypto');
 
 module.exports = {
   async up(queryInterface, Sequelize) {
+    // Made-up customers, partners and orders: only on a developer's computer
+    if (process.env.ALLOW_TEST_DATA !== '1') return;
     const users = await queryInterface.sequelize.query(
       `SELECT id FROM users WHERE role = 'customer' LIMIT 6`,
       { type: Sequelize.QueryTypes.SELECT }

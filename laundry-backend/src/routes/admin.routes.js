@@ -15,7 +15,7 @@ const receiving = require('../controllers/receiving.controller');
 const settings = require('../controllers/settings.controller');
 const { authenticate } = require('../middlewares/auth.middleware');
 const { authorize } = require('../middlewares/role.middleware');
-const { rateLimit } = require('../middlewares/rate-limit.middleware');
+const { rateLimit, passwordLimiters } = require('../middlewares/rate-limit.middleware');
 const { body } = require('express-validator');
 const { validate } = require('../middlewares/validation.middleware');
 const { STORE_ROLES, ALL_STORE, FRONT, MGMT } = require('../utils/roles');
@@ -24,7 +24,7 @@ const reportController = require('../controllers/report.controller');
 const storeAccount = require('../controllers/store-account.controller');
 
 // Public - Admin login
-router.post('/login', [
+router.post('/login', passwordLimiters, [
   body('email').isEmail().withMessage('Valid email is required'),
   body('password').notEmpty().withMessage('Password is required'),
 ], validate, adminController.adminLogin);

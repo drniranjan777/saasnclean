@@ -1,5 +1,6 @@
 const { Wallet, WalletPackage, WalletTransaction } = require('../models/wallet.model');
 const { sendSuccess, sendError } = require('../utils/response');
+const { paging } = require('../utils/helpers');
 const { sequelize } = require('../config/db');
 const paymentService = require('../services/payment.service');
 const checkout = require('../services/gateway-checkout.service');
@@ -35,8 +36,8 @@ const getWallet = async (req, res, next) => {
  */
 const getTransactions = async (req, res, next) => {
   try {
-    const { page = 1, limit = 20, type } = req.query;
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const { type } = req.query;
+    const { page, limit, offset } = paging(req.query);
 
     const where = { userId: req.user.id };
     if (type) where.type = type;
@@ -44,15 +45,15 @@ const getTransactions = async (req, res, next) => {
     const { rows, count } = await WalletTransaction.findAndCountAll({
       where,
       order: [['created_at', 'DESC']],
-      limit: parseInt(limit),
+      limit,
       offset,
     });
 
     return sendSuccess(res, 200, 'Transactions fetched', {
       transactions: rows,
       total: count,
-      page: parseInt(page),
-      totalPages: Math.ceil(count / parseInt(limit)),
+      page,
+      totalPages: Math.ceil(count / limit),
     });
   } catch (error) {
     next(error);

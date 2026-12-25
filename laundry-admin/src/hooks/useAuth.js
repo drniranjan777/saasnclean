@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 
 export function useAuth() {
   const [token, setToken] = useState(localStorage.getItem('admin_token'));

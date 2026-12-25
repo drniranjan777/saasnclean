@@ -6,6 +6,7 @@ const { Wallet } = require('../models/wallet.model');
 const { Location } = require('../models/location.model');
 const { generateToken, generateRefreshToken, verifyTrialTicket } = require('../config/jwt');
 const { sendSuccess, sendError } = require('../utils/response');
+const { paging } = require('../utils/helpers');
 const { locationFilter } = require('../utils/location-scope');
 const { IN_INDIA } = require('../config/store-country');
 const { searchDigits } = require('../utils/phone');
@@ -176,8 +177,8 @@ const getDashboardStats = async (req, res, next) => {
  */
 const getAllUsers = async (req, res, next) => {
   try {
-    const { page = 1, limit = 20, role, search, fromDate, toDate } = req.query;
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const { role, search, fromDate, toDate } = req.query;
+    const { page, limit, offset } = paging(req.query);
 
     // Drivers (Delivery Boys) and branch staff (managers, counter and workshop staff: Team page) are managed on their
     // own pages (and the Super Admin isn't one of the store's users). The role is compared as text so the query works
@@ -209,15 +210,15 @@ const getAllUsers = async (req, res, next) => {
       where,
       attributes: ['id', 'name', 'email', 'phone', 'role', 'isVerified', 'isActive', 'lastLoginAt'],
       order: [['created_at', 'DESC']],
-      limit: parseInt(limit),
+      limit,
       offset,
     });
 
     return sendSuccess(res, 200, 'Users fetched', {
       users: rows,
       total: count,
-      page: parseInt(page),
-      totalPages: Math.ceil(count / parseInt(limit)),
+      page,
+      totalPages: Math.ceil(count / limit),
     });
   } catch (error) {
     next(error);
