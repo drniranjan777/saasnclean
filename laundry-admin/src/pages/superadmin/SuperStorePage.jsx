@@ -131,9 +131,17 @@ export default function SuperStorePage() {
       {keys && hook && <IntegrationCard provider="platform_razorpay" view={keys} onSaved={loadKeys} extra={
         <div className="text-sm text-gray-500 space-y-1">
           <p>Your own Razorpay account: the owner's renewals are paid into it. The owner never sees these keys, and they are not used for the store's customers.</p>
+          {data.forAllStores && <p className="text-gray-700">These keys and this one webhook take the subscription payments of <b>all your stores</b>, also new ones. Nothing has to be entered in a store.</p>}
           <WebhookAddress url={hook.webhookUrl} usual={hook.webhookUrlUsual || hook.webhookUrl} onSaved={setHook} />
         </div>
       } />}
+
+      {data.centralPay && (
+        <section className="bg-white rounded-xl shadow-sm p-5">
+          <h3 className="font-semibold text-gray-800 mb-1">Online payment</h3>
+          <p className={`text-sm ${data.canPayOnline ? 'text-gray-600' : 'text-red-700'}`}>{data.canPayOnline ? 'The owner can renew online. The money goes to NClean’s own Razorpay account; there is nothing to set up here.' : 'The owner can’t pay online yet. Enter your Razorpay keys once in NClean’s own Super Admin, under Store subscription: they work for every store.'}</p>
+        </section>
+      )}
 
       <section className="bg-white rounded-xl shadow-sm p-5 overflow-x-auto">
         <h3 className="font-semibold text-gray-800 mb-2">Payments</h3>

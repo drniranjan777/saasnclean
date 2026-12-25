@@ -26,7 +26,8 @@ const codeOf = (value) => {
 
 const list = async () => {
   if (!trials.enabled()) return { ready: false };
-  return { ready: true, login: await panelLogin(), noSms: Object.keys(COUNTRIES).filter((c) => !smsFor(c).provider), // our own SMS is not switched on for stores in these
+  return { ready: true, login: await panelLogin(), payReady: await account.canPayOnline(), // our Razorpay account takes the owners' payments
+    noSms: Object.keys(COUNTRIES).filter((c) => !smsFor(c).provider), // our own SMS is not switched on for stores in these
     countries: Object.entries(COUNTRIES).map(([code, c]) => ({ code, name: c.name, dial: c.phone.dial, regions: code === 'AE' ? c.regions : null })), ...(await trials.stores('list')) };
 };
 

@@ -199,6 +199,19 @@ Every store sends its login codes (OTP) through **your** SMS provider. The keys 
 - The demo stores send no SMS.
 - **Log in** on ncleanpos.com opens `stores.ncleanpos.com/login`: Company Code, email and password, the same for every store. Trial accounts from earlier use the link "Log in there" on that page.
 
+## Subscription payments of all stores: one Razorpay account, one webhook
+
+Your Razorpay keys are entered **once**, in NClean's own Super Admin → **Store subscription**. Every store, old and new, uses them when its owner pays for the plan. What a store's **customers** pay still goes to the store's own gateway (its panel → Settings → Online payments).
+
+1. Update the **NClean backend** first, then the copy in `/var/www/nclean-trials/backend`, then `node prepare.js` and `pm2 restart nclean-trials`, then the panel. No database update and no new `.env` value.
+2. The webhook is the one address shown in NClean's Super Admin → Store subscription, with the events `payment.captured` and `order.paid`. `https://stores.ncleanpos.com/store/api/v1/payments/platform/webhook` reaches the same server through a rule in the nginx file of stores.ncleanpos.com; keep that rule.
+3. **Check:** in NClean's Super Admin → Stores, open a store: it must say that the owner can pay you online already.
+
+- Prices are still set for each store, in its own Super Admin.
+- Keys saved in a store earlier are used only while NClean's own are missing or switched off. Webhooks made for single stores can stay or be deleted in Razorpay.
+- When Razorpay reports a payment, NClean tells the store at once. A store that can't be reached then finds the payment by itself within 10 minutes.
+- **A store on a server of its own** needs the three `NCLEAN_SMS_…` lines (above) for this too.
+
 ## Time, stores allowed and usage of each customer
 
 Nothing of its own to set up: it comes with the steps above. Database update **050** is part of `npm run migrate` (step 1) and `node prepare.js` (step 3); a store on a server of its own needs `npm run migrate` there. It only adds one empty field: **every store that already runs keeps no limit** until you set one. A new store starts with 1.
@@ -229,7 +242,7 @@ Each store has its own database (`nclean_store_<code>`), secrets and pictures, s
 5. Make sure the stores come back when the server restarts: `pm2 save` and `pm2 startup`.
 6. Create a test store and sign in with its details. Then switch it off.
 
-**After creating a store**, press **Open its Super Admin** in the list: it signs you in without a password, and **Back to NClean** brings you back. Check the prices there and add your Razorpay keys, for the owner's subscription. SMS needs nothing. The owner adds the store's own payment keys in the panel, under Settings → Online payments.
+**After creating a store**, press **Open its Super Admin** in the list: it signs you in without a password, and **Back to NClean** brings you back. Check the prices of the two plans there. SMS and your Razorpay keys need nothing. The owner adds the store's own payment keys in the panel, under Settings → Online payments.
 
 - **Back up every day:** all `nclean_store_…` databases and `/var/www/nclean-trials/service/stores`. The folder holds each store's keys: without it, saved payment settings can't be read.
 - **After a backend update**, do the same in `/var/www/nclean-trials/backend`, back up, then `node prepare.js` and `pm2 restart nclean-trials`. All stores stop for some seconds.

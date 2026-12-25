@@ -10,7 +10,7 @@ const { COUNTRIES } = require('../config/countries');
  *
  * In a store (NCLEAN_SMS_CODE and NCLEAN_SMS_TOKEN, given by laundry-trials or scripts/store-sms-token.js): `central`,
  * `send`, `check`. On our server: `deliver`, `verify`, `usage`. A store's token is made from our TRIALS_TOKEN and its
- * Company Code, so it opens nothing but this and works for that store alone.
+ * Company Code: it works for that store alone, and opens only this and the store's subscription payments (store-pay.service.js).
  */
 const UNAVAILABLE = 'OTP service is not available right now. Please try again later.';
 const problem = (statusCode, message, more) => Object.assign(new Error(message), { statusCode, ...more });
@@ -30,22 +30,33 @@ const address = async () => {
   return found;
 };
 
+/** Asks our server something as this store. Throws when there is no answer; `asked`: the question did go out. */
+const post = async (path, body, ms) => {
+  let asked = false;
+  try {
+    const url = `${await address()}${path}`;
+    asked = true;
+    return await fetch(url, {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(ms),
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.NCLEAN_SMS_TOKEN}` },
+      body: JSON.stringify({ code: process.env.NCLEAN_SMS_CODE, ...body }),
+    });
+  } catch (e) {
+    found = ''; // it may have moved
+    throw Object.assign(new Error(e.message), { name: e.name, asked });
+  }
+};
+
 const ask = async (what, body) => {
   const { CODE } = require('../config/store-country');
-  let res; let answer; let asked = false;
+  let res; let answer;
   try {
-    const url = `${await address()}/store-sms/${what}`;
-    asked = true;
-    res = await fetch(url, {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(17000), // the apps wait 20 s
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.NCLEAN_SMS_TOKEN}` },
-      body: JSON.stringify({ code: process.env.NCLEAN_SMS_CODE, country: CODE, ...body }),
-    });
+    res = await post(`/store-sms/${what}`, { country: CODE, ...body }, 17000); // the apps wait 20 s
     answer = await res.json();
   } catch (e) {
     found = ''; // it may have moved
     logger.error(`NClean SMS: ${e.message}`);
-    throw problem(503, UNAVAILABLE, { providerDetail: 'NClean’s SMS service did not answer', timedOut: asked && e.name === 'TimeoutError' });
+    throw problem(503, UNAVAILABLE, { providerDetail: 'NClean’s SMS service did not answer', timedOut: (!!res || e.asked) && e.name === 'TimeoutError' });
   }
   if (res.ok) return answer.data;
   logger.error(`NClean SMS: ${res.status} ${answer.message}`);
@@ -143,4 +154,4 @@ const usage = async () => {
   return month.map((m) => ({ code: m.ip.slice(6), month: Number(m.n), day: Number(day.find((d) => d.ip === m.ip)?.n || 0) })).sort((a, b) => b.month - a.month).slice(0, 200);
 };
 
-module.exports = { central, send, check, tokenFor, allowed, deliver, verify, usage };
+module.exports = { central, post, send, check, tokenFor, allowed, deliver, verify, usage };

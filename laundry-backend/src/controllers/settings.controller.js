@@ -10,6 +10,7 @@ const { audit } = require('../services/audit.service');
 const { saveDataUrlImage } = require('../services/upload.service');
 const settingsService = require('../services/invoice-settings.service');
 const storeSms = require('../services/store-sms.service');
+const storePay = require('../services/store-pay.service');
 const integrations = require('../services/integration.service');
 const twilio = require('../services/twilio.service');
 const bulkSms = require('../services/yourbulksms.service');
@@ -331,6 +332,8 @@ const isRazorpay = (provider) => ['razorpay', 'platform_razorpay'].includes(prov
 const isGateway = (provider) => isRazorpay(provider) || !!checkout.GATEWAYS[provider];
 const SENT_BY_US = 'SMS is sent by NClean for all stores. It is set up in NClean’s own Super Admin, not here.';
 const sentByUs = (provider) => storeSms.central() && Object.hasOwn(integrations.SMS_LABELS, provider);
+const PAID_TO_US = 'Subscription payments go to NClean’s own Razorpay account. Its keys are set up in NClean’s own Super Admin, not here.';
+const paidToUs = (provider) => provider === 'platform_razorpay' && storePay.central();
 const labelOf = (provider) => checkout.GATEWAYS[provider]?.label || 'Razorpay';
 
 const razorpayView = (req, row) => ({
@@ -385,7 +388,7 @@ const getIntegrations = async (req, res, next) => {
     return sendSuccess(res, 200, 'Integrations', {
       razorpay: razorpayView(req, rzp),
       gateways: await gatewayViews(req),
-      platform_razorpay: { ...integrations.publicView('platform_razorpay', platform), ...webhookAddress.view(req, platform) },
+      ...(!storePay.central() && { platform_razorpay: { ...integrations.publicView('platform_razorpay', platform), ...webhookAddress.view(req, platform) } }),
       // A store's SMS is sent by our own server: there is nothing about it here
       ...(storeSms.central() ? { centralSms: true, smsProviders: [] } : {
         twilio: integrations.publicView('twilio', tw),
@@ -416,6 +419,7 @@ const saveIntegration = async (req, res, next) => {
   const { provider } = req.params;
   if (!integrations.PROVIDERS[provider]) return fail(res, 404, 'Unknown integration');
   if (sentByUs(provider)) return fail(res, 422, SENT_BY_US);
+  if (paidToUs(provider)) return fail(res, 422, PAID_TO_US);
   if (integrations.notForCountry(provider)) return fail(res, 422, `${integrations.SMS_LABELS[provider]} doesn't deliver SMS in this store's country`);
   try {
     const before = integrations.publicView(provider, await integrations.getRow(provider));
@@ -509,6 +513,7 @@ const testIntegration = async (req, res, next) => {
   const { provider } = req.params;
   if (!integrations.PROVIDERS[provider]) return fail(res, 404, 'Unknown integration');
   if (sentByUs(provider)) return fail(res, 422, SENT_BY_US);
+  if (paidToUs(provider)) return fail(res, 422, PAID_TO_US);
   if (integrations.notForCountry(provider)) return fail(res, 422, `${integrations.SMS_LABELS[provider]} doesn't deliver SMS in this store's country`);
   try {
     const row = await integrations.getRow(provider);
@@ -662,6 +667,7 @@ const testIntegration = async (req, res, next) => {
 
 /** PUT /superadmin/integrations/platform_razorpay/webhook-address { url }: empty for this server's own address */
 const saveWebhookAddress = async (req, res, next) => {
+  if (paidToUs('platform_razorpay')) return fail(res, 422, PAID_TO_US);
   try {
     const { before, ...after } = await webhookAddress.save(req, req.body?.url, req.user.id);
     await audit(req, { action: 'integration.platform_razorpay.webhook-address', entity: 'integration', entityId: 'platform_razorpay', before: { webhookUrl: before }, after: { webhookUrl: after.webhookUrl } });

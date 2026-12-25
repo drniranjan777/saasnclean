@@ -71,7 +71,7 @@ const LEFT = { off: 'No end date', trial: 'Free trial', active: 'Paid', ended: '
 const timeText = (a) => (a.status === 'off' ? LEFT.off : a.locked ? `Ended ${lastDay(a.endsOn)}` : `${LEFT[a.status]} until ${lastDay(a.endsOn)}`);
 const NO_SMS = { today: 0, month: 0, lastMonth: 0 };
 
-function Store({ s, noSms, changed, showLogin, busyElsewhere, usage, changedAccount }) {
+function Store({ s, noSms, payReady, changed, showLogin, busyElsewhere, usage, changedAccount }) {
   const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false);
   const run = async (ask, work) => { if (ask && !window.confirm(ask)) return; setBusy(true); try { await work(); changed(); } catch (e) { fail(e); } finally { setBusy(false); } };
   const at = `/website/stores/${s.code}`; const [label, look] = STATE[s.state];
@@ -96,7 +96,8 @@ function Store({ s, noSms, changed, showLogin, busyElsewhere, usage, changedAcco
             {s.state === 'off' ? <p className="text-gray-600">Switch the store on to change its time or its stores.</p> : <><AddMonths account={a} months={usage.months} symbol={a.symbol} busy={busy} onAdd={(b) => account({ do: 'months', ...b })} /><StoresAllowed stores={a.stores} busy={busy} onSave={(allowed) => account({ do: 'limit', allowed })} /></>}
             <UsageCounts sms={sms} whatsapp={a.whatsapp} price={usage.prices[s.country === 'IN' ? 'IN' : 'abroad']} />
           </div> : usage && <p className="text-amber-800">The subscription of this store could not be read. Update the stores’ service (node prepare.js), then reload.</p>}
-          <div className="text-gray-600"><p className="font-medium text-gray-700">Still to do in its Super Admin</p><ul className="list-disc pl-5"><li>Store subscription: check the prices and add your Razorpay keys, so the owner can renew after the 7-day trial.</li></ul></div>
+          <div className="text-gray-600"><p className="font-medium text-gray-700">Still to do in its Super Admin</p><ul className="list-disc pl-5"><li>Store subscription: check the prices of the two plans, before the 7-day trial ends.</li></ul></div>
+          <p className={payReady ? 'text-gray-600' : 'text-red-700'}>{payReady ? 'The owner can pay you for the plan online already, into your own Razorpay account.' : 'The owner can’t pay you online yet: enter your Razorpay keys once, under Store subscription in the menu on the left. They work for every store.'}</p>
           <p className={noSms ? 'text-red-700' : 'text-gray-600'}>{noSms ? 'Login codes can’t be sent yet: no SMS provider for its country is switched on in your OTP & SMS page.' : 'Login codes by SMS work already, through your own SMS provider.'}</p>
           <p className="text-gray-600">The owner adds the store’s Razorpay or other payment keys in the panel, under Settings → Online payments.</p>
           <p className="text-gray-500 break-all">Address for its customer app: <span dir="ltr">{s.apiUrl}</span></p>
@@ -156,7 +157,7 @@ export default function StoresPage() {
       {data?.ready && <p className={`text-sm ${low ? 'bg-amber-50 border border-amber-200 rounded-xl px-5 py-3 text-amber-900' : 'text-gray-500'}`}>{low && 'The server is short of memory. Get more before you add a store. '}Free memory on the server: {(data.freeMb / 1024).toFixed(1)} GB. A store needs about 0.15 GB.</p>}
       {login && <LoginDetails d={login} login={data.login} phone={login.phone} state={data.stores.find((s) => s.code === login.code)?.state} close={() => setLogin(null)} />}
       {creating && data?.ready && <CreateForm key={demo?.id || 'new'} countries={data.countries} demo={demo} made={show} cancel={closeForm} />}
-      <section className="bg-white rounded-xl shadow-sm">{!data ? !down && <p className="p-6 text-gray-400">Loading…</p> : !data.ready ? <p className="p-6 text-sm text-gray-600">Not set up on this server yet. Follow “Create store” in deploy/ncleanpos.com/STEPS.md.</p> : !data.stores.length ? <p className="p-6 text-sm text-gray-500">No stores made here yet.</p> : <ul className="divide-y">{data.stores.map((s) => <Store key={s.code} s={s} noSms={!!data.noSms?.includes(s.country)} changed={load} showLogin={show} busyElsewhere={!!login} usage={usage} changedAccount={loadUsage} />)}</ul>}</section>
+      <section className="bg-white rounded-xl shadow-sm">{!data ? !down && <p className="p-6 text-gray-400">Loading…</p> : !data.ready ? <p className="p-6 text-sm text-gray-600">Not set up on this server yet. Follow “Create store” in deploy/ncleanpos.com/STEPS.md.</p> : !data.stores.length ? <p className="p-6 text-sm text-gray-500">No stores made here yet.</p> : <ul className="divide-y">{data.stores.map((s) => <Store key={s.code} s={s} noSms={!!data.noSms?.includes(s.country)} payReady={!!data.payReady} changed={load} showLogin={show} busyElsewhere={!!login} usage={usage} changedAccount={loadUsage} />)}</ul>}</section>
       {usage && <AllUsage usage={usage} stores={data?.stores || []} saved={loadUsage} />}
       <p className="text-xs text-gray-500">Stores set up by hand on the server, like NClean, are not in the list above: open their own Super Admin → Store subscription for their time and stores.</p>
     </div>

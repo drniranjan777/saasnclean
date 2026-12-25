@@ -40,6 +40,7 @@ router.use('/payments', require('./payment.routes'));
 router.use('/superadmin', superadminRoutes);
 router.use('/website', require('./website.routes'));
 router.use('/store-sms', require('./store-sms.routes'));
+router.use('/store-pay', require('./store-pay.routes'));
 
 // Printable invoice / tag pages from signed, expiring links (no login)
 router.get('/print/invoice/:token', printController.invoicePage);

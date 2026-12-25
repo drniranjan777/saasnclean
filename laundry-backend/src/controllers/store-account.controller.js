@@ -8,6 +8,8 @@ const webhookAddress = require('../services/webhook-address.service');
 const { sendSuccess, sendError } = require('../utils/response');
 const { audit } = require('../services/audit.service');
 const usage = require('../services/usage.service');
+const storePay = require('../services/store-pay.service');
+const website = require('../services/website.service');
 const logger = require('../utils/logger');
 
 const wrap = (fn) => async (req, res, next) => {
@@ -24,8 +26,8 @@ const view = async (role) => {
   const a = await account.readAccount();
   const out = { ...account.statusOf(a), period: a.period, country: account.countryView(a) };
   if (role !== 'admin') return out;
-  const [plans, payments, creds, stores] = await Promise.all([account.listPlans(a.country), account.listPayments(countryOf(a.country).offset), account.platformCredentials(), account.storesOf(a)]);
-  return { ...out, plans, payments, canPayOnline: !!creds, stores };
+  const [plans, payments, canPayOnline, stores] = await Promise.all([account.listPlans(a.country), account.listPayments(countryOf(a.country).offset), account.canPayOnline(), account.storesOf(a)]);
+  return { ...out, plans, payments, canPayOnline, stores };
 };
 
 /** GET /admin/store-subscription */
@@ -52,10 +54,27 @@ const check = wrap(async (req, res) => {
   return sendSuccess(res, 200, n ? 'Payment found. Your subscription is renewed.' : 'No new payment found yet. If money left your account, wait a few minutes and check again.', await view(req.user.role));
 });
 
-/** POST /payments/platform/webhook (raw body): our own Razorpay account */
+/** In a store, which has no keys: whoever calls, it only makes the store ask NClean's server about a payment started here */
+const paidInStore = async (req, res) => {
+  let orderId;
+  try { orderId = JSON.parse(req.body.toString('utf8')).payload?.payment?.entity?.order_id; } catch { /* not JSON */ }
+  try {
+    const known = typeof orderId === 'string' && await account.checkOrder(orderId);
+    return res.json({ success: true, status: known ? 'processed' : 'ignored' });
+  } catch (error) {
+    logger.error(`Subscription payment not checked: ${error.message}`);
+    return res.status(500).json({ success: false, message: 'Processing failed; will retry' });
+  }
+};
+
+/**
+ * POST /payments/platform/webhook (raw body): our own Razorpay account. On our server it is the one webhook for all stores:
+ * what a store's owner paid is passed on to that store, at this same address there.
+ */
 const webhook = async (req, res) => {
   const check = webhookAddress.answerTo(req); // our own test of a new address
   if (check) return res.json(check);
+  if (storePay.central()) return paidInStore(req, res);
   const creds = await account.platformCredentials().catch(() => null);
   if (!creds?.webhookSecret) return res.status(503).json({ success: false, message: 'Webhook secret not configured' });
   if (!validSignature(req.body, req.get('X-Razorpay-Signature'), creds.webhookSecret)) return res.status(400).json({ success: false, message: 'Invalid signature' });
@@ -63,8 +82,12 @@ const webhook = async (req, res) => {
     const event = JSON.parse(req.body.toString('utf8'));
     const payment = event.payload?.payment?.entity;
     if (!['payment.captured', 'order.paid'].includes(event.event) || !payment?.order_id) return res.json({ success: true, status: 'ignored' });
-    // The same Razorpay account may serve other servers: their orders are not ours to answer for
-    if (!await StorePlanPayment.count({ where: { gatewayOrderId: payment.order_id } })) return res.json({ success: true, status: 'ignored' });
+    if (!await StorePlanPayment.count({ where: { gatewayOrderId: payment.order_id } })) {
+      // Another store's, or not ours at all. Razorpay waits only 5 seconds, so it is not kept waiting for the store.
+      if (!website.enabled()) return res.json({ success: true, status: 'ignored' });
+      storePay.passOn(payment.order_id, payment.id);
+      return res.json({ success: true, status: 'passed on' });
+    }
     await account.settle(await paymentService.fetchOrder(payment.order_id, creds), payment.id);
     return res.json({ success: true, status: 'processed' });
   } catch (error) {
@@ -77,9 +100,9 @@ const webhook = async (req, res) => {
 
 const superView = async () => {
   const a = await account.readAccount();
-  const [plans, payments, creds, stores, used] = await Promise.all([account.listPlans(), account.listPayments(countryOf(a.country).offset), account.platformCredentials(), account.storesOf(a), usage.ofStore(a.country)]);
+  const [plans, payments, canPayOnline, stores, used] = await Promise.all([account.listPlans(), account.listPayments(countryOf(a.country).offset), account.canPayOnline(), account.storesOf(a), usage.ofStore(a.country)]);
   return {
-    ...account.statusOf(a), period: a.period, country: account.countryView(a), plans, payments, canPayOnline: !!creds, trialDays: account.TRIAL_DAYS, months: account.MONTHS, stores, usage: used,
+    ...account.statusOf(a), period: a.period, country: account.countryView(a), plans, payments, canPayOnline, centralPay: storePay.central(), forAllStores: website.enabled(), trialDays: account.TRIAL_DAYS, months: account.MONTHS, stores, usage: used,
     // The clock, phones and tax are set by STORE_COUNTRY in the server's .env, not here
     clockDiffers: a.country !== CODE,
     countries: Object.entries(COUNTRIES).map(([code, c]) => ({ code, name: c.name, currency: c.currency, symbol: c.symbol, planTax: planTaxOf(code) })),

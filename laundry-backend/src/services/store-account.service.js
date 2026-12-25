@@ -6,6 +6,7 @@ const { countryOf, planTaxOf, symbolOf, COUNTRIES } = require('../config/countri
 const { TIME_ZONE, UTC_OFFSET } = require('../config/store-time');
 const { PHONE, TAX, REGIONS } = require('../config/store-country');
 const paymentService = require('./payment.service');
+const storePay = require('./store-pay.service');
 const integrations = require('./integration.service');
 const logger = require('../utils/logger');
 const { toPaise } = require('../utils/money');
@@ -132,6 +133,22 @@ const platformCredentials = async () => {
   return { key: c.keyId, secret: c.keySecret, webhookSecret: c.webhookSecret, environment: row.environment };
 };
 
+/**
+ * How this store's owner can pay us, the best first: `ours`, through NClean's own server, which has the keys for all stores;
+ * or `creds`, keys saved on this server (our own server, or a store from before). A payment may have been started the other way.
+ */
+const waysToPay = async () => {
+  const ways = [];
+  if (storePay.central()) {
+    const { ready, environment } = await storePay.status();
+    if (ready) ways.push({ ours: true, environment });
+  }
+  const creds = await platformCredentials();
+  if (creds) ways.push({ creds, environment: creds.environment });
+  return ways;
+};
+const canPayOnline = async () => (await waysToPay()).length > 0;
+
 // ===== Buying time =====
 
 /** Adds the paid period to the account: from the end date when it still runs, else from today. The caller holds the row. */
@@ -154,14 +171,14 @@ const startPayment = async (period, actorId) => {
   if (!PERIODS[period]) throw accountError(422, 'Choose the monthly or the yearly plan');
   const plan = await StorePlan.findOne({ where: { country: (await readAccount()).country, period, isActive: true } });
   if (!plan) throw accountError(404, 'This plan is not on sale now. Please contact support.');
-  const creds = await platformCredentials();
-  if (!creds) throw accountError(503, 'Online renewal is not set up yet. Please contact support to renew.');
+  const [way] = await waysToPay();
+  if (!way) throw accountError(503, 'Online renewal is not set up yet. Please contact support to renew.');
   const { tax, total } = costOf(plan);
-  const row = StorePlanPayment.build({ period, amount: total, tax, currency: plan.currency, source: 'razorpay', environment: creds.environment, actorId });
-  const order = await paymentService.createOrder({
-    amount: total, currency: plan.currency, receipt: `plan-${row.id}`, notes: { purpose: 'store_plan', paymentId: row.id, period }, creds,
+  const row = StorePlanPayment.build({ period, amount: total, tax, currency: plan.currency, source: 'razorpay', actorId });
+  const { environment = way.environment, ...order } = way.ours ? await storePay.ask('order', { paymentId: row.id, period, amount: total, currency: plan.currency }) : await paymentService.createOrder({
+    amount: total, currency: plan.currency, receipt: `plan-${row.id}`, notes: { purpose: 'store_plan', paymentId: row.id, period }, creds: way.creds,
   });
-  row.gatewayOrderId = order.orderId;
+  Object.assign(row, { gatewayOrderId: order.orderId, environment });
   await row.save();
   return { ...order, period, label: PERIODS[period].label };
 };
@@ -191,30 +208,48 @@ const settle = async (order, gatewayPaymentId) => {
 
 /** The checkout's answer in the browser: the signature first, then Razorpay's own record of the order */
 const confirmPayment = async ({ razorpayOrderId, razorpayPaymentId, razorpaySignature }) => {
-  const creds = await platformCredentials();
-  if (!creds) throw accountError(503, 'Online renewal is not set up yet. Please contact support.');
-  const order = await paymentService.verifyPaidOrder({ razorpayOrderId, razorpayPaymentId, razorpaySignature }, creds);
+  const [way] = await waysToPay();
+  if (!way) throw accountError(503, 'Online renewal is not set up yet. Please contact support.');
+  const paid = { razorpayOrderId, razorpayPaymentId, razorpaySignature };
+  const order = way.ours ? (await storePay.ask('verify', paid)).order : await paymentService.verifyPaidOrder(paid, way.creds);
   return settle(order, razorpayPaymentId);
+};
+
+/** Asks Razorpay about one payment that was started here, and applies it when it is paid → settled now? */
+const checkPayment = async (row, ways) => {
+  let trouble = accountError(503, 'Online payments are not set up');
+  for (const way of ways.filter((w) => w.environment === row.environment)) {
+    try {
+      const { order, gatewayPaymentId } = way.ours ? await storePay.ask('find', { orderId: row.gatewayOrderId }) : { order: await paymentService.fetchOrder(row.gatewayOrderId, way.creds) };
+      if (order.status !== 'paid') return false;
+      const id = way.ours ? gatewayPaymentId : (await paymentService.fetchOrderPayments(row.gatewayOrderId, way.creds)).find((p) => p.status === 'captured')?.id;
+      return !(await settle(order, id)).repeated;
+    } catch (error) { trouble = error; }
+  }
+  throw trouble;
+};
+/** NClean's server says this order is paid. It is only a hint, from anyone: Razorpay's own record decides. → known here? */
+const checkOrder = async (gatewayOrderId) => {
+  const row = await StorePlanPayment.findOne({ where: { gatewayOrderId } });
+  if (!row) return false;
+  if (row.status !== 'paid') await checkPayment(row, await waysToPay());
+  return true;
 };
 
 /** Payments started in the last days whose answer never came (browser closed, no network): ask Razorpay */
 let checking = null;
 const checkOpenPayments = () => {
   checking = checking || (async () => {
-    const creds = await platformCredentials();
-    if (!creds) return 0;
+    const ways = await waysToPay();
+    if (!ways.length) return 0;
     const open = await StorePlanPayment.findAll({
-      where: { status: 'created', source: 'razorpay', environment: creds.environment, created_at: { [Op.gt]: new Date(Date.now() - 3 * DAY) } },
+      where: { status: 'created', source: 'razorpay', environment: ways.map((w) => w.environment), created_at: { [Op.gt]: new Date(Date.now() - 3 * DAY) } },
       order: [['created_at', 'DESC']], limit: 10,
     });
     let settled = 0;
     for (const row of open) {
       try {
-        const order = await paymentService.fetchOrder(row.gatewayOrderId, creds);
-        if (order.status !== 'paid') continue;
-        const payments = await paymentService.fetchOrderPayments(row.gatewayOrderId, creds);
-        const r = await settle(order, payments.find((p) => p.status === 'captured')?.id);
-        if (!r.repeated) settled += 1;
+        if (await checkPayment(row, ways)) settled += 1;
       } catch (error) {
         logger.warn(`Subscription payment ${row.gatewayOrderId} not checked: ${error.message}`);
       }
@@ -350,6 +385,6 @@ const recordManual = async (period, { amount, note } = {}, actorId) => {
 
 module.exports = {
   PERIODS, TRIAL_DAYS, PLATFORM, LOCKED_CODE, accountError, endOfDay, addMonths, statusOf, readAccount, isLocked, countryView, forget,
-  listPlans, listPayments, platformCredentials, startPayment, settle, confirmPayment, checkOpenPayments,
+  listPlans, listPayments, platformCredentials, canPayOnline, checkOrder, startPayment, settle, confirmPayment, checkOpenPayments,
   savePlan, setCountry, startTrial, setEndDate, switchOff, recordManual, MONTHS, giveMonths, setLimit, storesOf, assertRoom,
 };

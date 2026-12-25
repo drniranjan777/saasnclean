@@ -1,5 +1,6 @@
 /**
- * For a store on a server of its own (new-client.js): lets it send its login codes through NClean's SMS.
+ * For a store on a server of its own (new-client.js): lets it send its login codes through NClean's SMS,
+ * and its owner pay for the plan into NClean's Razorpay account.
  * Run it on NClean's own server, in the backend folder:   node scripts/store-sms-token.js FRESHWASH
  * Put the three lines it prints into that store's .env and restart it. Stores made in the Super Admin don't need this.
  */

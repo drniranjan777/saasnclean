@@ -174,7 +174,7 @@ Next:
  2. Point ${env.PUBLIC_BASE_URL} at that port in nginx, with https
  3. In laundry-directory:  node client.js add ${code} "${env.APP_NAME}" ${env.PUBLIC_BASE_URL}/api/v1
  4. SMS: on NClean's own server run  node scripts/store-sms-token.js ${code}  and put the three lines into this
-    .env, then restart (until then customers get no OTP). Super Admin, under Store subscription: check the country's Monthly and Yearly prices and add your Razorpay keys, so the owner can renew. The 7-day trial has started
+    .env, then restart (until then customers get no OTP, and the owner can't pay you online). Super Admin, under Store subscription: check the country's Monthly and Yearly prices. The 7-day trial has started
  5. Owner, in the panel or the owner app: check the sample PRICES, add the pincodes (in the UAE: areas) served, the
     store's address, GST or VAT, the app pages (terms, privacy, about) and the payment gateway keys`);
 };

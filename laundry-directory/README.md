@@ -64,8 +64,8 @@ a server or address of its own.
    `node scripts/store-sms-token.js FRESHWASH`, put the three lines it prints into this client's `.env` and restart it. Until
    then customers get no OTP.
 5. **Subscription:** the new client starts on a 7-day trial. In the Super Admin, under *Store subscription*, set the
-   Monthly and Yearly prices and your own Razorpay keys, and add the webhook address shown there to your Razorpay
-   account (events `payment.captured` and `order.paid`). The panel warns the owner before the last day; after it, the
+   Monthly and Yearly prices. What the owner pays goes into NClean's own Razorpay account, whose keys and webhook are
+   only in NClean's own Super Admin; the three lines of step 4 are for this too. The panel warns the owner before the last day; after it, the
    panel and the owner app lock and the customer app takes no new orders until they renew.
 6. **The owner**, in the panel or the owner app: check the sample **prices**, add the pincodes served, the store's address,
    the app pages (terms, privacy, about) and their own payment gateway keys. GST is off until the owner enters the GSTIN and
