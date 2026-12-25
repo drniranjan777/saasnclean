@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { apiBase, STORE_COMPANY } from './company';
+import { apiBase, demoWebsite, STORE_COMPANY } from './company';
 import { isArabic, tReport } from '../i18n';
 
 /** Window event: the server refused a request because the business's subscription has ended */
@@ -98,7 +98,7 @@ api.interceptors.response.use(
       // Only a session that existed can "end"; a 401 with no token is just not signed in yet
       if (localStorage.getItem('admin_token')) noteSignOut('Your session ended. Please sign in again.');
       localStorage.removeItem('admin_token');
-      window.location.href = '/login';
+      window.location.href = demoWebsite() || '/login';
     } else if (status === 403 && !signIn && SESSION_ENDED.test(error.response?.data?.message || '')) {
       noteSignOut(error.response.data.message);
       localStorage.removeItem('admin_token');

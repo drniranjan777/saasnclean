@@ -34,8 +34,8 @@ const send = async (message) => {
 };
 
 const TEXT = {
-  en: { dir: 'ltr', signup: 'Your NClean code', reset: 'Change your NClean password', signupLine: 'Enter this code to verify your email and start your 7-day trial.', resetLine: 'Enter this code to choose a new password.', end: 'The code works for 15 minutes. If you did not ask for it, you can ignore this email.' },
-  ar: { dir: 'rtl', signup: 'رمز NClean الخاص بك', reset: 'تغيير كلمة مرور NClean', signupLine: 'أدخل هذا الرمز لتأكيد بريدك وبدء تجربة 7 أيام.', resetLine: 'أدخل هذا الرمز لاختيار كلمة مرور جديدة.', end: 'الرمز صالح لمدة 15 دقيقة. إذا لم تطلبه فتجاهل هذه الرسالة.' },
+  en: { dir: 'ltr', signup: 'Your NClean code', reset: 'Change your NClean password', demo: 'Your NClean demo code', demoLine: 'Enter this code on our website to open the NClean demo.', signupLine: 'Enter this code to verify your email and start your 7-day trial.', resetLine: 'Enter this code to choose a new password.', end: 'The code works for 15 minutes. If you did not ask for it, you can ignore this email.' },
+  ar: { dir: 'rtl', signup: 'رمز NClean الخاص بك', reset: 'تغيير كلمة مرور NClean', demo: 'رمز عرض NClean', demoLine: 'أدخل هذا الرمز في موقعنا لفتح عرض NClean.', signupLine: 'أدخل هذا الرمز لتأكيد بريدك وبدء تجربة 7 أيام.', resetLine: 'أدخل هذا الرمز لاختيار كلمة مرور جديدة.', end: 'الرمز صالح لمدة 15 دقيقة. إذا لم تطلبه فتجاهل هذه الرسالة.' },
 };
 
 /** The 6-digit code. Without email set up, a development server writes it in its log; a live one says it can't. */

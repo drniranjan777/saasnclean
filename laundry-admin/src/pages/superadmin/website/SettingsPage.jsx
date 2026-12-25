@@ -20,7 +20,7 @@ export default function SettingsPage() {
         <section className="bg-amber-50 border border-amber-200 rounded-xl p-5 text-sm text-amber-900">
           <h3 className="font-semibold">Before the website opens</h3>
           {missing.length > 0 && <p className="mt-1">Fill in: {missing.map((k) => NEEDED[k]).join(', ')}. Until then, the sentences that need them are left out of the website and the privacy policy.</p>}
-          {!emailReady && <p className="mt-1">Emails can&apos;t be sent yet: set SMTP2GO_API_KEY and SMTP_FROM in the server&apos;s .env. Without them you get no email about a demo request, and nobody can reset a password.</p>}
+          {!emailReady && <p className="mt-1">Emails can&apos;t be sent yet: set SMTP2GO_API_KEY and SMTP_FROM in the server&apos;s .env. Without them nobody can get the code that opens the demo, and you get no email about a request.</p>}
         </section>
       )}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Part">{Object.entries(schema.settings).map(([k, f]) => <button key={k} type="button" aria-pressed={part === k} onClick={() => setPart(k)} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${part === k ? 'bg-slate-800 text-white' : 'bg-white border text-gray-700'}`}>{f.label.replace('Menu and footer: ', '')}</button>)}</div>

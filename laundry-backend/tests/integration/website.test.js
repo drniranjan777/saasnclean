@@ -169,11 +169,15 @@ describe('From the free trial to a demo', () => {
       const { changed, left } = await website.trialToDemo();
       expect(changed.sort()).toEqual(['/demo', '/uae/demo', 'menus and settings']);
       expect(left).toEqual([['/uae/demo', 'My own free trial words']]);
-      expect((await website.readSettings()).global).toMatchObject({ trialLabel: 'Book a demo', trialHref: '/demo' });
+      expect((await website.readSettings()).global).toMatchObject({ trialLabel: 'See the demo', trialHref: '/demo' });
       expect((await request(app).get(`${API}/page?path=/signup`)).body.data).toEqual({ redirect: '/demo' });
       const page = (await request(app).get(`${API}/page?path=/demo`)).body.data;
-      expect(page).toMatchObject({ key: 'demo', doc: { seo: { title: 'Book a demo | NClean' }, blocks: [{ type: 'demo', heading: 'Book a demo', doneTitle: 'Thank you. We will call you.' }] } });
+      expect(page).toMatchObject({ key: 'demo', doc: { seo: { title: 'See the demo | NClean' }, blocks: [{ type: 'demo', heading: 'See the demo', doneTitle: 'Thank you. We will call you.' }] } });
       expect((await website.trialToDemo()).changed).toEqual([]);
+      // The first wording for the demo is brought up to date as well
+      const later = await website.readSettings(); later.global.trialLabel = 'Book a demo'; await website.saveSettings(later);
+      expect((await website.trialToDemo()).changed).toEqual(['menus and settings']);
+      expect((await website.readSettings()).global.trialLabel).toBe('See the demo');
       expect(await website.addMissing()).toEqual([]); // nothing twice
     } finally {
       await WebsitePage.destroy({ where: {} }); await WebsiteSettings.destroy({ where: {} });
@@ -184,30 +188,66 @@ describe('From the free trial to a demo', () => {
 
 describe('Demo requests', () => {
   const phone = `98${crypto.randomInt(10000000, 99999999)}`;
-  const ask = (more) => request(app).post(`${API}/demo`).send({ name: 'Asha Rao', laundry: `Fresh ${RUN}`, country: 'IN', city: 'Pune', phone, stores: '2-3', orders: '20-50', starts: 'now', ...more });
+  const fields = (n, more) => ({ name: 'Asha Rao', laundry: `Fresh ${RUN}`, country: 'IN', city: 'Pune', phone, email: email(n), stores: '2-3', orders: '20-50', starts: 'now', ...more });
+  // Each visitor from an address of their own, or the tests run into the limits for one
+  const post = (path, body, from = `203.0.113.${crypto.randomInt(1, 250)}`) => request(app).post(API + path).set('X-Forwarded-For', from).send(body);
+  const ask = (n, more) => post('/demo', fields(n, more));
+  const confirm = async (n, more) => { const res = await ask(n, more); expect(res.status).toBe(201); return (await post('/demo/verify', { id: res.body.data.id, code: codes[email(n)] })).body.data.key; };
   const list = async (query = {}) => (await boss('get', `/demos?${new URLSearchParams({ search: RUN, ...query })}`)).body.data;
 
-  test('a request is kept and told to us once; sent again before the call it stays one line', async () => {
+  test('only a confirmed email comes into the list; the same person again stays one line', async () => {
     const tell = jest.spyOn(mail, 'tellUs').mockResolvedValue();
-    const res = await ask();
-    expect(res.status).toBe(201); expect(res.body.data ?? null).toBeNull();
-    expect((await ask({ city: 'Mumbai' })).status).toBe(201);
-    expect((await ask({ laundry: `Late ${RUN}`, country: 'AE', region: 'Dubai', city: '', phone: '050 765 4321', starts: 'later', language: 'ar' })).status).toBe(201);
-    expect((await ask({ laundry: `Robot ${RUN}`, phone: '9811111111', website: 'http://spam.test' })).status).toBe(201);
+    const res = await ask('d1');
+    expect(res.status).toBe(201); expect(res.body.data).toEqual({ id: expect.any(String), email: email('d1') });
+    expect((await list()).demos).toEqual([]);
+    const code = codes[email('d1')]; const wrong = code === '000000' ? '111111' : '000000';
+    expect((await post('/demo/verify', { id: res.body.data.id, code: wrong })).status).toBe(422);
+    expect((await post('/verify', { id: res.body.data.id, code })).status).toBe(410); // not good for a trial
+    expect((await list()).demos).toEqual([]);
+    expect((await post('/demo/verify', { id: res.body.data.id, code })).body.data.key).toBeTruthy();
+    expect((await post('/demo/verify', { id: res.body.data.id, code })).status).toBe(410); // once
+    await confirm('d1', { city: 'Mumbai' });
+    await confirm('d2', { laundry: `Late ${RUN}`, country: 'AE', region: 'Dubai', city: '', phone: '050 765 4321', starts: 'later', language: 'ar' });
     const { demos, counts } = await list({ status: 'new' });
-    expect(demos.map((d) => [d.laundry, d.city, d.phone.slice(0, 3), d.startsText])).toEqual([[`Fresh ${RUN}`, 'Mumbai', '+91', 'Wants to start this month'], [`Late ${RUN}`, 'Dubai', '+97', 'Only looking for now']]); // the soonest first
+    expect(demos.map((d) => [d.laundry, d.city, d.phone.slice(0, 3), d.email, d.startsText, d.opens])).toEqual([[`Fresh ${RUN}`, 'Mumbai', '+91', email('d1'), 'Wants to start this month', 0], [`Late ${RUN}`, 'Dubai', '+97', email('d2'), 'Only looking for now', 0]]); // the soonest first
     expect(counts).toEqual({ new: 2, called: 0, demo: 0, won: 0, lost: 0 });
     await new Promise((r) => { setTimeout(r, 100); });
-    expect(tell).toHaveBeenCalledTimes(2); expect(tell.mock.calls[0][1]).toBe(`Demo request: Fresh ${RUN}`); tell.mockRestore();
+    expect(tell).toHaveBeenCalledTimes(2); expect(tell.mock.calls[0][1]).toBe(`Demo request: Fresh ${RUN}`); expect(tell.mock.calls[0][2]).toContain(email('d1')); tell.mockRestore();
   });
 
-  test.each([['name', { name: ' ' }], ['city', { city: '' }], ['phone', { phone: '12' }], ['country', { country: 'constructor' }], ['Emirate', { country: 'AE', phone: '0501234567' }], ['stores', { stores: 'toString' }], ['orders', { orders: '' }], ['starts', { starts: null }]])(
-    'a wrong %s is refused', async (_, more) => {
-      const before = await WebsiteDemo.count();
-      const res = await request(app).post(`${API}/demo`).set('X-Forwarded-For', '203.0.113.9').send({ name: 'A', laundry: `Bad ${RUN}`, country: 'IN', city: 'Pune', phone, stores: '1', orders: '0-20', starts: 'now', ...more });
-      expect([422, 429]).toContain(res.status); expect(await WebsiteDemo.count()).toBe(before);
-    },
+  test('five wrong codes end it, and a robot gets no email', async () => {
+    const { id } = (await ask('d3')).body.data; const code = codes[email('d3')]; const wrong = code === '000000' ? '111111' : '000000';
+    for (let i = 0; i < 5; i += 1) expect((await post('/demo/verify', { id, code: wrong })).status).toBe(422);
+    expect((await post('/demo/verify', { id, code })).status).toBe(410);
+    const robot = await ask('robot', { website: 'http://spam.test' });
+    expect(robot.status).toBe(201); expect(robot.body.data.id).toBeTruthy(); expect(codes[email('robot')]).toBeUndefined();
+  });
+
+  test.each([['name', { name: ' ' }], ['laundry', { laundry: '' }], ['city', { city: '' }], ['empty phone', { phone: '' }], ['phone', { phone: '12' }], ['email', { email: 'x@y' }], ['empty email', { email: '' }], ['country', { country: 'constructor' }], ['Emirate', { country: 'AE', phone: '0501234567' }], ['stores', { stores: 'toString' }], ['orders', { orders: '' }], ['starts', { starts: null }]])(
+    'a wrong %s is refused', async (_, more) => { expect((await ask('bad', more)).status).toBe(422); expect(codes[email('bad')]).toBeUndefined(); },
   );
+
+  test('the demo opens only with the key from the code; the UAE sees its own store', async () => {
+    process.env.TRIALS_URL = 'http://trials.test'; process.env.TRIALS_TOKEN = 'token'; const realFetch = global.fetch;
+    try {
+      global.fetch = jest.fn(async (url, { body }) => ({ ok: true, status: 200, json: async () => ({ data: { code: JSON.parse(body).country === 'AE' ? 'DEMOAE' : 'DEMOIN', ticket: 'pass' } }) }));
+      for (const key of [undefined, 'x', tokens.superadmin]) expect((await post('/demo/open', { key })).status).toBe(401);
+      expect(global.fetch).not.toHaveBeenCalled();
+      const key = await confirm('d1');
+      global.fetch.mockImplementationOnce(async () => ({ ok: true, status: 200, json: async () => ({ data: { making: true } }) }));
+      expect((await post('/demo/open', { key })).body.data).toEqual({ making: true }); // not counted as opened
+      expect((await post('/demo/open', { key })).body.data.url).toMatch(/\/login\?code=DEMOIN&lang=en#ticket=pass$/);
+      await post('/demo/open', { key });
+      expect((await post('/demo/open', { key: await confirm('d2', { laundry: `Late ${RUN}`, country: 'AE', region: 'Dubai', phone: '0507654321', language: 'ar' }) })).body.data.url).toMatch(/code=DEMOAE&lang=ar#ticket=pass$/);
+      expect((await list({ search: email('d1') })).demos[0]).toMatchObject({ opens: 2, openedAt: expect.any(String) });
+      // Another country sees India's
+      await post('/demo/open', { key: await confirm('d4', { laundry: `Kenya ${RUN}`, country: 'KE', city: 'Nairobi', phone: '712345678' }) });
+      expect(JSON.parse(global.fetch.mock.calls.at(-1)[1].body)).toEqual({ do: 'visit', country: 'IN' });
+      await boss('delete', `/demos/${(await list({ search: 'Kenya' })).demos[0].id}`);
+      expect((await boss('patch', `/demos/${(await list({ search: email('d2') })).demos[0].id}`, { status: 'lost' })).status).toBe(200);
+      await confirm('d2', { laundry: `Late ${RUN}` }); expect((await list({ search: email('d2') })).demos[0].status).toBe('new'); // back again
+    } finally { global.fetch = realFetch; delete process.env.TRIALS_URL; delete process.env.TRIALS_TOKEN; }
+  });
 
   test('our team moves it along, notes and deletes it; nobody else sees it', async () => {
     const [d] = (await list({ status: 'new' })).demos;

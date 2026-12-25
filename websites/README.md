@@ -16,7 +16,7 @@ npm run build      # live के लिए, फिर npm start
 ```
 
 `.env.example` को `.env` बनाकर `API_URL` में backend का पता दें (पहले से `http://127.0.0.1:5002`).
-"Book a demo" की requests Super Admin → Website → Demo requests में दिखती हैं.
+Demo देखने वालों की requests Super Admin → Website → Demo requests में दिखती हैं.
 
 ## कहाँ क्या है
 
@@ -24,7 +24,7 @@ npm run build      # live के लिए, फिर npm start
 | --- | --- |
 | `server.js`, `server/` | पन्ने, robots.txt, sitemap.xml, पुराने पतों के redirect, backend तक demo request और login |
 | `src/blocks` | हर block का design |
-| `src/pages` | Book a demo, login, पुराने trials का dashboard, article, 404 |
+| `src/pages` | Demo form और email code, login, पुराने trials का dashboard, article, 404 |
 | `src/visuals` | पानी और बुलबुले, और चार 3D दृश्य (फ़ोन, van, washing machine, दरवाज़ा). ये code से बनते हैं, photo नहीं हैं |
 | `src/styles.css` | सारे रंग और नाप |
 | `public/images` | Logo, दृश्यों की पहली तस्वीर, और link share करने पर दिखने वाली तस्वीर |

@@ -33,9 +33,12 @@ export const saveCompany = (key, company) => {
  * the website, so they stay on the panel's login page.
  */
 const WEBSITE = (import.meta.env.VITE_WEBSITE_URL || '').replace(/\/+$/, '');
+const ourSite = () => WEBSITE + (isArabic ? '/uae/ar' : country.code === 'AE' ? '/uae' : '');
+/** A visitor in the website's look-only demo: back to the website, there is nothing to sign in to here. Null for others. */
+export const demoWebsite = () => (WEBSITE && /^DEMO(IN|AE)$/.test(readCompany(STORE_COMPANY)?.code) ? ourSite() : null);
 export const websiteLogin = (role) => {
   if (!WEBSITE || role !== 'admin' || !readCompany(STORE_COMPANY)?.apiUrl.includes('/trials/')) return null;
-  return WEBSITE + (isArabic ? '/uae/ar' : country.code === 'AE' ? '/uae' : '') + '/login?out=1';
+  return demoWebsite() || `${ourSite()}/login?out=1`;
 };
 
 /** Address of the API: the company's server. With codes on and no company there is none (sign in first). */

@@ -286,4 +286,4 @@ const updateAccount = async (id, body = {}) => {
   return adminView(a);
 };
 
-module.exports = { text, placeOf, languageOf, isId, panelLogin, openStore, signUp, resend, verify, logIn, openSession, closeSession, accountOf, askReset, resetPassword, view, saveWorkspace, saveProfile, changePassword, askPlan, listAccounts, updateAccount };
+module.exports = { emailOf, startPending, takeCode, text, placeOf, languageOf, isId, panelLogin, openStore, signUp, resend, verify, logIn, openSession, closeSession, accountOf, askReset, resetPassword, view, saveWorkspace, saveProfile, changePassword, askPlan, listAccounts, updateAccount };

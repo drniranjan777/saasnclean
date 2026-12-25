@@ -1,6 +1,6 @@
 const http = require('http');
 const crypto = require('crypto');
-const { createStores, CODE } = require('./stores');
+const { createStores, CODE, lookOnly } = require('./stores');
 
 /**
  *   /open, /state, /demo     only our website's backend, with the token
@@ -11,9 +11,17 @@ const json = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'a
 const same = (a, b) => { const h = (s) => crypto.createHash('sha256').update(String(s)).digest(); return crypto.timingSafeEqual(h(a), h(b)); };
 const bodyOf = async (req) => { let t = ''; for await (const d of req) { t += d; if (t.length > 20000) throw Object.assign(new Error('Too long'), { status: 413 }); } return JSON.parse(t || '{}'); };
 
+// In a visitors' demo store only these may be sent: the pass that signs in, a bill's preview and its print link. Nothing is saved.
+const HARMLESS = /^\/api\/v1\/admin\/(trial-login|invoice-settings\/preview|invoices\/[\w-]+\/link)$/;
+const onlyLooking = (method, address) => ['GET', 'HEAD', 'OPTIONS'].includes(method) || (method === 'POST' && HARMLESS.test(address.split('?')[0]));
+
 const createServer = (config, stores = createStores(config)) => {
   const toStore = async (req, res, code, rest) => {
     const origin = { 'Access-Control-Allow-Origin': config.storesUrl, Vary: 'Origin' }; // so the panel can read an error too
+    if (lookOnly(code) && !onlyLooking(req.method, rest)) {
+      Object.entries(origin).forEach(([k, v]) => res.setHeader(k, v)); req.resume();
+      return json(res, 403, { success: false, message: 'This demo is for looking around, so nothing is saved. We will call you and show you the rest.' });
+    }
     let store;
     try { store = await stores.reach(code); } catch (e) { Object.entries(origin).forEach(([k, v]) => res.setHeader(k, v)); throw e; }
     store.used = Date.now(); store.busy += 1;
@@ -49,6 +57,8 @@ if (require.main === module) {
   const config = require('./config').fromFile();
   const { server, stores } = createServer(config);
   server.listen(config.port, '127.0.0.1', () => console.log(`Trial stores on http://127.0.0.1:${config.port}`));
+  const freshen = () => stores.freshen().catch((e) => console.error(e.message));
+  setTimeout(freshen, 5000); setInterval(freshen, 10 * 60000);
   for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { stores.close(); process.exit(0); });
 }
 

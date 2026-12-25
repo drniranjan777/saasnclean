@@ -40,6 +40,7 @@ const setState = async (a) => {
  * The demo store (Company Code DEMO), which we show to laundries: 'state', 'open' (a pass that signs in once) or 'reset',
  * which makes it anew with sample orders of the last weeks. A reset goes on after the answer: ask for the state until
  * `making` is false.
+ * 'visit' is for the website's visitors: a store of the same kind that can only be looked at, one for each country.
  */
 const demo = (what, country) => {
   if (!enabled()) throw Object.assign(new Error('The demo store is not set up on this server (TRIALS_URL and TRIALS_TOKEN)'), { statusCode: 404 });

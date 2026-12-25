@@ -1,6 +1,6 @@
 # Trial stores
 
-This service keeps the **demo store** we show on calls, and the stores of the free trials from before sign-up was closed.
+This service keeps the **demo stores**, and the stores of the free trials from before sign-up was closed.
 It makes and runs them. The steps for the server are in `deploy/ncleanpos.com/STEPS.md`.
 
 - **A trial is a real store:** its own database (`nclean_trial_<code>`), secrets, pictures and Company Code (`T` and 8
@@ -10,7 +10,9 @@ It makes and runs them. The steps for the server are in `deploy/ncleanpos.com/ST
 - **Signing in:** the website hands the owner a pass that works once, for 3 minutes. The email and password of the sign-up
   work too, in the panel and the owner app with the Company Code. A password changed later on the website is not changed
   in the store.
-- **The demo store** has the Company Code `DEMO`, no end and no plan to pay. Super Admin → Website → Demo requests opens and
+- **The visitors' demo stores**, `DEMOIN` and `DEMOAE`, open from ncleanpos.com after an email code. `server.js` lets nothing be
+  saved in them. They are made on their own and again every 6 hours in the daytime, never while someone is in one.
+- **Our own demo store** has the Company Code `DEMO`, no end and no plan to pay. Super Admin → Website → Demo requests opens and
   resets it: a reset makes its database anew and fills it (`laundry-backend/scripts/demo-data.js`). Its password stays.
 - **At the end** a trial's store locks itself; 7 days later it no longer opens. Nothing is deleted by itself.
 

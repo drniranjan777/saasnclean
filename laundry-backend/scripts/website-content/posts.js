@@ -7,8 +7,8 @@ const post = (slug, key, site, p) => ({
     blocks: [
       { type: 'sections', heading: '', intro: p.intro, dateLabel: '', tocTitle: site === 'uae-ar' ? 'في هذا الدليل' : 'In this guide', items: p.items.map(([heading, body]) => ({ heading, body })) },
       site === 'uae-ar'
-        ? { type: 'cta', heading: 'شاهد الطلب عبر الإنترنت لمغسلتك', text: 'نعرض عليك ذلك في عرض مجاني مدته 15 دقيقة.', primaryLabel: 'احجز عرضًا توضيحيًا', primaryHref: '/uae/ar/demo' }
-        : { type: 'cta', heading: p.cta || 'See online orders for your own laundry', text: 'We show you how in a free 15-minute demo.', primaryLabel: 'Book a demo', primaryHref: '/demo' },
+        ? { type: 'cta', heading: 'شاهد الطلب عبر الإنترنت لمغسلتك', text: 'شاهد ذلك في عرضنا المجاني.', primaryLabel: 'شاهد العرض التوضيحي', primaryHref: '/uae/ar/demo' }
+        : { type: 'cta', heading: p.cta || 'See online orders for your own laundry', text: 'See how in our free demo.', primaryLabel: 'See the demo', primaryHref: '/demo' },
     ],
   },
 });
@@ -57,7 +57,7 @@ module.exports = [
     ],
   }),
   post('choose-laundry-software', 'post-choose', 'global', {
-    title: 'What to check before buying laundry software', category: SHOP, art: 'checklist', tone: 'ice', cta: 'Ask us these questions in a demo',
+    title: 'What to check before buying laundry software', category: SHOP, art: 'checklist', tone: 'ice', cta: 'Look at these things in our demo',
     excerpt: 'Questions to ask in any demo or trial.',
     description: 'A checklist for choosing laundry software: billing speed, garment tags, customer app, rider app, tax invoices, reports, support and price.', keywords: 'best laundry software, laundry software checklist, laundry POS features',
     intro: 'A demo always looks smooth. The real test is a busy Saturday with a queue at the counter. Ask to see the things below done live, with prices and orders like your own.',

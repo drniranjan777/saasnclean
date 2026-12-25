@@ -1,5 +1,5 @@
 export const page = (path, site, more = {}) => ({ path, site, kind: 'page', key: '', title: path, noindex: false, publishedAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-02T00:00:00.000Z', ...more });
-const menu = { name: 'NClean', topNote: '', switchLabel: '', switchHref: '', productsLabel: '', products: [], menu: [{ label: 'Blog', href: '/blog' }], loginLabel: 'Log in', loginHref: '/login', trialLabel: 'Book a demo', trialHref: '/demo', footerText: '', columns: [], companyTitle: '', productOf: '', legal: [] };
+const menu = { name: 'NClean', topNote: '', switchLabel: '', switchHref: '', productsLabel: '', products: [], menu: [{ label: 'Blog', href: '/blog' }], loginLabel: 'Log in', loginHref: '/login', trialLabel: 'See the demo', trialHref: '/demo', footerText: '', columns: [], companyTitle: '', productOf: '', legal: [] };
 export const site = () => ({
   url: 'https://ncleanpos.com', moved: { '/old-pos': '/pos' }, countries: { IN: { name: 'India', dial: '91' }, AE: { name: 'United Arab Emirates', dial: '971' } }, emirates: ['Dubai'],
   plans: [{ country: 'IN', period: 'monthly', label: 'Monthly', price: 1500, currency: 'INR', symbol: '₹', taxPercent: 18, taxName: 'GST' }, { country: 'AE', period: 'monthly', label: 'Monthly', price: 119, currency: 'AED', symbol: 'AED', taxPercent: 0, taxName: 'VAT' }],

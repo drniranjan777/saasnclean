@@ -12,12 +12,12 @@ export const T = {
     loginEmail: 'Email', newHere: 'New to NClean?', storeTitle: 'Log in with a Company Code', storeCode: 'Company Code', storeOpen: 'Open store panel',
     notFound: 'This page isn’t here', notFoundText: 'It may have moved, or the address has a typing mistake.', goHome: 'Go to the home page', seeBlog: 'Read the blog', perMonth: 'a month', perYear: 'a year', plusTax: (n, p) => `+ ${p}% ${n}`, noTax: 'All taxes included', updated: 'Updated',
     demo: {
-      book: 'Book a demo', city: 'City', mobile: 'Mobile number (WhatsApp)', stores: 'How many stores?', orders: 'Orders in a day', starts: 'When do you want to start?', choose: 'Choose one', send: 'Book my demo',
+      book: 'See the demo', shop: 'Laundry or store name', email: 'Email', city: 'City', mobile: 'Mobile number (WhatsApp)', stores: 'How many stores?', orders: 'Orders in a day', starts: 'When do you want to start?', choose: 'Choose one', send: 'Send my code', verify: 'Open the demo', opening: 'Opening the demo', openingText: 'This can take up to a minute. Please keep this page open.', again: 'Open the demo again',
       choices: {
         stores: [['1', '1 store'], ['2-3', '2 to 3 stores'], ['4-10', '4 to 10 stores'], ['10+', 'More than 10']], orders: [['0-20', 'Up to 20'], ['20-50', '20 to 50'], ['50-100', '50 to 100'], ['100+', 'More than 100']],
         starts: [['now', 'This month'], ['quarter', 'In 1 to 3 months'], ['later', 'Only looking for now']],
       },
-      consent: ['We will call or WhatsApp you about this demo. See our ', 'Privacy policy', '.'], useUae: 'Book a UAE demo', useGlobal: 'Book a Global demo',
+      consent: ['We send a code to your email, and will call or WhatsApp you about the demo. See our ', 'Privacy policy', '.'], useUae: 'See the UAE demo', useGlobal: 'See the Global demo',
     },
   },
   ar: {
@@ -32,12 +32,12 @@ export const T = {
     loginEmail: 'البريد الإلكتروني', newHere: 'جديد على NClean؟', storeTitle: 'تسجيل الدخول برمز الشركة', storeCode: 'رمز الشركة', storeOpen: 'افتح لوحة المتجر',
     notFound: 'هذه الصفحة غير موجودة', notFoundText: 'ربما نُقلت أو أن العنوان غير صحيح.', goHome: 'الصفحة الرئيسية', seeBlog: 'اقرأ المدونة', perMonth: 'شهريًا', perYear: 'سنويًا', plusTax: (n, p) => `+ ${p}% ${n === 'VAT' ? 'ضريبة القيمة المضافة' : n}`, noTax: 'شامل جميع الضرائب', updated: 'آخر تحديث',
     demo: {
-      book: 'احجز عرضًا توضيحيًا', city: 'المدينة', mobile: 'رقم الهاتف المتحرك (واتساب)', stores: 'كم عدد متاجرك؟', orders: 'عدد الطلبات في اليوم', starts: 'متى تريد أن تبدأ؟', choose: 'اختر', send: 'احجز العرض',
+      book: 'شاهد العرض التوضيحي', shop: 'اسم المغسلة أو المتجر', email: 'البريد الإلكتروني', city: 'المدينة', mobile: 'رقم الهاتف المتحرك (واتساب)', stores: 'كم عدد متاجرك؟', orders: 'عدد الطلبات في اليوم', starts: 'متى تريد أن تبدأ؟', choose: 'اختر', send: 'أرسل الرمز', verify: 'افتح العرض', opening: 'جارٍ فتح العرض', openingText: 'قد يستغرق ذلك دقيقة. أبقِ هذه الصفحة مفتوحة.', again: 'افتح العرض مرة أخرى',
       choices: {
         stores: [['1', 'متجر واحد'], ['2-3', 'من 2 إلى 3 متاجر'], ['4-10', 'من 4 إلى 10 متاجر'], ['10+', 'أكثر من 10 متاجر']], orders: [['0-20', 'حتى 20'], ['20-50', 'من 20 إلى 50'], ['50-100', 'من 50 إلى 100'], ['100+', 'أكثر من 100']],
         starts: [['now', 'هذا الشهر'], ['quarter', 'خلال شهر إلى 3 أشهر'], ['later', 'أستكشف فقط حاليًا']],
       },
-      consent: ['سنتصل بك أو نراسلك عبر واتساب بشأن هذا العرض. اطّلع على ', 'سياسة الخصوصية', '.'], useUae: 'احجز عرض الإمارات', useGlobal: 'احجز العرض العالمي',
+      consent: ['نرسل رمزًا إلى بريدك، وسنتصل بك أو نراسلك عبر واتساب بشأن العرض. اطّلع على ', 'سياسة الخصوصية', '.'], useUae: 'شاهد عرض الإمارات', useGlobal: 'شاهد العرض العالمي',
     },
   },
 };
@@ -45,6 +45,7 @@ export const EMIRATES_AR = { Dubai: 'دبي', 'Abu Dhabi': 'أبوظبي', Sharj
 
 /** What the server answers in English, for the Arabic site */
 const SERVER_AR = {
+  'Please fill in the form again to open the demo.': 'يرجى ملء النموذج مرة أخرى لفتح العرض.',
   'Choose how many stores you have': 'اختر عدد متاجرك', 'Choose how many orders you get in a day': 'اختر عدد الطلبات في اليوم', 'Choose when you want to start': 'اختر متى تريد أن تبدأ', 'Choose your Emirate': 'اختر الإمارة', 'Enter your city': 'أدخل المدينة',
   'Your store could not be opened. Please try again in a minute.': 'تعذر فتح متجرك. حاول مرة أخرى بعد دقيقة.',
   'Enter a valid email address': 'أدخل بريدًا إلكترونيًا صحيحًا', 'The password needs at least 8 characters': 'كلمة المرور تحتاج إلى 8 أحرف على الأقل', 'The password is too long': 'كلمة المرور طويلة جدًا', 'Enter your name': 'أدخل اسمك', 'Enter your laundry’s name': 'أدخل اسم المغسلة',

@@ -78,7 +78,7 @@ const BLOCKS = {
     items: F.list('Sections', { heading: F.text('Heading', 200), body: F.rich('Text') }, { itemLabel: 'heading' }),
   } },
   signup: { label: 'Sign-up form', only: true, fields: { heading: F.text('Heading (H1)'), text: F.text('Text') } },
-  demo: { label: 'Book a demo form', only: true, fields: { heading: F.text('Heading (H1)'), text: F.area('Text', 300), doneTitle: F.text('Heading after it is sent', 80), doneText: F.area('Text after it is sent', 300) } },
+  demo: { label: 'Demo form', only: true, fields: { heading: F.text('Heading (H1)'), text: F.area('Text', 300), doneTitle: F.text('Heading when the demo store can’t open', 80), doneText: F.area('Text when the demo store can’t open', 300) } },
   login: { label: 'Log-in form', only: true, fields: { heading: F.text('Heading (H1)'), text: F.text('Text') } },
 };
 const COMMON = { anchor: F.text('Name for links to this block, e.g. faq', 40), hidden: F.bool('Hide this block') };

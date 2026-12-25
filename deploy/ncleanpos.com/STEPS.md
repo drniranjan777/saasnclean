@@ -77,12 +77,19 @@ Privacy policy और Terms किसी वकील को दिखा ले
 ## 7. जाँच
 
 1. `https://ncleanpos.com`, `/uae` और `/uae/ar` खोलें.
-2. **Book a demo** का form भरें. वही request Super Admin → Website → Demo requests में दिखे, और support email पर उसकी खबर आए.
+2. **See the demo** का form अपने email से भरें और email में आया code डालें: demo store खुले. वही request Super Admin → Website → Demo requests में दिखे, और support email पर उसकी खबर आए.
 3. Super Admin में किसी पन्ने का एक शब्द बदलकर Publish करें: 10-20 seconds में website पर दिखे.
 
 ## Demo store
 
-Free trials are closed. A visitor books a demo, you call them, and you show the one demo store. Only that store uses memory (about 150 MB, and only while it is open).
+Free trials are closed. A visitor fills in the form, confirms the email with a 6-digit code, and the demo store opens. Then you call them.
+
+There are three demo stores. Each uses about 150 MB, and only while someone is in it:
+
+- `DEMOIN` and `DEMOAE` are for visitors (UAE visitors see the UAE one, all others India's). **They can only be looked at: nothing can be saved.** They are made on their own, and made again during the day so the orders are today's.
+- `DEMO` is yours, for calls. Everything works in it.
+
+**Email must work** (`SMTP2GO_API_KEY` and `SMTP_FROM` in the NClean backend's `.env`). Without it no code is sent and nobody can see the demo.
 
 **First time, if `laundry-trials` is not on the server yet:** do steps 1 to 6 of the next section. It keeps the demo store too.
 
@@ -96,20 +103,21 @@ Free trials are closed. A visitor books a demo, you call them, and you show the 
    node scripts/setup-website.js
    ```
 
-   The last command changes "free trial" to "Book a demo" on every page, live at once. A text you changed yourself stays as it is and is listed: change it under Super Admin → Website. Restart the backend.
+   The last command changes "free trial" to "See the demo" on every page, live at once. A text you changed yourself stays as it is and is listed: change it under Super Admin → Website. Restart the backend.
 2. The copy in `/var/www/nclean-trials/backend`: the new code too (no `.env`), `npm ci --include=dev`. The new `laundry-trials` files go into `/var/www/nclean-trials/service` (keep its `.env` and `stores`). There:
 
    ```
    node prepare.js
    pm2 restart nclean-trials
    ```
+   A few seconds later it makes the visitors' stores (`pm2 logs nclean-trials` shows an error if it can't).
 3. Put the new `laundry-directory` files in (keep `clients.json`) and run `pm2 restart company-codes`.
 4. Build and put in the new panel and the new website. Do this right after step 1: the old website has no demo form.
 5. Super Admin → Website → **Demo requests** → choose India or UAE → **Make demo store**. It takes about a minute.
 
 Press **Reset demo** on the day of a demo, so the orders are today's. The Company Code (`DEMO`), email and password for the owner app are on the same page.
 
-- Earlier trials keep working until they end. When none is left, set `MAX_RUNNING=2` in `/var/www/nclean-trials/service/.env`.
+- Earlier trials keep working until they end. When none is left, set `MAX_RUNNING=3` in `/var/www/nclean-trials/service/.env`.
 - `WEBSITE_TRIALS=1` in the backend's `.env` lets sign-ups in again. The website has no page for it any more unless you add one.
 
 ## Trial के अपने-आप बनने वाले stores

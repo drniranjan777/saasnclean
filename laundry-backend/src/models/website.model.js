@@ -73,6 +73,9 @@ const WebsiteDemo = sequelize.define('WebsiteDemo', {
   country: { type: DataTypes.STRING(2), allowNull: false },
   city: { type: DataTypes.STRING(80), allowNull: false },
   phone: { type: DataTypes.STRING(20), allowNull: false },
+  email: { type: DataTypes.STRING(254), allowNull: true }, // confirmed with a code
+  opens: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 }, // how often they opened the demo store
+  openedAt: { type: DataTypes.DATE, allowNull: true, field: 'opened_at' },
   stores: { type: DataTypes.STRING(10), allowNull: false },
   orders: { type: DataTypes.STRING(10), allowNull: false },
   starts: { type: DataTypes.STRING(10), allowNull: false },

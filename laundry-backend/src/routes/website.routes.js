@@ -15,7 +15,9 @@ router.use(c.onlyOurs);
 router.get('/site', c.site);
 router.get('/page', c.page);
 
-router.post('/demo', rateLimit({ windowMs: 60 * MIN, max: 10, message }), c.askDemo);
+router.post('/demo', emails, c.askDemo);
+router.post('/demo/verify', codes, c.confirmDemo);
+router.post('/demo/open', rateLimit({ windowMs: 15 * MIN, max: 150, message }), c.openDemo);
 router.post('/signup', emails, c.signUp);
 router.post('/resend', emails, c.resend);
 router.post('/verify', codes, c.verify);

@@ -29,7 +29,7 @@ function DemoStore() {
 
   return (
     <section className="bg-white rounded-xl shadow-sm p-5 text-sm">
-      <h3 className="font-semibold text-gray-800">Demo store</h3>
+      <h3 className="font-semibold text-gray-800">Your demo store</h3><p className="mt-1 text-gray-600">For calls, only yours. Visitors of the website see stores of their own, where nothing can be changed.</p>
       {down && <p className="mt-1 text-red-700" role="alert">{down} <button type="button" className="underline" onClick={load}>Try again</button></p>}
       {!s ? !down && <p className="mt-1 text-gray-400">Loading…</p> : !s.ready ? (
         <p className="mt-1 text-gray-600">Not set up on this server yet. Follow “Demo store” in deploy/ncleanpos.com/STEPS.md.</p>
@@ -65,13 +65,14 @@ function Demo({ d, changed }) {
     <li className="px-5 py-4">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="w-full text-left grid sm:grid-cols-[1.4fr_1.2fr_1.2fr_auto] gap-x-4 gap-y-1 text-sm">
         <span className="min-w-0"><span className="block font-medium text-gray-800 truncate" dir="auto">{d.laundry}</span><span className="block text-gray-500 truncate" dir="auto">{d.name}</span></span>
-        <span className="min-w-0 text-gray-600"><span className="block" dir="ltr">{d.phone}</span><span className="block truncate" dir="auto">{d.city}, {d.countryName}</span></span>
+        <span className="min-w-0 text-gray-600"><span className="block" dir="ltr">{d.phone}</span>{d.email && <span className="block truncate" dir="ltr">{d.email}</span>}<span className="block truncate" dir="auto">{d.city}, {d.countryName}</span></span>
         <span className="text-gray-600"><span className={d.starts === 'now' ? 'font-medium text-green-700' : ''}>{d.startsText}</span><span className="block text-gray-500">{d.stores}, {d.orders.charAt(0).toLowerCase() + d.orders.slice(1)}</span></span>
         <span className="sm:text-right sm:w-28"><span className={`inline-block px-2 py-1 rounded-full text-xs font-medium ${STATUS[d.status][1]}`}>{STATUS[d.status][0]}</span><span className="block mt-1 text-xs text-gray-500">{when(d.askedAt)}</span></span>
       </button>
       {open && (
         <div className="mt-4 space-y-4">
-          <div className="flex flex-wrap gap-2"><a className={dark} href={`tel:${d.phone}`}>Call</a><a className={plain} href={`https://wa.me/${digits}`} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>{d.language === 'ar' && <span className="self-center text-sm text-gray-500">Wrote from the Arabic website</span>}</div>
+          <div className="flex flex-wrap gap-2"><a className={dark} href={`tel:${d.phone}`}>Call</a><a className={plain} href={`https://wa.me/${digits}`} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>{d.email && <a className={plain} href={`mailto:${d.email}`}>Email</a>}{d.language === 'ar' && <span className="self-center text-sm text-gray-500">Wrote from the Arabic website</span>}</div>
+          <p className="text-sm text-gray-600">{d.opens ? `Opened the demo ${d.opens === 1 ? 'once' : `${d.opens} times`}, last on ${when(d.openedAt)}.` : 'Has not opened the demo store yet.'}{d.email && ' The email is confirmed with a code.'}</p>
           <div role="group" aria-label="Step"><p className="text-xs text-gray-500 mb-1">Step{d.status !== 'new' && ` (since ${day(d.statusAt)})`}</p><div className="flex flex-wrap gap-2">{Object.entries(STATUS).map(([k, [label]]) => <button key={k} type="button" disabled={busy || d.status === k} aria-pressed={d.status === k} onClick={() => send({ status: k })} className={`px-3 py-1.5 rounded-lg text-sm font-medium border ${d.status === k ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>{label}</button>)}</div></div>
           <div><label className="text-xs text-gray-500">Your note (the customer never sees it)<textarea rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} className={input} /></label><div className="mt-2 flex flex-wrap justify-between gap-2"><button type="button" disabled={busy || note === d.note} onClick={() => send({ note })} className={plain}>Save note</button><button type="button" disabled={busy} onClick={() => window.confirm(`Delete the request of ${d.laundry}? This can't be undone.`) && run(() => superApi.delete(`/website/demos/${d.id}`))} className={`${plain} text-red-700`}>Delete</button></div></div>
         </div>
@@ -89,8 +90,8 @@ export default function DemosPage() {
   const tabs = [...Object.entries(STATUS).map(([k, [label]]) => [k, label, data?.counts[k]]), ['', 'All', data && total]];
   return (
     <div className="max-w-5xl space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-2xl font-bold text-gray-800">Demo requests</h2><p className="text-sm text-gray-500">Laundries that booked a demo on the website. Call them the same day.</p></div><label className="text-xs text-gray-500 w-full sm:w-72">Find by name, laundry, phone or city<input type="search" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className={input} /></label></div>
-      {!(emailReady && settings.contact.email) && <p className="bg-amber-50 border border-amber-200 rounded-xl px-5 py-3 text-sm text-amber-900">You get no email about a new request yet. {emailReady ? 'Fill in the support email under Menus and contact.' : 'Set up email on the server first (SMTP2GO_API_KEY and SMTP_FROM).'}</p>}
+      <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-2xl font-bold text-gray-800">Demo requests</h2><p className="text-sm text-gray-500">Laundries that confirmed their email to see the demo on the website. Call them the same day.</p></div><label className="text-xs text-gray-500 w-full sm:w-72">Find by name, laundry, phone, email or city<input type="search" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className={input} /></label></div>
+      {!(emailReady && settings.contact.email) && <p className="bg-amber-50 border border-amber-200 rounded-xl px-5 py-3 text-sm text-amber-900">{emailReady ? 'You get no email about a new request yet. Fill in the support email under Menus and contact.' : 'Nobody can see the demo yet: the email code can’t be sent. Set up email on the server first (SMTP2GO_API_KEY and SMTP_FROM).'}</p>}
       <DemoStore />
       <div className="flex flex-wrap gap-2" role="group" aria-label="Step">{tabs.map(([k, label, n]) => <button key={label} type="button" aria-pressed={status === k} onClick={() => { setStatus(k); setPage(1); }} className={`px-3 py-1.5 rounded-lg text-sm font-medium border ${status === k ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-gray-600 hover:bg-gray-50'}`}>{label}{n !== undefined && n !== null && ` ${n}`}</button>)}</div>
       <section className="bg-white rounded-xl shadow-sm">{!data ? <p className="p-6 text-gray-400">Loading…</p> : !data.demos.length ? <p className="p-6 text-sm text-gray-500">{search ? 'Nobody found.' : status === 'new' ? 'No new requests.' : 'Nothing here yet.'}</p> : <ul className="divide-y">{data.demos.map((d) => <Demo key={d.id} d={d} changed={() => setTurn((n) => n + 1)} />)}</ul>}</section>

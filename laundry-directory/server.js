@@ -27,10 +27,10 @@ const send = (res, status, body) => {
 };
 const fail = (res, status, message) => send(res, status, { success: false, message });
 
-// Free trials from ncleanpos.com, and the demo store (DEMO), are kept by laundry-trials on this machine, not in the list. Empty: no trials.
+// Free trials from ncleanpos.com, and the demo stores (DEMO, DEMOIN, DEMOAE), are kept by laundry-trials on this machine, not in the list. Empty: no trials.
 const findTrial = async (code) => {
   const trials = (process.env.TRIALS_URL || '').replace(/\/+$/, '');
-  if (!trials || !/^(T[A-Z0-9]{8}|DEMO)$/.test(code)) return null;
+  if (!trials || !/^(T[A-Z0-9]{8}|DEMO(IN|AE)?)$/.test(code)) return null;
   try {
     const res = await fetch(`${trials}/clients/${code}`, { signal: AbortSignal.timeout(5000) });
     return res.ok ? (await res.json()).data : null;

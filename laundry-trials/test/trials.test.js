@@ -28,15 +28,15 @@ test('only a ready, active and not long ended trial opens; nothing outside its f
   const s = createStores(config); test.after(() => s.close());
   put('TAAAAAAAA'); put('TBBBBBBBB', { active: false }); put('TCCCCCCCC', { ready: false }); put('TDDDDDDDD', { endsAt: '2020-01-01T00:00:00Z' });
   assert.deepEqual(s.lookup('TAAAAAAAA'), { code: 'TAAAAAAAA', name: 'Shop TAAAAAAAA', apiUrl: 'https://stores.test/trials/TAAAAAAAA/api/v1' });
-  for (const c of ['TBBBBBBBB', 'TCCCCCCCC', 'TZZZZZZZZ', '../TAAAAAAAA', 'NCLEAN', 'DEMO']) assert.equal(s.lookup(c), null);
+  for (const c of ['TBBBBBBBB', 'TCCCCCCCC', 'TZZZZZZZZ', '../TAAAAAAAA', 'NCLEAN', 'DEMO', 'DEMOIN', 'DEMOXX']) assert.equal(s.lookup(c), null);
   await assert.rejects(s.reach('TBBBBBBBB'), { status: 403 }); await assert.rejects(s.reach('TCCCCCCCC'), { status: 404 }); await assert.rejects(s.reach('TDDDDDDDD'), { status: 403 });
-  await assert.rejects(s.open('../../etc', {}), { status: 422 }); await assert.rejects(s.open('DEMO', {}), { status: 422 }, 'a sign-up never gets the demo store');
+  await assert.rejects(s.open('../../etc', {}), { status: 422 }); for (const c of ['DEMO', 'DEMOIN', 'DEMOAE']) await assert.rejects(s.open(c, {}), { status: 422 }, 'a sign-up never gets a demo store');
 });
 
 test('the demo store: its sign-in is told, it has no end and only our two countries', async () => {
   const s = createStores(config); test.after(() => s.close());
   assert.deepEqual(await s.demo('state'), { code: 'DEMO', making: false, failed: false, made: false });
-  await assert.rejects(s.demo('open'), { status: 404 }); await assert.rejects(s.demo('reset', 'US'), { status: 422 }); await assert.rejects(s.demo('drop'), { status: 422 });
+  await assert.rejects(s.demo('open'), { status: 404 }); await assert.rejects(s.demo('reset', 'US'), { status: 422 }); await assert.rejects(s.demo('drop'), { status: 422 }); await assert.rejects(s.demo('visit', 'constructor'), { status: 422 });
   put('DEMO', { country: 'AE', madeAt: 'then', endsAt: '2999-01-01T00:00:00.000Z', login: { id: 'x', email: 'demo@x.test', password: 'p' } });
   assert.deepEqual(await s.demo('state'), { code: 'DEMO', making: false, failed: false, made: true, country: 'AE', madeAt: 'then', email: 'demo@x.test', password: 'p' });
   assert.equal(s.lookup('DEMO').apiUrl, 'https://stores.test/trials/DEMO/api/v1');
@@ -45,7 +45,7 @@ test('the demo store: its sign-in is told, it has no end and only our two countr
 test('visitors reach the store only; making stores needs the token', async (t) => {
   const seen = []; const shop = http.createServer((q, r) => { seen.push([q.method, q.url, q.headers['x-forwarded-for']]); r.end('{"ok":true}'); }); await new Promise((ok) => { shop.listen(0, '127.0.0.1', ok); });
   const store = { port: shop.address().port, busy: 0, used: 0 }; const asked = [];
-  const stores = { running: new Map(), list: () => [], lookup: (c) => (c === 'TAAAAAAAA' ? { code: c } : null), open: async (code, b) => { asked.push([code, b]); return { ticket: 't' }; }, setState: async () => true, reach: async (c) => { if (c !== 'TAAAAAAAA') throw Object.assign(new Error('gone'), { status: 404 }); return store; } };
+  const stores = { running: new Map(), list: () => [], lookup: (c) => (c === 'TAAAAAAAA' ? { code: c } : null), open: async (code, b) => { asked.push([code, b]); return { ticket: 't' }; }, setState: async () => true, reach: async (c) => { if (!['TAAAAAAAA', 'DEMOIN', 'DEMO'].includes(c)) throw Object.assign(new Error('gone'), { status: 404 }); return store; } };
   const { server } = createServer(config, stores); await new Promise((ok) => { server.listen(0, '127.0.0.1', ok); });
   t.after(() => { shop.close(); server.close(); shop.closeAllConnections(); server.closeAllConnections(); });
   const at = `http://127.0.0.1:${server.address().port}`; const status = async (p, o) => (await fetch(at + p, o)).status;
@@ -53,6 +53,16 @@ test('visitors reach the store only; making stores needs the token', async (t) =
   assert.deepEqual(seen[0], ['POST', '/api/v1/admin/orders?x=1', '9.9.9.9']);
   for (let i = 0; i < 20 && store.busy; i += 1) await new Promise((ok) => { setTimeout(ok, 10); });
   assert.equal(store.busy, 0, 'or the store never sleeps');
+  // A visitor's demo is only looked at; our own one works like any store
+  const p = '/api/v1/admin'; const before = seen.length;
+  for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+    const no = await fetch(`${at}/trials/DEMOIN${p}/items/1`, { method, body: method === 'DELETE' ? undefined : 'x' });
+    assert.equal(no.status, 403); assert.equal(no.headers.get('access-control-allow-origin'), 'https://stores.test'); assert.match((await no.json()).message, /nothing is saved/);
+  }
+  for (const no of ['login', 'pos/create-order', 'trial-login/x', 'x?y=/api/v1/admin/trial-login', 'items/../trial-login%2f..%2fitems']) assert.equal(await status(`/trials/DEMOIN${p}/${no}`, { method: 'POST', body: 'x' }), 403, no);
+  assert.equal(seen.length, before);
+  assert.equal(await status(`/trials/DEMOIN${p}/bookings?page=1`), 200); assert.equal(await status(`/trials/DEMOIN${p}/trial-login`, { method: 'POST', body: '{}' }), 200);
+  assert.equal(await status(`/trials/DEMO${p}/items/1`, { method: 'POST', body: 'x' }), 200);
   const lost = await fetch(`${at}/trials/TZZZZZZZZ/api/v1/x`); assert.equal(lost.status, 404); assert.equal(lost.headers.get('access-control-allow-origin'), 'https://stores.test');
   assert.equal(await status('/trials/TAAAAAAAA/health'), 404); assert.equal(await status('/clients/TAAAAAAAA'), 200); assert.equal(await status('/clients/TZZZZZZZZ'), 404);
   const open = (authorization) => status('/open', { method: 'POST', headers: { ...(authorization && { authorization }) }, body: '{"code":"TAAAAAAAA","laundry":"x"}' });
