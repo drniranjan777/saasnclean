@@ -8,6 +8,7 @@ import '../../core/utils/format.dart';
 import '../../core/widgets/forms.dart';
 import '../../core/widgets/kit.dart';
 import '../shared/store_catalogue.dart';
+import '../orders/tell_customer.dart';
 import 'receiving_count.dart';
 
 /// Counting page for staff standing at the counter: big − / + per garment, and the running count with the one button
@@ -54,12 +55,14 @@ class _CountFormState extends ConsumerState<CountForm> {
           title: 'Save with ${plural(n, 'difference')}?', message: 'Expected ${_sheet.expected}, received ${_sheet.received}. The count can\'t be changed after this.', action: 'Save count');
       if (!ok || !mounted) return;
     }
+    final tell = TellCustomer(context, ref, _booking);
     setState(() => _busy = true);
     try {
       final res = await ref.read(apiProvider).post('/admin/receiving/${_booking['id']}/verify', _sheet.payload);
       HapticFeedback.mediumImpact();
       if (mounted) toast(context, res.message);
       await widget.onSaved(); // shows the result page in place of this one
+      await tell.ifMoved(said: res.message);
     } catch (e) {
       if (mounted) toastError(context, e);
     }

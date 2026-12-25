@@ -14,6 +14,7 @@ import '../shared/bill_sheet.dart';
 import '../shared/date_range.dart';
 import '../shared/paged.dart';
 import '../shared/status.dart';
+import '../orders/tell_customer.dart';
 import 'pickup_data.dart';
 import 'pickup_rules.dart';
 
@@ -185,10 +186,12 @@ class _BookingCard extends ConsumerWidget {
       ],
     );
     if (id == null || !context.mounted) return;
+    final tell = TellCustomer(context, ref, b);
     try {
       // expectedDriverId: refused when someone else changed the partner meanwhile
       await ref.read(apiProvider).post('/admin/bookings/${b['id']}/assign-driver', {'driverId': id, 'expectedDriverId': b['driverId']});
       if (context.mounted) toast(context, 'Pickup partner assigned');
+      await tell.ifMoved(said: 'Pickup partner assigned');
     } catch (e) {
       if (context.mounted) toastError(context, e);
     }

@@ -14,6 +14,7 @@ import '../shared/garment_picture.dart';
 import 'order_data.dart';
 import 'order_logic.dart';
 import 'order_steps.dart';
+import 'tell_customer.dart';
 
 /// One order: where it is, everything that can be done with it, and its details. The main next step stays at the
 /// bottom, under the thumb.
@@ -158,7 +159,7 @@ class _Body extends ConsumerWidget {
                   tooltip: a.label,
                   style: IconButton.styleFrom(backgroundColor: a.act == Act.call ? AppColors.blueTint : AppColors.greenTint, foregroundColor: a.act == Act.call ? AppColors.blue : AppColors.green, minimumSize: const Size(46, 46)),
                   onPressed: () => run(a),
-                  icon: Icon(a.icon, size: 21),
+                  icon: a.act == Act.whatsapp ? const WhatsAppIcon(size: 23) : Icon(a.icon, size: 21),
                 ),
               ),
           ]),

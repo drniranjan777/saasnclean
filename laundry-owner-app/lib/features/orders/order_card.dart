@@ -13,6 +13,7 @@ import '../shared/garment_picture.dart';
 import 'order_data.dart';
 import 'order_logic.dart';
 import 'order_steps.dart';
+import 'tell_customer.dart';
 
 /// Quick call button on a card; nothing without a phone number or for roles that don't talk to customers
 class CallButton extends StatelessWidget {
@@ -81,6 +82,14 @@ class OrderCard extends ConsumerWidget {
                       if (where.isNotEmpty) Text(where, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: AppColors.muted)),
                     ]),
                   ),
+                  if (phone && o['status'] != 'cancelled')
+                    IconButton.filledTonal(
+                      tooltip: 'Message the customer on WhatsApp',
+                      style: IconButton.styleFrom(backgroundColor: AppColors.greenTint, foregroundColor: const Color(0xFF128C4B), minimumSize: const Size(44, 44)),
+                      onPressed: () => runOrderAction(context, ref, o, const OrderAction(Act.whatsapp, '', Icons.chat_rounded)),
+                      icon: const WhatsAppIcon(),
+                    ),
+                  if (phone && open) const SizedBox(width: 6),
                   if (phone && open) CallButton(onTap: () => runOrderAction(context, ref, o, const OrderAction(Act.call, '', Icons.call))),
                 ]),
                 const SizedBox(height: 10),

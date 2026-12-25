@@ -238,21 +238,60 @@ DateInfo? dateLine(Order o, [DateTime? now]) {
   return DateInfo('$kind $lower${text.isEmpty ? '' : ', $text'}', icon, overdue: overdue);
 }
 
-/// WhatsApp chat with a ready-to-send message; staff press send themselves
+/// Steps the customer is told about when an order reaches them
+bool tellsCustomer(Order o) => !const ['pending', 'cancelled'].contains(o['status']);
+
+/// What to write to the customer about where the order is now. Dates already past are left out.
+String customerMessage(Order o, String store) {
+  final name = str(o['customerName']).trim();
+  final order = 'your ${Server.name} order #${o['orderNumber']}';
+  final clothes = 'your clothes (${Server.name} order #${o['orderNumber']})';
+  final shop = store.isEmpty || store == 'All stores' ? 'our store' : store;
+  final today = istToday();
+  String day(Object? v) {
+    final d = validDay(v);
+    return d.isEmpty || d.compareTo(today) < 0 ? '' : formatDate(d).replaceFirst(' ${today.substring(0, 4)}', '');
+  }
+
+  String pickup() {
+    final d = day(o['pickupDate']), slot = asMap(o['timeSlot']);
+    if (d.isEmpty) return '';
+    final from = timeLabel(slot['startTime']), to = timeLabel(slot['endTime']);
+    final time = from.isEmpty ? str(slot['label']) : (to.isEmpty ? from : '$from - $to');
+    return ' Pickup: $d${time.isEmpty ? '' : ', $time'}.';
+  }
+
+  String due(String word) {
+    final d = day(o['estimatedDeliveryDate']), time = timeLabel(o['dueTime']);
+    return d.isEmpty ? '' : ' $word $d${time.isEmpty ? '' : ', $time'}.';
+  }
+
+  String total() {
+    if (isUnbilled(o)) return '';
+    final left = o['paymentStatus'] == 'paid' ? 0.0 : balanceDue(o);
+    return ' Total: ${rupees(o['total'])}${left <= 0 ? ' (paid)' : (toPaise(left) < toPaise(o['total']) ? ', to pay: ${rupees(left)}' : '')}.';
+  }
+
+  final text = switch (o['status']) {
+    'confirmed' => isOffline(o) ? 'we have received $clothes.${due('Expected by')}' : 'we have received $order.${pickup()}',
+    'pickup_scheduled' when o['pickupStartedAt'] != null => 'our pickup partner is on the way to collect $clothes.',
+    'pickup_scheduled' => '$order is accepted.${pickup()}',
+    'picked_up' => 'we have collected $clothes.${due('Expected by')}',
+    'in_process' => '$clothes are being cleaned.${due('Expected by')}',
+    'ready' when !isOffline(o) => '$clothes are cleaned and ready. We will deliver them soon.${total()}',
+    'ready' || 'ready_for_pickup' => '$clothes are ready to collect at $shop.${total()}',
+    'out_for_delivery' => '$clothes are on the way to you.${total()}',
+    'delivered' => '$clothes are delivered. Thank you!',
+    'collected' => '$clothes are handed over. Thank you!',
+    _ => 'this is ${Server.name} about your order #${o['orderNumber']}.',
+  };
+  return '${name.isEmpty ? 'Hello' : 'Hello $name'}, $text';
+}
+
+/// WhatsApp at the customer with that message written; staff press Send themselves. '' without a mobile number.
 String whatsappLink(Order o, String store) {
   final m = mobileDigits(o['customerPhone']);
-  if (m.isEmpty) return '';
-  final name = str(o['customerName']).trim();
-  final hello = name.isEmpty ? 'Hello' : 'Hello $name';
-  final s = o['status'];
-  final shop = store.isEmpty || store == 'All stores' ? 'our store' : store;
-  final where = s == 'ready_for_pickup' || (isOffline(o) && s == 'ready')
-      ? ' and ready for pickup at $shop'
-      : (s == 'out_for_delivery' ? ' and out for delivery' : '');
-  final msg = const ['ready', 'ready_for_pickup', 'out_for_delivery'].contains(s)
-      ? '$hello, your ${Server.name} order #${o['orderNumber']} is cleaned$where.${isUnbilled(o) ? '' : ' Order total: ${rupees(o['total'])}.'} Thank you!'
-      : '$hello, this is ${Server.name} about your order #${o['orderNumber']}.';
-  return 'https://wa.me/${waNumber(m)}?text=${Uri.encodeComponent(msg)}';
+  return m.isEmpty ? '' : 'https://wa.me/${waNumber(m)}?text=${Uri.encodeComponent(customerMessage(o, store))}';
 }
 
 /// The bill's lines, adding up to the total as the server works it out

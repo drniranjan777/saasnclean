@@ -11,6 +11,7 @@ import '../../core/widgets/forms.dart';
 import '../../core/widgets/kit.dart';
 import '../shared/paged.dart';
 import '../shared/status.dart';
+import '../orders/tell_customer.dart';
 
 final customerProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, id) async => (await ref.watch(apiProvider).get('/admin/users/$id')).map);
 
@@ -148,7 +149,7 @@ class _Hero extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: FilledButton.icon(
-                  style: button, onPressed: () => openLink(context, 'https://wa.me/${waNumber(phone)}'), icon: const Icon(Icons.chat_rounded, size: 18), label: const FittedBox(child: Text('WhatsApp'))),
+                  style: button, onPressed: () => openLink(context, 'https://wa.me/${waNumber(phone)}'), icon: const WhatsAppIcon(size: 19), label: const FittedBox(child: Text('WhatsApp'))),
             ),
           ]),
         ],

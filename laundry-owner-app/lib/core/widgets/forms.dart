@@ -25,12 +25,14 @@ void toast(BuildContext context, String message, {bool error = false}) {
 void toastError(BuildContext context, Object error) => toast(context, ApiException.from(error).message, error: true);
 
 /// Open a phone call, WhatsApp, or a signed invoice / tag page in its own app.
-Future<void> openLink(BuildContext context, String url) async {
+/// False (and says so) when nothing on the phone can.
+Future<bool> openLink(BuildContext context, String url) async {
   var ok = false;
   try {
     ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
   } catch (_) {/* said below */}
   if (!ok && context.mounted) toast(context, "Couldn't open this on your phone", error: true);
+  return ok;
 }
 
 Future<void> callPhone(BuildContext context, Object? phone) => openLink(context, 'tel:+${waNumber(mobileDigits(phone))}');

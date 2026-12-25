@@ -14,6 +14,7 @@ import 'collect_sheet.dart';
 import 'history_sheet.dart';
 import 'order_data.dart';
 import 'order_logic.dart';
+import 'tell_customer.dart';
 
 /// Orders whose status is being saved: their buttons wait
 class BusyOrders extends Notifier<Set<String>> {
@@ -34,53 +35,65 @@ final busyOrdersProvider = NotifierProvider<BusyOrders, Set<String>>(BusyOrders.
 /// and the order page.
 Future<void> runOrderAction(BuildContext context, WidgetRef ref, Order o, OrderAction a) async {
   final id = str(o['id']);
+  final tell = TellCustomer(context, ref, o);
+  var told = false; // nothing to tell the customer, or the page itself offered it
   switch (a.act) {
     case Act.call:
       return callPhone(context, o['customerPhone']);
     case Act.whatsapp:
-      return openLink(context, whatsappLink(o, storeOf(ref, o)));
+      await openLink(context, whatsappLink(o, storeNow(ref, o)));
+      return;
     case Act.garments:
       await context.push(Routes.garments(id));
     case Act.receive:
       await context.push(Routes.receivingSheet(id));
+      told = true;
     case Act.history:
       return showOrderHistory(context, id, str(o['orderNumber']));
     case Act.move:
       await _moveTo(context, ref, o, a.to!);
       return;
     case Act.startPickup:
-      await _save(context, ref, o, 'Out for pickup', (api) => api.post('/admin/bookings/$id/start-pickup'));
+      await _save(context, ref, o, 'Out for pickup', {'pickupStartedAt': DateTime.now().toIso8601String()}, (api) => api.post('/admin/bookings/$id/start-pickup'));
       return;
     case Act.assign:
       if (await showSheetWidget<bool>(context, _AssignSheet(order: o)) != true) return;
     case Act.bill:
       if (!await billPickup(context, o)) return;
+      told = true;
     case Act.collectCounter:
       await showSheetWidget<bool>(context, CollectSheet(order: o)); // a step may be saved even when it was closed early
     case Act.deliver:
       if (!await _deliver(context, ref, o)) return;
     case Act.schedule:
       if (await showSheetWidget<bool>(context, _ScheduleSheet(order: o)) != true) return;
+      told = true;
     case Act.cancel || Act.backToReady:
       if (!await _withReason(context, ref, o, a.to!)) return;
+      told = true;
     case Act.correct:
       if (!await _correct(context, ref, o)) return;
+      told = true;
   }
   if (context.mounted) ordersChanged(ref);
+  if (!told) await tell.ifMoved();
 }
 
 Future<void> _moveTo(BuildContext context, WidgetRef ref, Order o, String to) =>
-    _save(context, ref, o, moveLabel(to), (api) => api.patch('/bookings/${o['id']}/status', {'status': to}));
+    _save(context, ref, o, moveLabel(to), {'status': to, 'pickupStartedAt': null}, (api) => api.patch('/bookings/${o['id']}/status', {'status': to}));
 
-/// A step without a sheet: saved at once, with the order's buttons waiting
-Future<void> _save(BuildContext context, WidgetRef ref, Order o, String done, Future<Object?> Function(Api api) send) async {
+/// A step without a sheet: saved at once, with the order's buttons waiting. [after]: what it changes on the order, for the
+/// message to the customer
+Future<void> _save(BuildContext context, WidgetRef ref, Order o, String done, Order after, Future<Object?> Function(Api api) send) async {
   final id = str(o['id']);
   final busy = ref.read(busyOrdersProvider.notifier);
+  final tell = TellCustomer(context, ref, o);
   if (!busy.start(id)) return;
   HapticFeedback.selectionClick();
   try {
     await send(ref.read(apiProvider));
-    if (context.mounted) toast(context, '#${o['orderNumber']} → $done');
+    final said = '#${o['orderNumber']} → $done';
+    if (!tell.offer({...o, ...after}, said: said) && context.mounted) toast(context, said);
   } catch (e) {
     if (context.mounted) toastError(context, e);
   } finally {
