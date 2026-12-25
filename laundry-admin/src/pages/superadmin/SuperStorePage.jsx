@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import superApi from '../../api/superadmin';
 import { errMsg } from '../../utils/billing';
 import IntegrationCard from '../../components/IntegrationCard';
+import WebhookAddress from './WebhookAddress';
 import { AddMonths, StoresAllowed, UsageCounts } from './StoreAccountControls';
 
 const NAMES = { monthly: 'Monthly', yearly: 'Yearly' };
@@ -44,11 +45,12 @@ const STATUS = { off: ['No subscription (never locks)', 'bg-gray-100 text-gray-7
 export default function SuperStorePage() {
   const [data, setData] = useState(null);
   const [keys, setKeys] = useState(null);
+  const [hook, setHook] = useState(null); // apart from the keys: saving it must not empty a key just typed
   const [busy, setBusy] = useState(false);
   const [end, setEnd] = useState('');
   const [planCountry, setPlanCountry] = useState(''); // the country whose plans are open; the store's own at first
   const load = () => superApi.get('/store-account').then((r) => setData(r.data)).catch((err) => toast.error(errMsg(err)));
-  const loadKeys = () => superApi.get('/integrations').then((r) => { setKeys(r.data.platform_razorpay); load(); }).catch((err) => toast.error(errMsg(err)));
+  const loadKeys = () => superApi.get('/integrations').then((r) => { setKeys(r.data.platform_razorpay); setHook(r.data.platform_razorpay); load(); }).catch((err) => toast.error(errMsg(err)));
   useEffect(() => { loadKeys(); }, []);
   if (!data) return <p className="text-gray-400 text-center py-12">Loading…</p>;
 
@@ -126,11 +128,10 @@ export default function SuperStorePage() {
         {data.clockDiffers && <p className="mt-3 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">This server's clock, phone numbers and tax follow another country. Set STORE_COUNTRY={data.country.code} in its .env and restart it, so reports and due dates use local time, and phones and the tax on bills are the country's own. For a new store only: it moves where old days begin and end, and customers saved with the old numbers can't sign in.</p>}
       </section>
 
-      {keys && <IntegrationCard provider="platform_razorpay" view={keys} onSaved={loadKeys} extra={
+      {keys && hook && <IntegrationCard provider="platform_razorpay" view={keys} onSaved={loadKeys} extra={
         <div className="text-sm text-gray-500 space-y-1">
           <p>Your own Razorpay account: the owner's renewals are paid into it. The owner never sees these keys, and they are not used for the store's customers.</p>
-          <p>Webhook URL (events: payment.captured, order.paid):</p>
-          <code className="block bg-gray-50 border rounded px-2 py-1 text-xs break-all">{keys.webhookUrl}</code>
+          <WebhookAddress url={hook.webhookUrl} usual={hook.webhookUrlUsual || hook.webhookUrl} onSaved={setHook} />
         </div>
       } />}
 

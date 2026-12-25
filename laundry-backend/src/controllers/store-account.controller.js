@@ -4,6 +4,7 @@ const { CODE } = require('../config/store-country');
 const { StorePlanPayment } = require('../models/store-account.model');
 const paymentService = require('../services/payment.service');
 const { validSignature } = require('./webhook.controller');
+const webhookAddress = require('../services/webhook-address.service');
 const { sendSuccess, sendError } = require('../utils/response');
 const { audit } = require('../services/audit.service');
 const usage = require('../services/usage.service');
@@ -53,6 +54,8 @@ const check = wrap(async (req, res) => {
 
 /** POST /payments/platform/webhook (raw body): our own Razorpay account */
 const webhook = async (req, res) => {
+  const check = webhookAddress.answerTo(req); // our own test of a new address
+  if (check) return res.json(check);
   const creds = await account.platformCredentials().catch(() => null);
   if (!creds?.webhookSecret) return res.status(503).json({ success: false, message: 'Webhook secret not configured' });
   if (!validSignature(req.body, req.get('X-Razorpay-Signature'), creds.webhookSecret)) return res.status(400).json({ success: false, message: 'Invalid signature' });

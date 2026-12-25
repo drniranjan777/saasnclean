@@ -109,6 +109,43 @@ describe('Super Admin', () => {
       expect((await call('put', `${SUPER}/plans/monthly`, role, { price: 1 })).status).toBe(403);
     }
   });
+  test('the webhook address can be changed, only by the Super Admin and only to one that reaches this server', async () => {
+    const PATH = '/api/v1/superadmin/integrations/platform_razorpay/webhook-address';
+    const HERE = '/api/v1/payments/platform/webhook';
+    const NEW = `https://pay.example.com${HERE}`;
+    const save = (url, role = 'superadmin') => call('put', PATH, role, { url });
+    const shown = async () => (await call('get', '/api/v1/superadmin/integrations', 'superadmin')).body.data.platform_razorpay;
+    const before = process.env.PUBLIC_BASE_URL;
+    process.env.PUBLIC_BASE_URL = 'https://store.example.com'; // supertest has a new port for each call
+    const usual = `https://store.example.com${HERE}`;
+    const razorpay = global.fetch;
+    let answer = async () => ({ status: 404, json: async () => ({}) });
+    global.fetch = jest.fn((url, options) => answer(url, options));
+    try {
+      for (const role of ['admin', 'manager', 'counter_staff', 'customer']) expect((await save(NEW, role)).status).toBe(403);
+      for (const bad of ['pay.example.com', 'http://pay.example.com/x', 'ftp://a.b', `${NEW}?a=1`, 'https://a:b@pay.example.com/']) expect((await save(bad)).status).toBe(422);
+      expect(global.fetch).not.toHaveBeenCalled();
+      expect((await save(NEW)).status).toBe(422); // nothing there
+      answer = async () => ({ status: 200, json: async () => ({ success: true, check: 'another server' }) });
+      expect((await save(NEW)).status).toBe(422);
+      answer = async () => { throw new Error('no such domain'); };
+      expect((await save(NEW)).status).toBe(422);
+      expect((await shown()).webhookUrl).toBe(usual);
+
+      answer = async (url, { headers, body }) => { const res = await request(app).post(new URL(url).pathname).set(headers).send(body); return { status: res.status, json: async () => res.body }; };
+      expect((await save(`https://pay.example.com/api/v1/wrong`)).status).toBe(422);
+      expect((await save(` ${NEW} `)).body.data).toEqual({ webhookUrl: NEW, webhookUrlUsual: usual });
+      // Saving the keys keeps it, and a changed address leaves the keys as they were
+      await call('put', '/api/v1/superadmin/integrations/platform_razorpay', 'superadmin', { environments: { live: { config: { keyId: 'rzp_live_x' } } } });
+      expect(await shown()).toMatchObject({ webhookUrl: NEW, enabled: true, environments: { test: { secrets: { webhookSecret: { set: true } } } } });
+      expect((await save('')).body.data.webhookUrl).toBe(usual);
+    } finally {
+      global.fetch = razorpay;
+      if (before === undefined) delete process.env.PUBLIC_BASE_URL; else process.env.PUBLIC_BASE_URL = before;
+    }
+    // The check opens nothing: a report without a signature is still refused
+    expect((await request(app).post(HERE).send({ event: 'order.paid' })).status).toBe(400);
+  });
   test('there are only two plans, with checked prices', async () => {
     expect((await call('put', `${SUPER}/plans/weekly`, 'superadmin', { price: 10 })).status).toBe(404);
     for (const price of [0, -1, 'x', '', 2000000]) expect((await call('put', `${SUPER}/plans/monthly`, 'superadmin', { price })).status).toBe(422);

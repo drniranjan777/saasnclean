@@ -105,10 +105,12 @@ export default function IntegrationCard({ provider, view, onSaved, extra, phone,
   const [enabled, setEnabled] = useState(view.enabled);
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState('');
+  const [shown, setShown] = useState(''); // the typed secret that is readable; a saved one never is
 
   useEffect(() => {
     setConfig(Object.fromEntries(['test', 'live'].map(e => [e, { ...(view.environments[e]?.config || {}) }])));
     setSecrets({ test: {}, live: {} });
+    setShown('');
     setEnabled(view.enabled);
   }, [view]);
 
@@ -182,9 +184,10 @@ export default function IntegrationCard({ provider, view, onSaved, extra, phone,
           </label>
         ))}
         {spec.secrets.map(([k, t]) => (
-          <label key={k} className="block text-xs text-gray-500">{t} {ev?.secrets[k]?.set ? <span className="text-green-700">· saved {ev.secrets[k].masked}</span> : <span className="text-amber-700">· not set</span>}
+          <label key={k} className="block text-xs text-gray-500">{t} {secrets[env]?.[k] ? <span className="text-amber-700">· not saved yet: press Save</span> : ev?.secrets[k]?.set ? <span className="text-green-700">· saved {ev.secrets[k].masked}</span> : <span className="text-amber-700">· not set</span>}
             <div className="flex gap-2 mt-1">
-              <input type="password" value={secrets[env]?.[k] || ''} placeholder={ev?.secrets[k]?.set ? 'Leave blank to keep the saved value' : 'Paste the value'} onChange={(e) => setSecrets(s => ({ ...s, [env]: { ...(s[env] || {}), [k]: e.target.value } }))} className="flex-1 border rounded-lg px-3 py-2 text-sm font-mono" autoComplete="new-password" />
+              <input type={shown === env + k ? 'text' : 'password'} value={secrets[env]?.[k] || ''} placeholder={ev?.secrets[k]?.set ? 'Leave blank to keep the saved value' : 'Paste the value'} onChange={(e) => setSecrets(s => ({ ...s, [env]: { ...(s[env] || {}), [k]: e.target.value } }))} className="flex-1 min-w-0 border rounded-lg px-3 py-2 text-sm font-mono" autoComplete="new-password" />
+              {secrets[env]?.[k] && <button type="button" onClick={() => setShown(s => (s === env + k ? '' : env + k))} className="px-2 border rounded-lg text-xs">{shown === env + k ? 'Hide' : 'Show'}</button>}
               {ev?.secrets[k]?.set && <button type="button" onClick={() => clearSecret(k)} className="px-2 border rounded-lg text-xs text-red-600">Remove</button>}
             </div>
           </label>

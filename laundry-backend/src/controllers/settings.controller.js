@@ -16,6 +16,7 @@ const bulkSms = require('../services/yourbulksms.service');
 const smsService = require('../services/sms.service');
 const print = require('../services/print.service');
 const { baseUrl } = require('../utils/base-url');
+const webhookAddress = require('../services/webhook-address.service');
 const checkout = require('../services/gateway-checkout.service');
 const storeAccount = require('../services/store-account.service');
 const { isAmount, toPaise, fromPaise } = require('../utils/money');
@@ -384,7 +385,7 @@ const getIntegrations = async (req, res, next) => {
     return sendSuccess(res, 200, 'Integrations', {
       razorpay: razorpayView(req, rzp),
       gateways: await gatewayViews(req),
-      platform_razorpay: { ...integrations.publicView('platform_razorpay', platform), webhookUrl: `${baseUrl(req)}/api/v1/payments/platform/webhook` },
+      platform_razorpay: { ...integrations.publicView('platform_razorpay', platform), ...webhookAddress.view(req, platform) },
       // A store's SMS is sent by our own server: there is nothing about it here
       ...(storeSms.central() ? { centralSms: true, smsProviders: [] } : {
         twilio: integrations.publicView('twilio', tw),
@@ -659,7 +660,20 @@ const testIntegration = async (req, res, next) => {
   }
 };
 
+/** PUT /superadmin/integrations/platform_razorpay/webhook-address { url }: empty for this server's own address */
+const saveWebhookAddress = async (req, res, next) => {
+  try {
+    const { before, ...after } = await webhookAddress.save(req, req.body?.url, req.user.id);
+    await audit(req, { action: 'integration.platform_razorpay.webhook-address', entity: 'integration', entityId: 'platform_razorpay', before: { webhookUrl: before }, after: { webhookUrl: after.webhookUrl } });
+    return sendSuccess(res, 200, 'Address saved. Enter the same address in Razorpay.', after);
+  } catch (error) {
+    if (error.statusCode) return fail(res, error.statusCode, error.message);
+    next(error);
+  }
+};
+
 module.exports = {
+  saveWebhookAddress,
   listServices, createService, updateService, deleteService, getServicePrices, updateServicePrices,
   getInvoiceSettings, saveInvoiceSettings, previewSettings, uploadBrandImage,
   getIntegrations, getPaymentGateway, ownGateway, saveIntegration, testIntegration, importBulkSmsEnv, sampleInvoice,

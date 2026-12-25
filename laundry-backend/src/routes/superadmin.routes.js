@@ -74,6 +74,7 @@ router.put('/otp-settings', otpSettings.saveOtpSettings);
 
 // Integrations: Razorpay, Twilio and YourBulkSMS (secrets encrypted, never returned)
 router.get('/integrations', settings.getIntegrations);
+router.put('/integrations/platform_razorpay/webhook-address', settings.saveWebhookAddress);
 router.put('/integrations/:provider', settings.saveIntegration);
 router.post('/integrations/bulksms/import-env', settings.importBulkSmsEnv);
 router.post('/integrations/:provider/test', settings.testIntegration);
