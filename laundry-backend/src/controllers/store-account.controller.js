@@ -6,6 +6,7 @@ const paymentService = require('../services/payment.service');
 const { validSignature } = require('./webhook.controller');
 const { sendSuccess, sendError } = require('../utils/response');
 const { audit } = require('../services/audit.service');
+const usage = require('../services/usage.service');
 const logger = require('../utils/logger');
 
 const wrap = (fn) => async (req, res, next) => {
@@ -22,8 +23,8 @@ const view = async (role) => {
   const a = await account.readAccount();
   const out = { ...account.statusOf(a), period: a.period, country: account.countryView(a) };
   if (role !== 'admin') return out;
-  const [plans, payments, creds] = await Promise.all([account.listPlans(a.country), account.listPayments(countryOf(a.country).offset), account.platformCredentials()]);
-  return { ...out, plans, payments, canPayOnline: !!creds };
+  const [plans, payments, creds, stores] = await Promise.all([account.listPlans(a.country), account.listPayments(countryOf(a.country).offset), account.platformCredentials(), account.storesOf(a)]);
+  return { ...out, plans, payments, canPayOnline: !!creds, stores };
 };
 
 /** GET /admin/store-subscription */
@@ -73,9 +74,9 @@ const webhook = async (req, res) => {
 
 const superView = async () => {
   const a = await account.readAccount();
-  const [plans, payments, creds] = await Promise.all([account.listPlans(), account.listPayments(countryOf(a.country).offset), account.platformCredentials()]);
+  const [plans, payments, creds, stores, used] = await Promise.all([account.listPlans(), account.listPayments(countryOf(a.country).offset), account.platformCredentials(), account.storesOf(a), usage.ofStore(a.country)]);
   return {
-    ...account.statusOf(a), period: a.period, country: account.countryView(a), plans, payments, canPayOnline: !!creds, trialDays: account.TRIAL_DAYS,
+    ...account.statusOf(a), period: a.period, country: account.countryView(a), plans, payments, canPayOnline: !!creds, trialDays: account.TRIAL_DAYS, months: account.MONTHS, stores, usage: used,
     // The clock, phones and tax are set by STORE_COUNTRY in the server's .env, not here
     clockDiffers: a.country !== CODE,
     countries: Object.entries(COUNTRIES).map(([code, c]) => ({ code, name: c.name, currency: c.currency, symbol: c.symbol, planTax: planTaxOf(code) })),
@@ -110,9 +111,17 @@ const recordManual = wrap(async (req, res) => {
   await logged(req, 'store_account.manual_payment', () => account.recordManual(req.body?.period, req.body, req.user.id));
   return sendSuccess(res, 200, 'Payment recorded and the time added', await superView());
 });
+const giveMonths = wrap(async (req, res) => {
+  await logged(req, 'store_account.months', () => account.giveMonths(req.body, req.user.id));
+  return sendSuccess(res, 200, 'The time is added', await superView());
+});
+const setLimit = wrap(async (req, res) => {
+  await logged(req, 'store_account.limit', () => account.setLimit(req.body?.allowed));
+  return sendSuccess(res, 200, 'Stores allowed saved', await superView());
+});
 const switchOff = wrap(async (req, res) => {
   await logged(req, 'store_account.off', () => account.switchOff());
   return sendSuccess(res, 200, 'This store now works without a subscription', await superView());
 });
 
-module.exports = { getMine, createOrder, verify, check, webhook, getAccount, saveCountry, savePlan, startTrial, setEndDate, recordManual, switchOff };
+module.exports = { getMine, createOrder, verify, check, webhook, getAccount, saveCountry, savePlan, startTrial, setEndDate, recordManual, giveMonths, setLimit, switchOff };

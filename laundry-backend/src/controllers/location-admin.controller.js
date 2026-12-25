@@ -13,6 +13,7 @@ const { STAFF_ROLES, isBranchRole } = require('../utils/roles');
 const staffService = require('../services/staff.service');
 const { cleanTaxId, taxIdProblem } = require('../utils/tax');
 const { PLACE } = require('../utils/place');
+const account = require('../services/store-account.service');
 
 const CODE_PATTERN = /^[A-Z0-9]{2,10}$/;
 const MANAGER_FIELDS = ['id', 'name', 'email', 'phone', 'isActive', 'lastLoginAt'];
@@ -100,7 +101,10 @@ const createLocation = async (req, res, next) => {
     const clash = await findClash({ code, invoicePrefix });
     if (clash) return sendError(res, 409, clash);
 
-    const location = await Location.create({ ...input, code, invoicePrefix, invoiceCounter: 0 });
+    const location = await sequelize.transaction(async (t) => {
+      if (input.isActive !== false) await account.assertRoom(t);
+      return Location.create({ ...input, code, invoicePrefix, invoiceCounter: 0 }, { transaction: t });
+    });
     return sendSuccess(res, 201, 'Location created', await summarise(location));
   } catch (error) {
     next(error);
@@ -130,7 +134,14 @@ const updateLocation = async (req, res, next) => {
     const clash = await findClash({ code: input.code, invoicePrefix: input.invoicePrefix }, location.id);
     if (clash) return sendError(res, 409, clash);
 
-    await location.update(input);
+    await sequelize.transaction(async (t) => {
+      // Opening it again takes a place, like a new one. Read again here: it may have been closed or opened meanwhile.
+      if (input.isActive === true) {
+        await location.reload({ transaction: t, lock: t.LOCK.UPDATE });
+        if (!location.isActive) await account.assertRoom(t);
+      }
+      await location.update(input, { transaction: t });
+    });
     return sendSuccess(res, 200, 'Location updated', await summarise(location));
   } catch (error) {
     next(error);

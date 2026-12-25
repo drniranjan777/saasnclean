@@ -199,6 +199,15 @@ Every store sends its login codes (OTP) through **your** SMS provider. The keys 
 - The demo stores send no SMS.
 - **Log in** on ncleanpos.com opens `stores.ncleanpos.com/login`: Company Code, email and password, the same for every store. Trial accounts from earlier use the link "Log in there" on that page.
 
+## Time, stores allowed and usage of each customer
+
+Nothing of its own to set up: it comes with the steps above. Database update **050** is part of `npm run migrate` (step 1) and `node prepare.js` (step 3); a store on a server of its own needs `npm run migrate` there. It only adds one empty field: **every store that already runs keeps no limit** until you set one. A new store starts with 1.
+
+- **Super Admin → Website → Stores:** open a customer to add 1, 2, 3, 6 or 12 months, set how many stores it may have open, and see its SMS. Until its database is updated the page says so there, and the store itself works as before.
+- **A store that is not in that list** (made by hand, like NClean): the same is in its own Super Admin → **Store subscription**.
+- **SMS and email sent**, below the list, counts by calendar month. Enter what one SMS costs you to see the cost. The count on **OTP & SMS** is of the last 24 hours and 30 days, so the two differ a little.
+- WhatsApp messages go from the store's own phone and cost nothing. Only how often staff opened a chat from an order is counted.
+
 ## Create store: a customer's real store
 
 Super Admin → Website → **Stores** → **Create store**. Or open a demo request and press **Create store** there: the form is filled in, and the request becomes Won. The store is ready in about half a minute, and the page shows the login details to send. The password is shown only once; **New password for the owner** makes another.

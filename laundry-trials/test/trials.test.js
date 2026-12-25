@@ -106,3 +106,12 @@ test('a store sends its login codes through our server, with a token for itself 
   const { ticket } = await s.client('open', { code: 'FRESHWASH' }); const pass = config.need('jsonwebtoken').verify(ticket, 's.superadmin-login'); assert.equal(pass.use, 'superadmin-login');
   assert.equal(load({ ...env, SMS_URL: 'https://ours.test/api/v1/' }).smsUrl, 'https://ours.test/api/v1');
 });
+
+test('time and stores of a client\'s store: only the known requests, and never into a trial or one that is off', async (t) => {
+  const s = createStores(config); t.after(() => s.close());
+  put('FRESHWASH', { client: true }); put('CLOSED', { client: true, active: false });
+  const ask = (code, more) => s.client('account', { code, method: 'POST', path: '/store-account/months', values: {}, ...more });
+  await assert.rejects(ask('CLOSED'), { status: 409 });
+  for (const code of ['TAAAAAAAA', 'DEMO', 'NOWHERE', '../FRESHWASH']) await assert.rejects(ask(code), { status: 404 });
+  for (const more of [{ path: '/store-account/off' }, { path: '/store-account/months/../off' }, { path: '/integrations' }, { path: undefined }, { method: 'DELETE' }]) await assert.rejects(ask('FRESHWASH', more), { status: 422 });
+});

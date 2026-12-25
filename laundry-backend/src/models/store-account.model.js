@@ -10,8 +10,9 @@ const StoreAccount = sequelize.define('StoreAccount', {
   arabicEnabled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false, field: 'arabic_enabled' },
   billing: { type: DataTypes.STRING(10), allowNull: false, defaultValue: 'off' }, // off: never locks | on
   onTrial: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false, field: 'on_trial' },
-  period: { type: DataTypes.STRING(10), allowNull: true }, // the plan last paid for
+  period: { type: DataTypes.STRING(10), allowNull: true }, // the plan last paid for: monthly, yearly or e.g. '3 months'
   paidUntil: { type: DataTypes.DATE, allowNull: true, field: 'paid_until' },
+  maxLocations: { type: DataTypes.INTEGER, allowNull: true, field: 'max_locations' }, // open stores allowed; null: no limit
 }, { tableName: 'store_account' });
 
 /** What a business can buy: Monthly and Yearly, nothing else, at its own country's price */

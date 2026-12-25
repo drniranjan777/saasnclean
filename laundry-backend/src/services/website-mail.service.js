@@ -1,5 +1,6 @@
 const env = require('../config/env');
 const logger = require('../utils/logger');
+const { emailSent } = require('./usage.service');
 
 /**
  * Emails of our website: through SMTP2GO's API when SMTP2GO_API_KEY is in .env, else through SMTP_*.
@@ -52,7 +53,9 @@ const sendCode = async ({ to, code, purpose, language }) => {
       to, subject: `${t[purpose]}: ${code}`, text: `${line}\n\n${code}\n\n${t.end}`,
       html: `<div dir="${t.dir}" style="font-family:'Segoe UI',Tahoma,sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;color:#0d2a52;font-size:16px;line-height:1.55"><p style="margin:0 0 24px;font-size:20px;font-weight:600;color:#072c5a">NClean</p><p style="margin:0 0 20px">${line}</p><p dir="ltr" style="margin:0 0 20px;padding:18px;border-radius:12px;background:#e8f4fb;text-align:center;font-size:32px;font-weight:600;letter-spacing:.3em;color:#072c5a">${code}</p><p style="margin:0;font-size:14px;color:#48617f">${t.end}</p></div>`,
     });
+    emailSent('sent');
   } catch (error) {
+    emailSent('failed');
     logger.error(`Website email failed: ${error.message}`);
     throw Object.assign(new Error('The email could not be sent. Please check the address and try again.'), { statusCode: 502 });
   }

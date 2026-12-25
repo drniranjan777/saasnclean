@@ -29,6 +29,9 @@ String storeNow(WidgetRef ref, Order o) {
   return name.isNotEmpty ? name : str((ref.read(storesProvider).value ?? const []).where((l) => l['id'] == o['locationId']).firstOrNull?['name']);
 }
 
+/// Our Super Admin sees how often this is used; the message itself goes from the store's own phone. Never in the way.
+void countWhatsApp(Api api) => api.post('/admin/whatsapp-opened').then((_) {}, onError: (_) {});
+
 /// After a step: "#0012 → Ready" with a button that opens WhatsApp on this phone, at the customer, with the message for
 /// that step written. Nothing is sent until the staff press Send there; no WhatsApp service of ours is used.
 ///
@@ -85,7 +88,10 @@ class TellCustomer {
             FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: _green, foregroundColor: AppColors.navy, minimumSize: const Size(0, 46)),
               onPressed: () async {
-                if (await openLink(c, link)) _messenger.hideCurrentSnackBar();
+                if (await openLink(c, link)) {
+                  countWhatsApp(_api);
+                  _messenger.hideCurrentSnackBar();
+                }
               },
               icon: const WhatsAppIcon(size: 21),
               label: Text('Tell ${name.isEmpty ? 'the customer' : name} on WhatsApp', maxLines: 1, overflow: TextOverflow.ellipsis),

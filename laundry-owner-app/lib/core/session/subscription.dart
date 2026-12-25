@@ -26,6 +26,12 @@ class StoreSubscription {
   // Only the owner is sent these
   List<Map<String, dynamic>> get plans => asList(json['plans']);
   List<Map<String, dynamic>> get payments => asList(json['payments']);
+  /// Open stores the plan allows, and how many are open. Null: no limit, or an older server.
+  ({int allowed, int used})? get storeLimit {
+    final s = asMap(json['stores']);
+    return s['allowed'] == null ? null : (allowed: toInt(s['allowed']), used: toInt(s['used']));
+  }
+
   bool get canPayOnline => json['canPayOnline'] == true;
 
   /// "Your free trial ends in 3 days."

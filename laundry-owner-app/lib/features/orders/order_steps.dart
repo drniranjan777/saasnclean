@@ -41,7 +41,8 @@ Future<void> runOrderAction(BuildContext context, WidgetRef ref, Order o, OrderA
     case Act.call:
       return callPhone(context, o['customerPhone']);
     case Act.whatsapp:
-      await openLink(context, whatsappLink(o, storeNow(ref, o)));
+      final api = ref.read(apiProvider);
+      if (await openLink(context, whatsappLink(o, storeNow(ref, o)))) countWhatsApp(api);
       return;
     case Act.garments:
       await context.push(Routes.garments(id));

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { Outlet, NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
+import api from '../api/axios';
 import { websiteLogin } from '../api/company';
 import { useAuth } from '../hooks/useAuth';
 import { useStoreSession } from '../hooks/useStoreSession';
@@ -160,6 +161,12 @@ export default function AdminLayout() {
   // New-order alerts (bell, toast, ring) are for the people who accept app orders: Workshop Staff don't get them,
   // and their panel never polls for them
   const alerts = can(auth.user?.role, 'orders.accept');
+  // Our Super Admin sees how often a customer's WhatsApp is opened from an order; the message itself is the store's own
+  useEffect(() => {
+    const count = (e) => { if (e.target.closest?.('a[href^="https://wa.me/"]')) api.post('/admin/whatsapp-opened').catch(() => {}); };
+    document.addEventListener('click', count);
+    return () => document.removeEventListener('click', count);
+  }, []);
   // Once the business's subscription has ended, a lock screen takes the place of everything inside
   return (
     <SubscriptionProvider user={auth.user} onLogout={() => { const website = websiteLogin(auth.user?.role); auth.logout(); if (website) window.location.replace(website); }}>

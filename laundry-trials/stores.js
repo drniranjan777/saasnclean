@@ -114,7 +114,7 @@ const createStores = (config) => {
    * A client's store. `owner`: { name, email, phone, passwordHash }, `boss`: our Super Admin's { email, passwordHash }.
    * Goes on after the answer: ask for the list until its state is no longer 'making'. A try that failed can be made again.
    */
-  const create = async (code, { laundry, country, region, owner, boss, phone, email }) => {
+  const create = async (code, { laundry, country, region, owner, boss, phone, email, allowed }) => {
     if (!CLIENT.test(code)) throw problem(422, 'Choose another Company Code: 3 to 20 letters and digits, not starting with DEMO, and not T with 8 more');
     const free = () => { if (working.has(code) || read(code)?.ready) throw problem(409, `The Company Code ${code} is already used`); };
     free();
@@ -136,7 +136,7 @@ const createStores = (config) => {
       await query('postgres', `CREATE DATABASE "${dbOf(code)}" TEMPLATE "${template}"`);
       const env = envOf(code, store);
       await run([path.join(config.backend, 'scripts', 'starter-data.js')], env, dirOf(code));
-      await run([path.join(config.backend, 'scripts', 'trial-store.js')], { ...env, TRIAL_OWNER: JSON.stringify({ ...owner, laundry, country, region, boss }) }, dirOf(code));
+      await run([path.join(config.backend, 'scripts', 'trial-store.js')], { ...env, TRIAL_OWNER: JSON.stringify({ ...owner, laundry, country, region, boss, allowed }) }, dirOf(code));
       store.ready = true; write(code, store);
     }).finally(() => working.delete(code));
     queue = work.catch(() => {});
@@ -242,10 +242,38 @@ const createStores = (config) => {
     return { code, name: s.name, country: s.country, owner: s.owner, madeAt: s.madeAt, apiUrl: `${addressOf(code)}/api/v1`, state: working.has(code) ? 'making' : !s.ready ? 'failed' : !s.active ? 'off' : running.get(code)?.up ? 'on' : 'starting', ...(!s.ready && !working.has(code) && { error: s.error || 'The service was stopped while the store was being made.' }) };
   };
   const clientStore = (code) => { const s = CLIENT.test(code) ? read(code) : null; if (!s?.ready || working.has(code)) throw problem(404, 'Store not found'); return s; };
+  /** Subscription, stores and WhatsApp of one store, straight from its database, so also of one that is switched off. Null: can't be read. */
+  const accountOf = async (code) => {
+    try {
+      const { rows: [r] } = await query(dbOf(code), `SELECT country, billing, on_trial AS "onTrial", period, paid_until AS "paidUntil", max_locations AS "maxLocations",
+        (SELECT COUNT(*)::int FROM locations WHERE is_active) AS used,
+        (SELECT COUNT(*)::int FROM auth_audit_logs WHERE action = 'whatsapp_open' AND created_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata') AS whatsapp
+        FROM store_account WHERE id = 1`);
+      return r || null;
+    } catch (e) { console.error(`${code}: ${e.message}`); return null; }
+  };
+  /** A request to a store's own Super Admin, signed in with a pass. Only the paths the Super Admin's backend sends (its CHANGES). */
+  const MAY = /^\/store-account\/(months|limit|end-date)$/;
+  const inStore = async (code, s, { method, path: at, values }) => {
+    if (!['POST', 'PUT'].includes(method) || !MAY.test(String(at))) throw problem(422, 'Unknown request');
+    if (!s.active) throw problem(409, 'This store is switched off. Switch it on first.');
+    const { port } = await start(code, s);
+    const ask = async (how, to, body, token) => {
+      const res = await fetch(`http://127.0.0.1:${port}/api/v1/superadmin${to}`, { method: how, signal: AbortSignal.timeout(20000), headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) }, body: JSON.stringify(body) }).catch(() => null);
+      const answer = await res?.json().catch(() => null);
+      if (!res?.ok) throw problem([409, 422].includes(res?.status) ? res.status : 503, answer?.message || 'The store did not answer. Please try again.');
+      return answer.data;
+    };
+    const { token } = await ask('POST', '/pass/login', { ticket: pass(s, 'superadmin-login') });
+    await ask(method, at, values, token);
+    return { code };
+  };
   const client = async (what, { code, ...body } = {}) => {
+    if (what === 'accounts') return Object.fromEntries(await Promise.all(clients().filter((c) => read(c)?.ready && !working.has(c)).map(async (c) => [c, await accountOf(c)])));
     if (what === 'create') return create(String(code || ''), body);
     if (what === 'list') return { stores: clients().filter((c) => read(c)).map(clientState).sort((a, b) => b.madeAt.localeCompare(a.madeAt)), freeMb: Math.round(os.freemem() / 1048576) };
     const s = clientStore(code);
+    if (what === 'account') return inStore(code, s, body);
     if (what === 'open') { if (!s.active) throw problem(409, 'This store is switched off. Switch it on first.'); await start(code, s); return { ticket: pass(s, 'superadmin-login') }; }
     if (what === 'switch') {
       write(code, { ...s, active: body.active === true });

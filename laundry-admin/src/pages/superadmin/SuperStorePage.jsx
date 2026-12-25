@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import superApi from '../../api/superadmin';
 import { errMsg } from '../../utils/billing';
 import IntegrationCard from '../../components/IntegrationCard';
+import { AddMonths, StoresAllowed, UsageCounts } from './StoreAccountControls';
 
 const NAMES = { monthly: 'Monthly', yearly: 'Yearly' };
 const amount = (n, symbol) => `${symbol}${Number(n).toLocaleString(symbol === '₹' ? 'en-IN' : 'en-GB', { maximumFractionDigits: 2 })}`;
@@ -46,7 +47,6 @@ export default function SuperStorePage() {
   const [busy, setBusy] = useState(false);
   const [end, setEnd] = useState('');
   const [planCountry, setPlanCountry] = useState(''); // the country whose plans are open; the store's own at first
-  const [manual, setManual] = useState({ period: 'monthly', amount: '', note: '' });
   const load = () => superApi.get('/store-account').then((r) => setData(r.data)).catch((err) => toast.error(errMsg(err)));
   const loadKeys = () => superApi.get('/integrations').then((r) => { setKeys(r.data.platform_razorpay); load(); }).catch((err) => toast.error(errMsg(err)));
   useEffect(() => { loadKeys(); }, []);
@@ -64,10 +64,6 @@ export default function SuperStorePage() {
   const [status, tone] = STATUS[data.status];
   const planOf = (p, code = data.country.code) => data.plans.find((x) => x.country === code && x.period === p);
   const shown = data.countries.find((c) => c.code === (planCountry || data.country.code));
-  const record = async () => {
-    if (!window.confirm(`Add one ${manual.period === 'yearly' ? 'year' : 'month'} for a payment received outside Razorpay?`)) return;
-    if (await send('post', '/payments', manual)) setManual({ period: 'monthly', amount: '', note: '' });
-  };
 
   return (
     <div className="max-w-5xl space-y-5">
@@ -80,14 +76,22 @@ export default function SuperStorePage() {
         <div className="flex flex-wrap items-center gap-3">
           <span className={`px-3 py-1.5 rounded-full text-sm font-semibold ${tone}`}>{status}</span>
           {data.endsOn && <span className="text-sm text-gray-600">{data.locked ? 'Ended on' : 'Works until the end of'} {day(data.endsOn)}{!data.locked && ` (${data.daysLeft} day${data.daysLeft === 1 ? '' : 's'} after today)`}</span>}
-          {data.period && data.status === 'active' && <span className="text-sm text-gray-600">{NAMES[data.period]} plan</span>}
+          {data.period && data.status === 'active' && <span className="text-sm text-gray-600">{NAMES[data.period] ? `${NAMES[data.period]} plan` : `Last given: ${data.period}`}</span>}
         </div>
+        <div className="mt-4 pt-4 border-t"><AddMonths account={data} months={data.months} symbol={data.country.symbol} busy={busy} onAdd={(body) => send('post', '/months', body)} /></div>
+        <div className="mt-4 pt-4 border-t"><StoresAllowed stores={data.stores} busy={busy} onSave={(allowed) => send('put', '/limit', { allowed })} /></div>
         <div className="flex flex-wrap items-end gap-3 mt-4 pt-4 border-t">
           {data.status !== 'active' && <button type="button" disabled={busy} onClick={() => window.confirm(`Start a ${data.trialDays}-day free trial from today?`) && send('post', '/trial', {})} className={`${button} bg-slate-800 text-white`}>Start {data.trialDays}-day trial</button>}
           <label className="text-xs text-gray-500">Change the last day<input type="date" value={end} onChange={(e) => setEnd(e.target.value)} className={input} /></label>
           <button type="button" disabled={busy || !end} onClick={() => window.confirm(`Set the last day to ${day(end)}? A day in the past locks the store now.`) && send('post', '/end-date', { date: end }).then((ok) => ok && setEnd(''))} className={`${button} border`}>Save last day</button>
           {data.status !== 'off' && <button type="button" disabled={busy} onClick={() => window.confirm('Switch the subscription off? The store then works without an end date and is never locked.') && send('post', '/off')} className={`${button} border ml-auto text-red-700`}>Switch subscription off</button>}
         </div>
+      </section>
+
+      <section className="bg-white rounded-xl shadow-sm p-5">
+        <h3 className="font-semibold text-gray-800 mb-3">Usage of this store</h3>
+        <UsageCounts sms={data.usage.sms} whatsapp={data.usage.whatsapp.month} />
+        <p className="mt-3 text-xs text-gray-500">SMS are login codes sent to customers and partners. WhatsApp counts how often staff opened a customer’s chat from an order; whether they pressed Send is not known.</p>
       </section>
 
       <section className="bg-white rounded-xl shadow-sm p-5">
@@ -129,17 +133,6 @@ export default function SuperStorePage() {
           <code className="block bg-gray-50 border rounded px-2 py-1 text-xs break-all">{keys.webhookUrl}</code>
         </div>
       } />}
-
-      <section className="bg-white rounded-xl shadow-sm p-5">
-        <h3 className="font-semibold text-gray-800">Payment received outside Razorpay</h3>
-        <p className="text-sm text-gray-500 mt-1">Cash or bank transfer: adds the time, as an online payment would.</p>
-        <div className="flex flex-wrap items-end gap-3 mt-3">
-          <label className="text-xs text-gray-500">Plan<select value={manual.period} onChange={(e) => setManual((m) => ({ ...m, period: e.target.value }))} className={input}><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label>
-          <label className="text-xs text-gray-500">Amount received<input type="number" min="0" step="0.01" value={manual.amount} placeholder={planOf(manual.period) ? String(planOf(manual.period).total) : ''} onChange={(e) => setManual((m) => ({ ...m, amount: e.target.value }))} className={input} /></label>
-          <label className="text-xs text-gray-500 flex-1 min-w-[12rem]">Note<input value={manual.note} maxLength={300} placeholder="e.g. Bank transfer, reference number" onChange={(e) => setManual((m) => ({ ...m, note: e.target.value }))} className={input} /></label>
-          <button type="button" disabled={busy || (manual.amount === '' && !planOf(manual.period))} onClick={record} className={`${button} bg-slate-800 text-white`}>Record payment</button>
-        </div>
-      </section>
 
       <section className="bg-white rounded-xl shadow-sm p-5 overflow-x-auto">
         <h3 className="font-semibold text-gray-800 mb-2">Payments</h3>

@@ -13,6 +13,7 @@ const main = async () => {
   const { PickupSettings } = require('../src/models/pickup.model');
   await PickupSettings.update({ timezone: TIME_ZONE }, { where: {} }); // the table was made with India's
   await account.startTrial();
+  await account.setLimit(1); // more in the Super Admin → Store subscription
 };
 
 main().catch((e) => { console.error(e.message); process.exitCode = 1; }).finally(() => sequelize.close());

@@ -6,7 +6,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useSubscription } from '../context/SubscriptionContext';
 import { errMsg } from '../utils/billing';
 import { payWithRazorpay } from '../utils/razorpay';
-import { _loc } from '../i18n';
+import { _loc, tServer } from '../i18n';
 
 const price = (p, value = p.price ?? p.amount) => `${p.symbol}${Number(value).toLocaleString(_loc, { minimumFractionDigits: Number.isInteger(Number(value)) ? 0 : 2, maximumFractionDigits: 2 })}`;
 const day = (d) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString(_loc, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '');
@@ -115,7 +115,7 @@ export default function SubscriptionPage() {
               {sub.payments.map((p) => (
                 <tr key={p.id} className="border-b last:border-0">
                   <td className="px-4 py-2.5">{new Date(p.paidAt).toLocaleDateString(_loc, { day: 'numeric', month: 'short', year: 'numeric' })}</td>
-                  <td className="px-4 py-2.5">{p.period === 'yearly' ? 'Yearly' : 'Monthly'}</td>
+                  <td className="px-4 py-2.5">{{ yearly: 'Yearly', monthly: 'Monthly' }[p.period] || tServer(p.label)}</td>
                   <td className="px-4 py-2.5"><bdi>{price(p)}</bdi></td>
                   <td className="px-4 py-2.5">{day(p.to)}</td>
                   <td className="px-4 py-2.5 text-slate-500"><bdi>{p.reference || p.note || '—'}</bdi></td>

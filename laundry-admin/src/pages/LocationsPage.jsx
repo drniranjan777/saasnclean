@@ -10,6 +10,7 @@ import {
   HiOutlineCurrencyRupee, HiOutlineUserAdd, HiOutlineSearch, HiEye, HiEyeOff, HiOutlineClock,
 } from 'react-icons/hi';
 import { useLocations } from '../context/LocationContext';
+import { useSubscription } from '../context/SubscriptionContext';
 import { roleLabel } from '../utils/roles';
 
 const EMPTY_LOCATION = { name: '', code: '', invoicePrefix: '', addressLine: '', city: '', state: '', pincode: '', phone: '', email: '', gstin: '', sortOrder: '0', isActive: true };
@@ -43,6 +44,9 @@ function Field({ label, hint, children, className = '' }) {
 const inputClass = 'w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary';
 
 export default function LocationsPage() {
+  const { sub, reload: reloadPlan } = useSubscription();
+  const plan = sub?.stores; // { allowed, used }; an older server sends none
+  const full = !!plan && plan.allowed !== null && plan.used >= plan.allowed;
   const { refresh: refreshSwitcher } = useLocations();
   const [locations, setLocations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -67,7 +71,7 @@ export default function LocationsPage() {
     }
   };
 
-  const reloadAll = () => { fetchLocations(); refreshSwitcher(); };
+  const reloadAll = () => { fetchLocations(); refreshSwitcher(); reloadPlan(); };
 
   // ===== Locations =====
   const openNewLocation = () => setLocationForm({ ...EMPTY_LOCATION });
@@ -159,10 +163,12 @@ export default function LocationsPage() {
           <h2 className="text-2xl font-bold text-gray-800">Locations</h2>
           <p className="text-sm text-gray-500">{country.regions ? 'Your laundry stores. Each store has its own areas, delivery partners, prices, staff and invoice series.' : 'Your laundry stores. Each store has its own pincodes, delivery partners, prices, staff and invoice series.'}</p>
         </div>
-        <button onClick={openNewLocation} className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary-dark">
+        <button onClick={openNewLocation} disabled={full} className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary-dark disabled:opacity-50">
           <HiPlus className="w-4 h-4" /> Add Location
         </button>
       </div>
+
+      {plan && plan.allowed !== null && <p className={`mb-4 text-sm rounded-xl px-4 py-3 ${full ? 'bg-amber-50 border border-amber-200 text-amber-900' : 'bg-white shadow-sm text-gray-600'}`}>{`${plan.used} of ${plan.allowed} stores in your plan are open.`}{full && ' '}{full && 'Contact NClean to add more.'}</p>}
 
       {loading ? (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">

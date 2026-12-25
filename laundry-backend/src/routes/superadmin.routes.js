@@ -36,6 +36,8 @@ router.post('/store-account/trial', storeAccount.startTrial);
 router.post('/store-account/end-date', storeAccount.setEndDate);
 router.post('/store-account/payments', storeAccount.recordManual);
 router.post('/store-account/off', storeAccount.switchOff);
+router.post('/store-account/months', storeAccount.giveMonths);
+router.put('/store-account/limit', storeAccount.setLimit);
 
 // Our website (ncleanpos.com): pages, articles, menus and sign-ups. Only on the server with WEBSITE_ENABLED=1.
 router.get('/website', websiteAdmin.overview);
@@ -57,6 +59,9 @@ router.post('/website/demo-store/reset', websiteAdmin.resetDemoStore);
 router.post('/website/demo-store/open', websiteAdmin.openDemoStore);
 router.get('/website/stores', websiteAdmin.listStores);
 router.post('/website/stores', websiteAdmin.createStore);
+router.get('/website/stores/usage', websiteAdmin.storesUsage);
+router.put('/website/stores/prices', websiteAdmin.saveSmsPrices);
+router.post('/website/stores/:code/account', websiteAdmin.changeAccount);
 router.patch('/website/stores/:code', websiteAdmin.switchStore);
 router.post('/website/stores/:code/password', websiteAdmin.storePassword);
 router.post('/website/stores/:code/open', websiteAdmin.openStore);

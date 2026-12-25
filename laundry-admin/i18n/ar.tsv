@@ -3506,3 +3506,12 @@ Assign a pickup boy first	عيّن مندوب الاستلام أولًا
 Log in there	سجّل الدخول من هناك
 Signed up for a free trial on our website?	هل سجّلت للتجربة المجانية على موقعنا؟
 Your Company Code is in the message we sent you with your login details.	ستجد رمز الشركة في الرسالة التي أرسلنا فيها بيانات تسجيل الدخول.
+# pages/LocationsPage.jsx, stores allowed
+{0} of {1} stores in your plan are open.	المتاجر المفتوحة ضمن خطتك: {0} من {1}.
+Contact NClean to add more.	تواصل مع NClean لإضافة المزيد.
+Your plan allows {0} store, and {1} is open. Contact NClean to add more.	تسمح خطتك بعدد متاجر: {0}، والمفتوح منها: {1}. تواصل مع NClean لإضافة المزيد.
+Your plan allows {0} store, and {1} are open. Contact NClean to add more.	تسمح خطتك بعدد متاجر: {0}، والمفتوح منها: {1}. تواصل مع NClean لإضافة المزيد.
+Your plan allows {0} stores, and {1} are open. Contact NClean to add more.	تسمح خطتك بعدد متاجر: {0}، والمفتوح منها: {1}. تواصل مع NClean لإضافة المزيد.
+2 months	شهران
+3 months	3 أشهر
+6 months	6 أشهر

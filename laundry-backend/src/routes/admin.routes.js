@@ -22,6 +22,7 @@ const { STORE_ROLES, ALL_STORE, FRONT, MGMT } = require('../utils/roles');
 const staff = require('../controllers/staff.controller');
 const reportController = require('../controllers/report.controller');
 const storeAccount = require('../controllers/store-account.controller');
+const usage = require('../services/usage.service');
 
 // Public - Admin login
 router.post('/login', passwordLimiters, [
@@ -70,6 +71,8 @@ router.post('/bookings/:id/deliver', front, orderWorkflow.confirmDelivered);
 router.post('/bookings/:id/collect', front, orderWorkflow.confirmCollected);
 // The pickup boy left to collect an accepted app order
 router.post('/bookings/:id/start-pickup', front, orderWorkflow.startPickupByStaff);
+// Staff opened a customer's WhatsApp from an order: only counted (usage.service.js)
+router.post('/whatsapp-opened', front, (req, res, next) => usage.whatsappOpened(req.user.id).then(() => res.status(200).json({ success: true, message: 'Counted' }), next));
 // The cleaning step of an order in process, and taking back one's own last tap (everyone who moves orders)
 router.patch('/bookings/:id/process-step', all, orderWorkflow.changeProcessStep);
 router.post('/bookings/:id/undo', all, orderWorkflow.undoChange);

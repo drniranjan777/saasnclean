@@ -32,7 +32,7 @@ const main = async () => {
   await Location.update({ name: o.laundry, city: o.region || null, phone, email: o.email }, { where: { code: 'MAIN' } });
   await account.setCountry(o.country);
   await PickupSettings.update({ timezone: TIME_ZONE }, { where: {} });
-  if (CLIENT) await account.startTrial();
+  if (CLIENT) { await account.startTrial(); await account.setLimit(o.allowed === undefined ? 1 : o.allowed); }
   else if (!DEMO) await StoreAccount.update({ billing: 'on', onTrial: true, period: null, paidUntil: new Date(o.endsAt) }, { where: { id: 1 } });
 };
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api/api.dart';
 import '../../core/router/routes.dart';
 import '../../core/session/store_scope.dart';
+import '../../core/session/subscription.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/forms.dart';
@@ -19,9 +22,12 @@ class LocationsScreen extends ConsumerWidget {
   const LocationsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final limit = ref.watch(subscriptionProvider)?.storeLimit;
+    final full = limit != null && limit.used >= limit.allowed;
+    return Scaffold(
         appBar: AppBar(title: const Text('Stores')),
-        floatingActionButton: FloatingActionButton.extended(
+        floatingActionButton: full ? null : FloatingActionButton.extended(
           heroTag: 'add-store',
           onPressed: () => editStore(context, ref),
           icon: const Icon(Icons.add_business_rounded),
@@ -33,10 +39,13 @@ class LocationsScreen extends ConsumerWidget {
           skeleton: const SkeletonList(count: 3, height: 260),
           data: (list) => PageList(padding: pagePad.copyWith(bottom: 96), gap: 14, children: [
             if (list.isEmpty) const EmptyState(icon: Icons.storefront_outlined, title: 'No stores yet', message: 'Add your first store to start taking orders.'),
+            if (limit != null)
+              Banner2('${limit.used} of ${plural(limit.allowed, 'store')} in your plan ${limit.used == 1 ? 'is' : 'are'} open.${full ? ' Contact NClean to add more.' : ''}', tone: full ? Tone.amber : Tone.blue, icon: Icons.storefront_rounded),
             for (final l in list) _StoreCard(store: l, stores: list),
           ]),
         ),
       );
+  }
 }
 
 class _StoreCard extends ConsumerWidget {
@@ -198,6 +207,7 @@ class _StoreCard extends ConsumerWidget {
       if (!context.mounted) return;
       toast(context, done);
       ref.invalidate(storesProvider);
+      unawaited(ref.read(subscriptionProvider.notifier).load());
     } catch (e) {
       if (context.mounted) toastError(context, e);
     }

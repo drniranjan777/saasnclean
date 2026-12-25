@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api.dart';
 import '../../core/session/store_scope.dart';
+import '../../core/session/subscription.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/forms.dart';
@@ -116,7 +119,10 @@ Future<void> editStore(BuildContext context, WidgetRef ref, [Map<String, dynamic
       return store == null ? 'Store added' : 'Store saved';
     },
   );
-  if (ok && context.mounted) ref.invalidate(storesProvider);
+  if (ok && context.mounted) {
+    ref.invalidate(storesProvider);
+    unawaited(ref.read(subscriptionProvider.notifier).load()); // how many of the plan's stores are open
+  }
 }
 
 Future<void> editManager(BuildContext context, WidgetRef ref,

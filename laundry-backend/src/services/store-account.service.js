@@ -1,6 +1,7 @@
 const { Op } = require('sequelize');
 const { sequelize } = require('../config/db');
 const { StoreAccount, StorePlan, StorePlanPayment } = require('../models/store-account.model');
+const { Location } = require('../models/location.model');
 const { countryOf, planTaxOf, symbolOf, COUNTRIES } = require('../config/countries');
 const { TIME_ZONE, UTC_OFFSET } = require('../config/store-time');
 const { PHONE, TAX, REGIONS } = require('../config/store-country');
@@ -17,6 +18,11 @@ const { toPaise } = require('../utils/money');
  * It ends at the end of a day in the business's country, so "until 31 December" means all of that day.
  */
 const PERIODS = { monthly: { label: 'Monthly', months: 1 }, yearly: { label: 'Yearly', months: 12 } };
+// Time we give or are paid for outside the two plans on sale
+const MONTHS = [1, 2, 3, 6, 12];
+const periodFor = (months) => ({ 1: 'monthly', 12: 'yearly' }[months] || `${months} months`);
+const labelOf = (period) => PERIODS[period]?.label || period;
+const MAX_LOCATIONS = 500;
 const TRIAL_DAYS = 7;
 const WARN_DAYS = 7;
 const DAY = 24 * 60 * 60 * 1000;
@@ -42,7 +48,7 @@ const localDay = (date, offset) => (date ? new Date(new Date(date).getTime() + o
 
 // ===== The account =====
 
-const OFF = { country: 'IN', arabicEnabled: false, billing: 'off', onTrial: false, period: null, paidUntil: null };
+const OFF = { country: 'IN', arabicEnabled: false, billing: 'off', onTrial: false, period: null, paidUntil: null, maxLocations: null };
 const CACHE_MS = 15 * 1000;
 let cache = null; // { at, value }
 const forget = () => { cache = null; };
@@ -54,8 +60,10 @@ const readAccount = async () => {
   try {
     value = (await StoreAccount.findByPk(1, { raw: true })) || OFF;
   } catch (error) {
-    if (error.original?.code !== '42P01') throw error; // 42P01: the table isn't there yet (migration 041 not run)
-    value = OFF;
+    // 42P01: the table isn't there yet (migration 041 not run); 42703: no limit of stores yet (050)
+    if (error.original?.code === '42703') value = { ...OFF, ...(await StoreAccount.findByPk(1, { attributes: { exclude: ['maxLocations'] }, raw: true })) };
+    else if (error.original?.code === '42P01') value = OFF;
+    else throw error;
   }
   cache = { at: Date.now(), value };
   return value;
@@ -109,7 +117,7 @@ const listPlans = async (country) => {
 };
 
 const paymentView = (p, offset) => ({
-  id: p.id, period: p.period, label: PERIODS[p.period]?.label || p.period, amount: Number(p.amount), tax: Number(p.tax), currency: p.currency, symbol: symbolOf(p.currency),
+  id: p.id, period: p.period, label: labelOf(p.period), amount: Number(p.amount), tax: Number(p.tax), currency: p.currency, symbol: symbolOf(p.currency),
   source: p.source, status: p.status, paidAt: p.paidAt, from: localDay(p.periodFrom, offset), to: localDay(p.periodTo, offset), reference: p.gatewayPaymentId, note: p.note,
 });
 const listPayments = async (offset) => (await StorePlanPayment.findAll({ where: { status: 'paid' }, order: [['paid_at', 'DESC']], limit: 50 })).map((p) => paymentView(p, offset));
@@ -127,12 +135,12 @@ const platformCredentials = async () => {
 // ===== Buying time =====
 
 /** Adds the paid period to the account: from the end date when it still runs, else from today. The caller holds the row. */
-const extend = async (account, period, t) => {
+const extend = async (account, period, t, months = PERIODS[period].months) => {
   const { offset } = countryOf(account.country);
   const now = new Date();
   const running = account.billing === 'on' && account.paidUntil && new Date(account.paidUntil) > now;
   const from = running ? new Date(account.paidUntil) : now;
-  const to = addMonths(from, PERIODS[period].months, offset);
+  const to = addMonths(from, months, offset);
   account.billing = 'on';
   account.onTrial = false;
   account.period = period;
@@ -280,6 +288,44 @@ const setEndDate = (day) => {
   });
 };
 
+/**
+ * Gives 1, 2, 3, 6 or 12 months for what the business paid us (0: for free), after the time it still has.
+ * `shownEnd`: the last day the page showed. When it has changed since, nothing is added: a second click, or a colleague.
+ */
+const giveMonths = async ({ months, amount, note, shownEnd } = {}, actorId) => {
+  if (!MONTHS.includes(months)) throw accountError(422, `Choose ${MONTHS.slice(0, -1).join(', ')} or ${MONTHS.at(-1)} months`);
+  const paid = amount === '' || amount === null || typeof amount === 'boolean' ? NaN : Number(amount);
+  if (!Number.isFinite(paid) || paid < 0 || paid > 10000000) throw accountError(422, 'Enter the amount received, or 0 when it is free');
+  await sequelize.transaction(async (t) => {
+    const account = await accountForUpdate(t);
+    if (shownEnd !== undefined && (shownEnd || null) !== statusOf(account).endsOn) throw accountError(409, 'The last day has changed meanwhile. Check it, then add the months again if they are still missing.');
+    const { from, to } = await extend(account, periodFor(months), t, months);
+    await StorePlanPayment.create({
+      period: periodFor(months), amount: Math.round(paid * 100) / 100, tax: 0, currency: countryOf(account.country).currency, source: 'manual', status: 'paid',
+      periodFrom: from, periodTo: to, paidAt: new Date(), note: String(note || '').trim().slice(0, 300) || null, actorId,
+    }, { transaction: t });
+  });
+  forget();
+};
+
+// ===== How many stores it may have =====
+
+/** null: no limit. A number below what is open closes nothing; no more can be opened. */
+const setLimit = (max) => {
+  if (max !== null && (!Number.isInteger(max) || max < 1 || max > MAX_LOCATIONS)) throw accountError(422, `Stores allowed: 1 to ${MAX_LOCATIONS}, or no limit`);
+  return change((a) => { a.maxLocations = max; });
+};
+const openStores = (transaction) => Location.count({ where: { isActive: true }, transaction });
+/** { allowed (null: no limit), used } */
+const storesOf = async (account) => ({ allowed: account.maxLocations ?? null, used: await openStores() });
+/** Call before a store is opened, in its transaction: two at once wait for each other here */
+const assertRoom = async (t) => {
+  const { maxLocations } = await accountForUpdate(t);
+  if (maxLocations === null || maxLocations === undefined) return;
+  const used = await openStores(t);
+  if (used >= maxLocations) throw accountError(409, `Your plan allows ${maxLocations} store${maxLocations === 1 ? '' : 's'}, and ${used} ${used === 1 ? 'is' : 'are'} open. Contact NClean to add more.`);
+};
+
 /** Never locks, no alerts (a business you don't charge) */
 const switchOff = () => change((a) => { Object.assign(a, { billing: 'off', onTrial: false, paidUntil: null, period: null }); });
 
@@ -305,5 +351,5 @@ const recordManual = async (period, { amount, note } = {}, actorId) => {
 module.exports = {
   PERIODS, TRIAL_DAYS, PLATFORM, LOCKED_CODE, accountError, endOfDay, addMonths, statusOf, readAccount, isLocked, countryView, forget,
   listPlans, listPayments, platformCredentials, startPayment, settle, confirmPayment, checkOpenPayments,
-  savePlan, setCountry, startTrial, setEndDate, switchOff, recordManual,
+  savePlan, setCountry, startTrial, setEndDate, switchOff, recordManual, MONTHS, giveMonths, setLimit, storesOf, assertRoom,
 };

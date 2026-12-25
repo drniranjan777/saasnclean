@@ -6,6 +6,7 @@ const demos = require('../services/website-demo.service');
 const trials = require('../services/trial-stores.service');
 const storeSms = require('../services/store-sms.service');
 const clientStores = require('../services/client-stores.service');
+const usage = require('../services/usage.service');
 const mail = require('../services/website-mail.service');
 const { BLOCKS, COMMON, PAGE, POST, SETTINGS, SITES } = require('../config/website-blocks');
 const { saveDataUrlImage, UPLOADS_DIR } = require('../services/upload.service');
@@ -69,6 +70,10 @@ const listStores = wrap(async (req, res) => sendSuccess(res, 200, 'Stores', awai
 const createStore = wrap(async (req, res) => sendSuccess(res, 202, 'The store is being made', await clientStores.create(req.body, req.user)));
 const openStore = wrap(async (req, res) => sendSuccess(res, 200, 'Opening the store', await clientStores.open(req.params.code)));
 const switchStore = wrap(async (req, res) => sendSuccess(res, 200, 'Saved', await clientStores.switchStore(req.params.code, req.body?.active)));
+/** Each store's last day, stores and usage; asked apart from the list, which is asked for often while a store is being made */
+const storesUsage = wrap(async (req, res) => sendSuccess(res, 200, 'Usage', await clientStores.usage()));
+const saveSmsPrices = wrap(async (req, res) => sendSuccess(res, 200, 'Prices saved', await usage.savePrices(req.body, req.user.id)));
+const changeAccount = wrap(async (req, res) => { await clientStores.changeAccount(req.params.code, req.body); sendSuccess(res, 200, 'Saved'); });
 const storePassword = wrap(async (req, res) => sendSuccess(res, 200, 'New password made', await clientStores.resetPassword(req.params.code)));
 
-module.exports = { listStores, createStore, switchStore, openStore, storePassword, listDemos, updateDemo, removeDemo, demoStore, resetDemoStore, openDemoStore, onlyOurs, overview, pages, page, create, save, remove, step, settings, images, addImage, accounts: listAccounts, updateAccount };
+module.exports = { storesUsage, saveSmsPrices, changeAccount, listStores, createStore, switchStore, openStore, storePassword, listDemos, updateDemo, removeDemo, demoStore, resetDemoStore, openDemoStore, onlyOurs, overview, pages, page, create, save, remove, step, settings, images, addImage, accounts: listAccounts, updateAccount };
