@@ -8,6 +8,7 @@ const { sendSuccess, sendError } = require('../utils/response');
 const { audit } = require('../services/audit.service');
 const otpSettings = require('../services/otp-settings.service');
 const integrations = require('../services/integration.service');
+const storeSms = require('../services/store-sms.service');
 
 /**
  * Super Admin → OTP & SMS: the static test OTP, the paid-SMS limits, and which provider delivers OTPs now.
@@ -16,6 +17,7 @@ const integrations = require('../services/integration.service');
 
 /** Who delivers OTP codes right now (for numbers the static OTP doesn't cover) */
 const deliveryNow = () => {
+  if (storeSms.central()) return { provider: 'nclean', source: null };
   if (integrations.activeTwilio()) return { provider: 'twilio', source: 'admin' };
   if (integrations.activeBulkSms()) return { provider: 'bulksms', source: integrations.bulkSmsSource() };
   if (integrations.activeInfobip()) return { provider: 'infobip', source: 'admin' };
@@ -46,6 +48,8 @@ const settingsView = async () => {
     limits: { ...settings.limits, inForce, serverDefault: { hourly: env.SMS_HOURLY_LIMIT, daily: env.SMS_DAILY_LIMIT } },
     usage: { smsLastHour, smsLast24h, staticLast24h, staticWrong24h },
     delivery: deliveryNow(),
+    // On our own server: the SMS sent for every store, and what sends them by country (null: nothing is switched on)
+    ...(integrations.ALL_COUNTRIES && { stores: await storeSms.usage(), providers: { IN: integrations.smsFor('IN').provider, abroad: integrations.smsFor('AE').provider } }),
     phone: PHONE, // what a number looks like in the store's country
     updatedAt: otpSettings.updatedAtOf(row),
     updatedBy: updatedBy ? (updatedBy.name || updatedBy.email || null) : null,
@@ -63,6 +67,7 @@ const getOtpSettings = async (req, res, next) => {
 
 /** PUT /superadmin/otp-settings { staticOtp?: { enabled, code, scope, phones, autoOffHours }, limits?: { hourly, daily } } */
 const saveOtpSettings = async (req, res, next) => {
+  if (storeSms.central() && req.body?.limits !== undefined) return sendError(res, 422, 'The SMS limits are set in NClean’s own Super Admin');
   try {
     const { before, after } = await otpSettings.saveOtpSettings(req.body || {}, req.user.id);
     await audit(req, { action: 'otp.settings.update', entity: 'otp_settings', entityId: otpSettings.ROW, before: otpSettings.auditView(before), after: otpSettings.auditView(after, before) });

@@ -9,6 +9,7 @@ const { isBranchRole } = require('../utils/roles');
 const { audit } = require('../services/audit.service');
 const { saveDataUrlImage } = require('../services/upload.service');
 const settingsService = require('../services/invoice-settings.service');
+const storeSms = require('../services/store-sms.service');
 const integrations = require('../services/integration.service');
 const twilio = require('../services/twilio.service');
 const bulkSms = require('../services/yourbulksms.service');
@@ -327,6 +328,8 @@ const auditView = (view) => ({
 
 const isRazorpay = (provider) => ['razorpay', 'platform_razorpay'].includes(provider);
 const isGateway = (provider) => isRazorpay(provider) || !!checkout.GATEWAYS[provider];
+const SENT_BY_US = 'SMS is sent by NClean for all stores. It is set up in NClean’s own Super Admin, not here.';
+const sentByUs = (provider) => storeSms.central() && Object.hasOwn(integrations.SMS_LABELS, provider);
 const labelOf = (provider) => checkout.GATEWAYS[provider]?.label || 'Razorpay';
 
 const razorpayView = (req, row) => ({
@@ -382,10 +385,13 @@ const getIntegrations = async (req, res, next) => {
       razorpay: razorpayView(req, rzp),
       gateways: await gatewayViews(req),
       platform_razorpay: { ...integrations.publicView('platform_razorpay', platform), webhookUrl: `${baseUrl(req)}/api/v1/payments/platform/webhook` },
-      twilio: integrations.publicView('twilio', tw),
-      bulksms: { ...integrations.publicView('bulksms', bulk), activeSource: integrations.bulkSmsSource(), twilioEnabled: !!tw?.enabled, envSettings },
-      ...(IN_INDIA ? {} : { infobip: { ...integrations.publicView('infobip', info), twilioEnabled: !!tw?.enabled } }),
-      smsProviders: ['twilio', integrations.PAID_SMS], // what delivers in the store's country
+      // A store's SMS is sent by our own server: there is nothing about it here
+      ...(storeSms.central() ? { centralSms: true, smsProviders: [] } : {
+        twilio: integrations.publicView('twilio', tw),
+        bulksms: { ...integrations.publicView('bulksms', bulk), activeSource: integrations.bulkSmsSource(), twilioEnabled: !!tw?.enabled, envSettings },
+        ...(integrations.notForCountry('infobip') ? {} : { infobip: { ...integrations.publicView('infobip', info), twilioEnabled: !!tw?.enabled } }),
+        smsProviders: ['twilio', 'bulksms', 'infobip'].filter((p) => !integrations.notForCountry(p)), // what delivers in the store's country
+      }),
       encryptionKeySet: !!process.env.SETTINGS_ENCRYPTION_KEY,
     });
   } catch (error) {
@@ -408,6 +414,7 @@ const refuseIncomplete = async (provider, body) => {
 const saveIntegration = async (req, res, next) => {
   const { provider } = req.params;
   if (!integrations.PROVIDERS[provider]) return fail(res, 404, 'Unknown integration');
+  if (sentByUs(provider)) return fail(res, 422, SENT_BY_US);
   if (integrations.notForCountry(provider)) return fail(res, 422, `${integrations.SMS_LABELS[provider]} doesn't deliver SMS in this store's country`);
   try {
     const before = integrations.publicView(provider, await integrations.getRow(provider));
@@ -439,6 +446,7 @@ const saveIntegration = async (req, res, next) => {
  * be tested again, as after any change.
  */
 const importBulkSmsEnv = async (req, res, next) => {
+  if (sentByUs('bulksms')) return fail(res, 422, SENT_BY_US);
   try {
     const environment = ['test', 'live'].includes(req.body?.environment) ? req.body.environment : 'test';
     const creds = integrations.envBulkSms();
@@ -499,6 +507,7 @@ const razorpayTest = async (creds) => {
 const testIntegration = async (req, res, next) => {
   const { provider } = req.params;
   if (!integrations.PROVIDERS[provider]) return fail(res, 404, 'Unknown integration');
+  if (sentByUs(provider)) return fail(res, 422, SENT_BY_US);
   if (integrations.notForCountry(provider)) return fail(res, 422, `${integrations.SMS_LABELS[provider]} doesn't deliver SMS in this store's country`);
   try {
     const row = await integrations.getRow(provider);
@@ -584,13 +593,15 @@ const testIntegration = async (req, res, next) => {
           return fail(res, e.statusCode || 502, e.providerDetail || e.message);
         }
       }
-      const testPhone = normalisePhone(creds.testPhone);
-      if (IN_INDIA ? testPhone.length !== 10 : !isMobile(testPhone)) return fail(res, 422, IN_INDIA ? 'Enter a 10-digit test mobile number first' : MOBILE_NEEDED);
+      // Our own server in India also sends the SMS of stores abroad: there the number is written in full
+      const inFull = abroad && IN_INDIA;
+      const testPhone = inFull ? String(creds.testPhone).replace(/[^\d+]/g, '') : normalisePhone(creds.testPhone);
+      if (inFull) { if (!/^\+(?!91)[1-9]\d{7,14}$/.test(testPhone)) return fail(res, 422, 'Enter a test mobile number outside India in full, like +971501234567'); } else if (IN_INDIA ? testPhone.length !== 10 : !isMobile(testPhone)) return fail(res, 422, IN_INDIA ? 'Enter a 10-digit test mobile number first' : MOBILE_NEEDED);
       if (action === 'send') {
         const otp = smsService.generateOtp();
         let reply = null;
         try {
-          reply = await (abroad ? infobip.sendOtp(creds, toE164(testPhone), otp) : bulkSms.sendOtp(creds, testPhone, otp));
+          reply = await (abroad ? infobip.sendOtp(creds, inFull ? testPhone : toE164(testPhone), otp) : bulkSms.sendOtp(creds, testPhone, otp));
         } catch (e) {
           if (!e.timedOut) {
             // Only the environment in use gets a 'failed' status (a test-tab failure must not switch live off)

@@ -15,7 +15,7 @@ before(async () => {
   backend = http.createServer((q, r) => {
     const u = new URL(q.url, 'http://x'); const send = (status, data) => { r.writeHead(status, { 'Content-Type': 'application/json' }); r.end(JSON.stringify({ success: status < 400, message: 'm', data })); };
     if (u.pathname.endsWith('/site')) return send(200, s);
-    if (u.pathname.endsWith('/page')) { const p = u.searchParams.get('preview'); if (p) return p === 'good' ? send(200, { ...s.pages[3], doc: doc({ title: 'Draft' }), preview: true }) : send(404); const f = s.pages.find((x) => x.path === u.searchParams.get('path')); return f ? send(200, { ...f, minutes: 1, doc: doc() }) : send(404); }
+    if (u.pathname.endsWith('/page')) { const p = u.searchParams.get('preview'); if (p) return p === 'good' ? send(200, { ...s.pages[3], doc: doc({ title: 'Draft' }), preview: true }) : send(404); const f = s.pages.find((x) => x.path === u.searchParams.get('path')); return f ? send(200, { ...f, minutes: 1, doc: f.key === 'login' ? doc({ blocks: [{ type: 'login', heading: 'Log in to NClean', text: 'Hello' }] }) : doc() }) : send(404); }
     last = { method: q.method, headers: q.headers }; return send(200, { ok: true });
   });
   await new Promise((ok) => { backend.listen(0, '127.0.0.1', ok); });
@@ -35,6 +35,11 @@ test('missing, moved and old addresses', async () => {
   assert.equal((await get('/nope')).status, 404); assert.equal((await get('/assets/none.js')).status, 404);
   for (const [from, to] of [['/uae.html', '/uae'], ['/signup.html', '/demo'], ['/old-pos', '/pos'], ['/uae/', '/uae'], ['/uae/?a=1', '/uae?a=1']]) { const r = await get(from); assert.equal(r.status, 301); assert.equal(r.headers.get('location'), to); }
   assert.ok(!/^\/\//.test((await get('//evil.test/')).headers.get('location') || ''));
+});
+test('Log in opens the store panel, the same page for every store; earlier trial accounts keep their own', async () => {
+  const to = async (p) => { const r = await get(p); return [r.status, r.headers.get('location')]; };
+  assert.deepEqual(await to('/login'), [302, 'https://stores.ncleanpos.com/login']); assert.deepEqual(await to('/uae/ar/login'), [302, 'https://stores.ncleanpos.com/login?lang=ar']);
+  for (const p of ['/login?account=1', '/login?out=1']) { const r = await get(p); assert.equal(r.status, 200); assert.match(await r.text(), /li-email/); }
 });
 test('a preview is shown to its link only, never kept or indexed', async () => {
   const r = await get('/pos?preview=good'); assert.equal(r.status, 200); assert.equal(r.headers.get('cache-control'), 'no-store'); assert.equal(r.headers.get('x-robots-tag'), 'noindex');

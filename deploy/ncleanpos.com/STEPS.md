@@ -172,6 +172,33 @@ Sign up के बाद हर ग्राहक का अपना अलग
 - Bahrain, Kenya, Kuwait, Malaysia, Nigeria, Oman और South Africa का panel अभी नहीं बना है. इन देशों के लोगों को website वाला छोटा dashboard ही मिलता है.
 - `TRIALS_URL` खाली करके backend restart करें तो सबको पहले जैसा छोटा dashboard मिलेगा.
 
+## SMS for all stores, one-click sign-in and one login page
+
+Every store sends its login codes (OTP) through **your** SMS provider. The keys are only in NClean's own Super Admin → **OTP & SMS**. A store has no SMS settings, and a new store can send codes at once.
+
+**Updating the live server** (back up the databases and `.env` files first; keep this order):
+
+1. **NClean backend:** put the new code in, `npm ci --include=dev`, `npm run migrate`, restart it. Its `.env` must have `WEBSITE_ENABLED=1` and `TRIALS_TOKEN` (they are there if Create store works), and `SETTINGS_ENCRYPTION_KEY`.
+2. **Copy in `/var/www/nclean-trials/backend`:** the same new code (no `.env`), `npm ci --include=dev`.
+3. **`/var/www/nclean-trials/service`:** the new `laundry-trials` files (keep `.env` and `stores`), then:
+
+   ```
+   node prepare.js
+   pm2 restart nclean-trials
+   ```
+   Every store restarts and uses your SMS from then on. SMS keys saved in a store earlier are no longer used.
+4. **Company Codes:** the new `laundry-directory` files (keep `clients.json`), then `pm2 restart company-codes`.
+5. **Panel** and **website:** build both and put them in.
+6. **Super Admin of NClean → OTP & SMS:** at the top, "SMS for your stores" must name a provider for India (YourBulkSMS) and, if you have stores abroad, for other countries (Infobip). Set the one that is missing, test it, and press Go live.
+
+**Check:** open a store's customer app or partner app, ask for a code, and see it counted under "SMS for your stores".
+
+- The stores find your backend by the Company Code `NCLEAN`. If that code has another address, put `SMS_URL=https://<backend>/api/v1` into `/var/www/nclean-trials/service/.env`.
+- **SMS limits** on the same page count for each store by itself, so one store can't use up your balance.
+- **A store on a server of its own** (made with `new-client.js`): run `node scripts/store-sms-token.js <CODE>` in the NClean backend, put the three lines it prints into that store's `.env`, and restart it. Until then it uses the SMS settings saved in it.
+- The demo stores send no SMS.
+- **Log in** on ncleanpos.com opens `stores.ncleanpos.com/login`: Company Code, email and password, the same for every store. Trial accounts from earlier use the link "Log in there" on that page.
+
 ## Create store: a customer's real store
 
 Super Admin → Website → **Stores** → **Create store**. Or open a demo request and press **Create store** there: the form is filled in, and the request becomes Won. The store is ready in about half a minute, and the page shows the login details to send. The password is shown only once; **New password for the owner** makes another.
@@ -193,9 +220,9 @@ Each store has its own database (`nclean_store_<code>`), secrets and pictures, s
 5. Make sure the stores come back when the server restarts: `pm2 save` and `pm2 startup`.
 6. Create a test store and sign in with its details. Then switch it off.
 
-**After creating a store**, open its Super Admin from the list (your usual email and password, as they were when the store was made) and set the SMS provider and your Razorpay keys. Until SMS is set, its customers get no code.
+**After creating a store**, press **Open its Super Admin** in the list: it signs you in without a password, and **Back to NClean** brings you back. Check the prices there and add your Razorpay keys, for the owner's subscription. SMS needs nothing. The owner adds the store's own payment keys in the panel, under Settings → Online payments.
 
-- **Back up every day:** all `nclean_store_…` databases and `/var/www/nclean-trials/service/stores`. The folder holds each store's keys: without it, saved SMS and payment settings can't be read.
+- **Back up every day:** all `nclean_store_…` databases and `/var/www/nclean-trials/service/stores`. The folder holds each store's keys: without it, saved payment settings can't be read.
 - **After a backend update**, do the same in `/var/www/nclean-trials/backend`, back up, then `node prepare.js` and `pm2 restart nclean-trials`. All stores stop for some seconds.
 - **Switch off** stops a store and deletes nothing. Nothing on the page deletes a store.
 - A store on a server of its own is still made with `new-client.js` (`laundry-directory/README.md`).

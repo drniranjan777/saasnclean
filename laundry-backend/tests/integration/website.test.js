@@ -144,7 +144,7 @@ describe('Pages', () => {
     expect((await as('admin', 'get', '/pages')).status).toBe(403);
     process.env.WEBSITE_ENABLED = '';
     try {
-      expect((await boss('get', '')).body.data).toEqual({ enabled: false });
+      expect((await boss('get', '')).body.data).toEqual({ enabled: false, centralSms: false });
       expect((await boss('get', '/accounts')).status).toBe(404);
       expect((await request(app).get(`${API}/site`)).status).toBe(404);
       expect((await request(app).post(`${API}/signup`).send(form('off'))).status).toBe(404);
@@ -301,9 +301,57 @@ describe('Demo requests', () => {
       const taken = await boss('post', '/stores', form1); expect(taken.status).toBe(409); expect(taken.body.message).toMatch(/already used/);
       answer(403, { message: 'x' }); expect((await boss('post', '/stores', form1)).status).toBe(503); // a 401 or 403 would sign the Super Admin out
       answer(200, { data: { email: 'owner@fresh.test' } });
+      answer(200, { data: { ticket: 'pass' } }); expect((await as('admin', 'post', '/stores/FRESHWASH/open')).status).toBe(403); expect((await boss('post', '/stores/freshwash/open')).body.data).toEqual({ code: 'FRESHWASH', ticket: 'pass' }); expect(sent()).toEqual({ do: 'open', code: 'FRESHWASH' });
+      answer(200, { data: { email: 'owner@fresh.test' } });
       const again = (await boss('post', '/stores/FRESHWASH/password')).body.data; expect(await bcrypt.compare(again.password, sent().passwordHash)).toBe(true); expect(again.password).not.toBe(made.body.data.password);
       expect((await boss('patch', '/stores/FRESHWASH', { active: 'no' })).status).toBe(422); expect((await boss('patch', '/stores/FRESHWASH', { active: false })).status).toBe(200); expect(sent()).toEqual({ do: 'switch', code: 'FRESHWASH', active: false });
     } finally { global.fetch = realFetch; delete process.env.TRIALS_URL; delete process.env.TRIALS_TOKEN; }
+  });
+
+  test('our server sends the login codes of every store, each with its own token and limit', async () => {
+    const { AuthAuditLog, IntegrationSetting } = require('../../src/models/billing.model');
+    const integrations = require('../../src/services/integration.service'); const { tokenFor } = require('../../src/services/store-sms.service');
+    const code = `S${RUN.toUpperCase()}`; const realFetch = global.fetch; process.env.TRIALS_TOKEN = 'our-token';
+    const ask = (what, body, token = tokenFor(code)) => request(app).post(`/api/v1/store-sms/${what}`).set('Authorization', `Bearer ${token}`).send({ code, country: 'IN', phone: '9876543210', otp: '4321', ...body });
+    const set = (path, body, method = 'put') => request(app)[method](`/api/v1/superadmin${path}`).set('Authorization', `Bearer ${tokens.superadmin}`).send(body);
+    const kept = await IntegrationSetting.findAll({ where: { provider: ['otp', 'twilio', 'infobip'] }, raw: true });
+    await IntegrationSetting.destroy({ where: { provider: ['otp', 'twilio', 'infobip'] } });
+    try {
+      for (const bad of ['', 'x', tokenFor('OTHER')]) expect((await ask('send', {}, bad)).status).toBe(401);
+      delete process.env.TRIALS_TOKEN; expect((await ask('send', {}, 'x')).status).toBe(401); process.env.TRIALS_TOKEN = 'our-token';
+      for (const wrong of [{ country: 'XX' }, { country: 'constructor' }, { phone: '123' }, { country: 'AE' }, { otp: 'abcd' }]) expect((await ask('send', wrong)).status).toBe(422);
+      expect((await ask('send')).body.data).toEqual({ provider: 'console' }); // no provider while developing: the log
+
+      // Both countries' providers are set up here, whatever our own country is
+      const view = (await set('/integrations', undefined, 'get')).body.data; expect(view.smsProviders).toEqual(['twilio', 'bulksms', 'infobip']); expect(view.infobip).toBeTruthy(); expect(view.bulksms).toBeTruthy();
+      const info = { config: { baseUrl: 'abc123.api.infobip.com', senderId: 'NClean', testPhone: '+971 50 123 4567' }, secrets: { apiKey: 'k' } };
+      expect((await set('/integrations/infobip', { environments: { test: info } })).status).toBe(200);
+      global.fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({ messages: [{ messageId: '1', status: { groupId: 1 } }] }) }));
+      expect((await set('/integrations/infobip/test', { environment: 'test', action: 'send' }, 'post')).status).toBe(200);
+      expect(JSON.parse(global.fetch.mock.calls[0][1].body).messages[0].destinations).toEqual([{ to: '971501234567' }]);
+      await set('/integrations/infobip', { environments: { test: { config: { testPhone: '9876543210' } } } }); expect((await set('/integrations/infobip/test', { environment: 'test', action: 'send' }, 'post')).status).toBe(422);
+
+      // Twilio for all countries
+      const twilio = { config: { accountSid: 'AC1', verifyServiceSid: 'VA1' }, secrets: { authToken: 't' } };
+      expect((await set('/integrations/twilio', { enabled: true, environment: 'test', environments: { test: twilio } })).status).toBe(200);
+      global.fetch = jest.fn(async (url) => ({ ok: true, status: 200, json: async () => ({ status: String(url).endsWith('Check') ? 'approved' : 'pending' }) }));
+      expect((await ask('send', { country: 'AE', phone: '501234567' })).body.data).toEqual({ provider: 'twilio', checks: true });
+      expect(global.fetch.mock.calls[0][1].body).toContain('To=%2B971501234567');
+      expect((await ask('check')).body.data).toEqual({ ok: true });
+      const otp = (await set('/otp-settings', undefined, 'get')).body.data; expect(otp.providers).toEqual({ IN: 'twilio', abroad: 'twilio' }); expect(otp.stores).toContainEqual({ code, day: 1, month: 1 });
+
+      // One store at its limit; the others go on
+      expect((await set('/otp-settings', { limits: { hourly: 1, daily: null } })).status).toBe(200);
+      expect((await ask('send')).status).toBe(503);
+      const other = `${code}2`; expect((await ask('send', { code: other }, tokenFor(other))).status).toBe(200);
+      await set('/otp-settings', { limits: { hourly: 0, daily: null } });
+      global.fetch = jest.fn(async () => ({ ok: false, status: 401, json: async () => ({}) })); const no = await ask('send'); expect(no.status).toBe(502); expect(no.body.message).not.toMatch(/AC1/);
+      expect(integrations.smsFor('IN').provider).toBe('twilio');
+    } finally {
+      global.fetch = realFetch; delete process.env.TRIALS_TOKEN;
+      await IntegrationSetting.destroy({ where: { provider: ['otp', 'twilio', 'infobip'] } }); await IntegrationSetting.bulkCreate(kept); await integrations.applyRuntimeConfig();
+      await AuthAuditLog.destroy({ where: { ip: [`store:${code}`, `store:${code}2`] } });
+    }
   });
 
   test('free trials are closed on our server', async () => {

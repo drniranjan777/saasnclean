@@ -17,6 +17,7 @@ const { authorize } = require('../middlewares/role.middleware');
 
 // Failed sign-ins are limited in the controller (per address + email and per address)
 router.post('/login', superadmin.login);
+router.post('/pass/login', superadmin.passLogin); // our Super Admin, from the list of stores
 
 router.use(authenticate, authorize('superadmin'));
 
@@ -58,6 +59,7 @@ router.get('/website/stores', websiteAdmin.listStores);
 router.post('/website/stores', websiteAdmin.createStore);
 router.patch('/website/stores/:code', websiteAdmin.switchStore);
 router.post('/website/stores/:code/password', websiteAdmin.storePassword);
+router.post('/website/stores/:code/open', websiteAdmin.openStore);
 router.get('/website/accounts', websiteAdmin.accounts);
 router.patch('/website/accounts/:id', websiteAdmin.updateAccount);
 

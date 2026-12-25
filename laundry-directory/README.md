@@ -60,8 +60,9 @@ a server or address of its own.
 2. Start `node server.js` with the process manager, and point the client's https address at its port in nginx (with
    `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`).
 3. **Code:** `node client.js add FRESHWASH "Fresh Wash" https://freshwash.example.com/api/v1`
-4. **SMS:** sign in at `/superadmin/login` with the code and set the SMS provider. The client cannot see this. Until it is
-   set, customers get no OTP.
+4. **SMS:** NClean sends the login codes of every store. In the NClean backend's folder run
+   `node scripts/store-sms-token.js FRESHWASH`, put the three lines it prints into this client's `.env` and restart it. Until
+   then customers get no OTP.
 5. **Subscription:** the new client starts on a 7-day trial. In the Super Admin, under *Store subscription*, set the
    Monthly and Yearly prices and your own Razorpay keys, and add the webhook address shown there to your Razorpay
    account (events `payment.captured` and `order.paid`). The panel warns the owner before the last day; after it, the

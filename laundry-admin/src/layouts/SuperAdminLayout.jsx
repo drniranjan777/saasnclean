@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { HiOutlineChartBar, HiOutlineChatAlt2, HiOutlineGlobeAlt, HiOutlineKey, HiOutlineLogout, HiOutlineMenu, HiOutlineLink, HiOutlineNewspaper, HiOutlineOfficeBuilding, HiOutlinePhone, HiOutlineShieldCheck, HiOutlineUserAdd, HiOutlineX } from 'react-icons/hi';
-import superApi from '../api/superadmin';
+import superApi, { goHome, readHome } from '../api/superadmin';
 import { learnCountry } from '../i18n';
 import { useSuperAuth } from '../hooks/useSuperAuth';
 import { readCompany, SUPER_COMPANY, usesCompanyCode } from '../api/company';
@@ -36,11 +36,13 @@ export default function SuperAdminLayout() {
   const { token, user, logout } = useSuperAuth();
   const [open, setOpen] = useState(false);
   const [website, setWebsite] = useState(false);
+  const [centralSms, setCentralSms] = useState(false); // a store: its SMS is sent and set up by us
   const navigate = useNavigate();
   // Prices in this panel follow the store's country
   useEffect(() => { if (token) superApi.get('/store-account').then((r) => learnCountry(r.data.country)).catch(() => {}); }, [token]);
-  useEffect(() => { if (token) superApi.get('/website').then((r) => setWebsite(!!r.data?.enabled)).catch(() => {}); }, [token]); // a client's older server has no website
+  useEffect(() => { if (token) superApi.get('/website').then((r) => { setWebsite(!!r.data?.enabled); setCentralSms(!!r.data?.centralSms); }).catch(() => {}); }, [token]); // a client's older server has no website
   if (!token) return <Navigate to="/superadmin/login" replace />;
+  const settled = NAV.map((s) => ({ ...s, items: s.items.map((i) => (centralSms && i.path.endsWith('/otp-sms') ? { ...i, label: 'Test OTP' } : i)) }));
   const handleLogout = () => { logout(); navigate('/superadmin/login', { replace: true }); };
 
   return (
@@ -55,7 +57,7 @@ export default function SuperAdminLayout() {
           <button className="lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu"><HiOutlineX className="w-5 h-5" /></button>
         </div>
         <nav className="flex-1 px-2 py-3 overflow-y-auto">
-          {(website ? [WEBSITE, ...NAV] : NAV).map(section => (
+          {(website ? [WEBSITE, ...settled] : settled).map(section => (
             <div key={section.title} className="mb-3">
               <p className="px-2 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-wider">{section.title}</p>
               {section.items.map(item => (
@@ -81,7 +83,7 @@ export default function SuperAdminLayout() {
             <button className="lg:hidden text-gray-600" onClick={() => setOpen(true)} aria-label="Open menu"><HiOutlineMenu className="w-6 h-6" /></button>
             <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-700"><HiOutlineShieldCheck className="w-4 h-4" />Super Admin · {usesCompanyCode ? readCompany(SUPER_COMPANY)?.name : 'all stores'}</span>
           </div>
-          <span className="text-sm text-gray-500 truncate">{user?.email}</span>
+          {readHome() && !website ? <button type="button" onClick={goHome} className="px-3 py-1.5 border rounded-lg text-sm font-medium text-slate-700 whitespace-nowrap">Back to NClean</button> : <span className="text-sm text-gray-500 truncate">{user?.email}</span>}
         </header>
         <StaticOtpBanner />
         <main className="flex-1 overflow-y-auto p-4 lg:p-6"><Outlet /></main>

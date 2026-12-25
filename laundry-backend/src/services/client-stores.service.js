@@ -7,6 +7,7 @@ const { emailOf, text, placeOf, isId, panelLogin } = require('./website-account.
 const { fullPhone } = require('../config/website-countries');
 const { problem } = require('./website.service');
 const trials = require('./trial-stores.service');
+const { smsFor } = require('./integration.service');
 
 /**
  * Super Admin → Website → Stores: a paying laundry's own store, made from one form. laundry-trials makes and runs it on
@@ -23,7 +24,8 @@ const codeOf = (value) => {
 
 const list = async () => {
   if (!trials.enabled()) return { ready: false };
-  return { ready: true, login: await panelLogin(), countries: Object.entries(COUNTRIES).map(([code, c]) => ({ code, name: c.name, dial: c.phone.dial, regions: code === 'AE' ? c.regions : null })), ...(await trials.stores('list')) };
+  return { ready: true, login: await panelLogin(), noSms: Object.keys(COUNTRIES).filter((c) => !smsFor(c).provider), // our own SMS is not switched on for stores in these
+    countries: Object.entries(COUNTRIES).map(([code, c]) => ({ code, name: c.name, dial: c.phone.dial, regions: code === 'AE' ? c.regions : null })), ...(await trials.stores('list')) };
 };
 
 const create = async (body = {}, me) => {
@@ -54,10 +56,15 @@ const switchStore = (code, active) => {
   if (typeof active !== 'boolean') throw problem(422, 'On or off?');
   return trials.stores('switch', { code: codeOf(code), active });
 };
+/** A pass into the store's Super Admin, for our own: no second password */
+const open = async (code) => {
+  const { ticket } = await trials.stores('open', { code: codeOf(code) });
+  return { code: codeOf(code), ticket };
+};
 const resetPassword = async (code) => {
   const password = newPassword();
   const { email } = await trials.stores('password', { code: codeOf(code), passwordHash: await bcrypt.hash(password, 12) });
   return { code: codeOf(code), email, password };
 };
 
-module.exports = { list, create, switchStore, resetPassword };
+module.exports = { list, create, open, switchStore, resetPassword };

@@ -7,6 +7,7 @@ const bulkSms = require('./yourbulksms.service');
 const infobip = require('./infobip.service');
 const { IN_INDIA } = require('../config/store-country');
 const { DIAL } = require('../utils/phone');
+const storeSms = require('./store-sms.service');
 
 /**
  * Payment gateway (Razorpay) and SMS / OTP (Twilio Verify, or YourBulkSMS with a DLT template) settings saved by the admin.
@@ -47,8 +48,10 @@ const PROVIDERS = {
 // The paid SMS service that sends our own codes, by country (Twilio Verify works in all of them)
 const PAID_SMS = IN_INDIA ? 'bulksms' : 'infobip';
 const SMS_LABELS = { twilio: 'Twilio Verify', bulksms: 'YourBulkSMS', infobip: 'Infobip' };
+// Our own server sends the SMS of the stores in every country, so it has both
+const ALL_COUNTRIES = process.env.WEBSITE_ENABLED === '1';
 /** An SMS provider that doesn't deliver in the store's country */
-const notForCountry = (provider) => ['bulksms', 'infobip'].includes(provider) && provider !== PAID_SMS;
+const notForCountry = (provider) => !ALL_COUNTRIES && ['bulksms', 'infobip'].includes(provider) && provider !== PAID_SMS;
 
 // Longer limits for config values that need them (default 200 characters)
 const CONFIG_MAX = { messageTemplate: 500 };
@@ -257,7 +260,7 @@ const infobipCredentials = (row, environment = row?.environment) => {
 const IS_TEST = env.NODE_ENV === 'test';
 
 const envBulkSms = () => {
-  if (IS_TEST || !IN_INDIA) return null;
+  if (IS_TEST || storeSms.central() || !(IN_INDIA || ALL_COUNTRIES)) return null;
   const creds = {
     authKey: env.SMS_API_KEY,
     senderId: env.SMS_SENDER_ID,
@@ -287,7 +290,7 @@ const runtime = { twilio: null, infobip: null, bulksms: envBulkSms(), razorpaySo
 
 const applyRuntimeConfig = async () => {
   try {
-    const [rzp, tw, bulk, info] = await Promise.all([getRow('razorpay'), getRow('twilio'), IN_INDIA ? getRow('bulksms') : null, IN_INDIA ? null : getRow('infobip')]);
+    const [rzp, tw, bulk, info] = await Promise.all([getRow('razorpay'), ...['twilio', 'bulksms', 'infobip'].map((p) => (storeSms.central() || notForCountry(p) ? null : getRow(p)))]);
     if (rzp?.enabled) {
       const c = razorpayCredentials(rzp);
       Object.assign(paymentConfig, { key: c.keyId, secret: c.keySecret, webhookSecret: c.webhookSecret, currency: c.currency || 'INR' });
@@ -317,9 +320,15 @@ const applyRuntimeConfig = async () => {
 /** Twilio Verify settings while enabled, else null (OTP falls back to the built-in provider) */
 const activeTwilio = () => runtime.twilio;
 /** YourBulkSMS settings while enabled in the admin panel, else complete .env settings, else null */
-const activeBulkSms = () => (IS_TEST ? null : runtime.bulksms);
+const activeBulkSms = () => (IS_TEST || !IN_INDIA ? null : runtime.bulksms);
 /** Infobip settings while enabled (never under Jest: see IS_TEST), else null */
-const activeInfobip = () => (IS_TEST ? null : runtime.infobip);
+const activeInfobip = () => (IS_TEST || IN_INDIA ? null : runtime.infobip);
+/** On our own server: what sends a store's SMS in its country, { provider, creds }; provider null when nothing is switched on */
+const smsFor = (country) => {
+  if (runtime.twilio) return { provider: 'twilio', creds: runtime.twilio };
+  const provider = country === 'IN' ? 'bulksms' : 'infobip';
+  return !IS_TEST && runtime[provider] ? { provider, creds: runtime[provider] } : { provider: null };
+};
 const bulkSmsSource = () => runtime.bulksmsSource;
 const razorpaySource = () => runtime.razorpaySource;
 
@@ -332,6 +341,6 @@ const startIntegrationRefresh = () => {
 
 module.exports = {
   PROVIDERS, encrypt, decrypt, mask, getRow, secretsOf, publicView, saveIntegration, markTested,
-  razorpayCredentials, twilioCredentials, bulkSmsCredentials, infobipCredentials, activeInfobip, PAID_SMS, SMS_LABELS, notForCountry, envBulkSms, applyRuntimeConfig, activeTwilio, activeBulkSms, bulkSmsSource,
+  razorpayCredentials, twilioCredentials, bulkSmsCredentials, infobipCredentials, activeInfobip, PAID_SMS, SMS_LABELS, ALL_COUNTRIES, notForCountry, smsFor, envBulkSms, applyRuntimeConfig, activeTwilio, activeBulkSms, bulkSmsSource,
   razorpaySource, startIntegrationRefresh, integrationError,
 };

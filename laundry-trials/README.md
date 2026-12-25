@@ -18,6 +18,10 @@ It makes and runs them. The steps for the server are in `deploy/ncleanpos.com/ST
   resets it: a reset makes its database anew and fills it (`laundry-backend/scripts/demo-data.js`). Its password stays.
 - **At the end** a trial's store locks itself; 7 days later it no longer opens. Nothing is deleted by itself.
 
+- **Login codes by SMS** go through our own server, which has the provider's keys: each store gets a token for itself alone
+  (`laundry-backend/src/services/store-sms.service.js`). Demo stores send none.
+- **Our Super Admin** opens a client's store from the list with a pass that works once, for 3 minutes.
+
 | Address | For |
 | --- | --- |
 | `/trials/<CODE>/…`, `/store/<CODE>/…` | The panel and the apps, through nginx. The only ones open to the internet |

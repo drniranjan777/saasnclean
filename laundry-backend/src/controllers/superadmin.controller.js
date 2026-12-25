@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { User } = require('../models');
-const { generateToken, generateRefreshToken } = require('../config/jwt');
+const { generateToken, generateRefreshToken, verifySuperTicket } = require('../config/jwt');
 const { sendSuccess, sendError } = require('../utils/response');
 
 /**
@@ -47,6 +47,12 @@ const passwordMatches = async (password, hash) => {
   return Boolean(hash) && ok;
 };
 
+const signedIn = (user) => ({
+  user: { id: user.id, name: user.name, email: user.email, role: user.role },
+  token: generateToken({ id: user.id, role: user.role, email: user.email }),
+  refreshToken: generateRefreshToken({ id: user.id }),
+});
+
 /** POST /api/v1/superadmin/login { email, password } — Super Admin accounts only */
 const login = async (req, res, next) => {
   const now = Date.now();
@@ -74,11 +80,7 @@ const login = async (req, res, next) => {
     if (!user.isActive) return sendError(res, 403, 'This account has been deactivated');
     user.lastLoginAt = new Date();
     await user.save();
-    return sendSuccess(res, 200, 'Login successful', {
-      user: { id: user.id, name: user.name, email: user.email, role: user.role },
-      token: generateToken({ id: user.id, role: user.role, email: user.email }),
-      refreshToken: generateRefreshToken({ id: user.id }),
-    });
+    return sendSuccess(res, 200, 'Login successful', signedIn(user));
   } catch (error) {
     // The database doesn't have the superadmin role yet (migration 035 not run): not a failed sign-in
     if (/invalid input value for enum/i.test(error.message)) {
@@ -90,7 +92,27 @@ const login = async (req, res, next) => {
   }
 };
 
+/**
+ * POST /api/v1/superadmin/pass/login { ticket } — only in a client's store made from our Super Admin, which opens it with a
+ * pass that works once, for a few minutes. laundry-trials makes it: only that service has this store's secrets.
+ */
+const usedTickets = new Map(); // jti → when it ends by itself
+const passLogin = async (req, res, next) => {
+  try {
+    if (process.env.CLIENT_STORE !== '1') return sendError(res, 404, 'Not found');
+    let pass;
+    try { pass = verifySuperTicket(req.body?.ticket); } catch { pass = null; }
+    if (!pass || usedTickets.has(pass.jti)) return sendError(res, 401, 'This link has been used or is too old. Open the store again from the list of stores.');
+    for (const [jti, end] of usedTickets) if (end < Date.now()) usedTickets.delete(jti);
+    usedTickets.set(pass.jti, Date.now() + 10 * 60 * 1000);
+    const user = await User.findOne({ where: { role: 'superadmin', isActive: true }, order: [['created_at', 'ASC']] });
+    if (!user) return sendError(res, 404, 'This store has no Super Admin');
+    await user.update({ lastLoginAt: new Date() });
+    return sendSuccess(res, 200, 'Login successful', signedIn(user));
+  } catch (error) { return next(error); }
+};
+
 /** GET /api/v1/superadmin/me */
 const me = (req, res) => sendSuccess(res, 200, 'Super Admin', { id: req.user.id, email: req.user.email, role: req.user.role });
 
-module.exports = { login, me, resetLoginLimits };
+module.exports = { login, passLogin, me, resetLoginLimits };

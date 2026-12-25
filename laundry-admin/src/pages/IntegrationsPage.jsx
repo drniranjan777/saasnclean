@@ -19,7 +19,7 @@ export default function IntegrationsPage() {
     <div className="max-w-5xl space-y-4">
       <div>
         <h2 className="text-2xl font-bold text-gray-800">Integrations</h2>
-        <p className="text-sm text-gray-500">The store's payment gateways, for its customers' payments (ours, for the subscription, is on the Store subscription page). The owner can also set it, under Settings → Online payments. Keys are encrypted on the server and never sent to the apps. SMS and OTP settings are on the <Link to="/superadmin/otp-sms" className="text-secondary underline">OTP &amp; SMS</Link> page.</p>
+        <p className="text-sm text-gray-500">The store's payment gateways, for its customers' payments (ours, for the subscription, is on the Store subscription page). The owner can also set it, under Settings → Online payments. Keys are encrypted on the server and never sent to the apps. {data.centralSms ? 'SMS is sent by NClean: there is nothing to set here.' : <>SMS and OTP settings are on the <Link to="/superadmin/otp-sms" className="text-secondary underline">OTP &amp; SMS</Link> page.</>}</p>
       </div>
       {!data.encryptionKeySet && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm text-amber-900 flex gap-2">

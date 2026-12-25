@@ -7,7 +7,7 @@ import logoFull from '../assets/brand/logo_full.png';
 import { isStoreRole } from '../utils/roles';
 import { isArabic, setLanguage } from '../i18n';
 import CompanyCodeField from '../components/CompanyCodeField';
-import { findCompany, readCompany, saveCompany, STORE_COMPANY, usesCompanyCode } from '../api/company';
+import { findCompany, readCompany, saveCompany, STORE_COMPANY, usesCompanyCode, websiteAccounts } from '../api/company';
 
 // From ncleanpos.com into a trial store: ?code=…&lang=… and, after #, a pass that signs its owner in once
 const TICKET = new URLSearchParams(window.location.hash.slice(1)).get('ticket');
@@ -30,6 +30,15 @@ export default function LoginPage() {
   useEffect(() => {
     try { sessionStorage.removeItem(SIGNOUT_REASON_KEY); } catch { /* storage may be blocked */ }
   }, []);
+
+  // "Log in" on the Arabic website. Taken out of the address first, so this happens once.
+  useEffect(() => {
+    if (opening || LANG !== 'ar' || isArabic) return;
+    const to = new URL(window.location.href);
+    to.searchParams.delete('lang');
+    window.history.replaceState(window.history.state, '', to.pathname + to.search);
+    setLanguage('ar');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The company first: the token belongs to its server. A store picked at another company means nothing here.
   const enter = (company, data) => {
@@ -140,6 +149,8 @@ export default function LoginPage() {
             {loading ? 'Logging in...' : 'Login'}
           </button>
         </form>
+        {usesCompanyCode && <p className="mt-5 text-center text-xs text-gray-500">Your Company Code is in the message we sent you with your login details.</p>}
+        {usesCompanyCode && websiteAccounts() && <p className="mt-2 text-center text-xs text-gray-500">Signed up for a free trial on our website? <a href={websiteAccounts()} className="text-primary underline">Log in there</a></p>}
         {isArabic && <button type="button" lang="en" onClick={() => setLanguage('en')} className="mt-5 mx-auto block text-sm text-primary hover:underline">{/* i18n-ignore */ 'English'}</button>}
       </div>
     </div>

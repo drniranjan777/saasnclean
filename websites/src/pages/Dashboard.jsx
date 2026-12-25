@@ -19,7 +19,7 @@ export default function Dashboard() {
   const say = useCallback((text, bad) => { setToast({ text, bad }); clearTimeout(clock.current); clock.current = setTimeout(() => setToast(null), 3500); }, []);
   const load = useCallback(() => {
     setFailed('');
-    api('/me').then((a) => { setMe(a); setWork(a.workspace); signedIn.set(true); }).catch((e) => { if (e.status === 401) { signedIn.set(false); navigate('/login', { replace: true }); } else setFailed(e.message); });
+    api('/me').then((a) => { setMe(a); setWork(a.workspace); signedIn.set(true); }).catch((e) => { if (e.status === 401) { signedIn.set(false); navigate('/login?account=1', { replace: true }); } else setFailed(e.message); });
   }, [navigate]);
   useEffect(load, [load]);
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'; }, [lang]);

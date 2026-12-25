@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { SUPER_TOKEN_KEY, SUPER_USER_KEY } from '../api/superadmin';
+import { forgetHome, SUPER_TOKEN_KEY, SUPER_USER_KEY } from '../api/superadmin';
 
 /** The Super Admin's sign-in, stored apart from the store admin's (useAuth) */
 export function useSuperAuth() {
@@ -16,6 +16,7 @@ export function useSuperAuth() {
   };
 
   const logout = () => {
+    forgetHome();
     localStorage.removeItem(SUPER_TOKEN_KEY);
     localStorage.removeItem(SUPER_USER_KEY);
     setToken(null);

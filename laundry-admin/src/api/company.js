@@ -41,6 +41,9 @@ export const websiteLogin = (role) => {
   return demoWebsite() || `${ourSite()}/login?out=1`;
 };
 
+/** The sign-in of the trial accounts made on our website; null when this panel has no website */
+export const websiteAccounts = () => (WEBSITE ? `${ourSite()}/login?account=1` : null);
+
 /** Address of the API: the company's server. With codes on and no company there is none (sign in first). */
 export const apiBase = (key) => (usesCompanyCode ? readCompany(key)?.apiUrl || '' : '/api/v1');
 

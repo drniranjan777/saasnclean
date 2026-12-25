@@ -85,6 +85,10 @@ const page = async (req, res) => {
   if (preview) data.page = await content.preview(preview);
   else if (site.pages.some((p) => p.path === req.path)) data.page = await content.page(req.path);
 
+  // Log in opens the store panel, the same page for every store (the browser does the same for a click inside the website)
+  const login = !preview && !('account' in req.query || 'out' in req.query) && data.page?.doc?.blocks.some((b) => b.type === 'login' && !b.hidden) && site.settings.contact.storePanel;
+  if (login) return res.set('Cache-Control', 'no-store').redirect(302, `${login.replace(/\/+$/, '')}/login${site.sites[data.page.site]?.lang === 'ar' ? '?lang=ar' : ''}`);
+
   const template = live ? builtTemplate : await vite.transformIndexHtml(req.originalUrl, fs.readFileSync(path.join(dir, 'index.html'), 'utf8'));
   const render = live ? builtRender : (await vite.ssrLoadModule('/src/entry-server.jsx')).render;
   const out = render(data, req.originalUrl);

@@ -7,9 +7,11 @@ const { toE164 } = require('../utils/phone');
 const twilio = require('./twilio.service');
 const bulkSms = require('./yourbulksms.service');
 const otpSettings = require('./otp-settings.service');
+const storeSms = require('./store-sms.service');
 
 /**
- * OTP delivery. A number covered by the static test OTP (Super Admin → OTP & SMS) gets no SMS: the fixed code is
+ * OTP delivery. A store sends its codes through NClean's own server (store-sms.service.js); what follows about providers is
+ * that server, and stores set up before it. A number covered by the static test OTP (Super Admin → OTP & SMS) gets no SMS: the fixed code is
  * stored as a keyed hash marked 'static:', and stops working as soon as the static OTP is switched off. With
  * Twilio Verify enabled, Twilio sends and checks the code and the database only marks that a verification is
  * pending. Otherwise a 4-digit code is generated here and stored only as a keyed hash: YourBulkSMS delivers it
@@ -67,6 +69,17 @@ const dispatchOtp = async (phone) => {
   if (staticCode) {
     logger.warn(`Static test OTP issued for ${maskPhone(phone)}: no SMS sent (Super Admin → OTP & SMS)`);
     return { provider: 'static', storedValue: `${STATIC_PREFIX}${hashOtp(phone, staticCode)}` };
+  }
+  if (storeSms.central()) {
+    const code = generateOtp();
+    try {
+      const { provider, checks } = await storeSms.send(phone, code);
+      logger.info(`OTP for ${maskPhone(phone)} sent by NClean's SMS service`);
+      return { provider, storedValue: checks ? PROVIDER_MARK : hashOtp(phone, code) };
+    } catch (error) {
+      if (!error.timedOut) throw error;
+      return { provider: PAID_SMS, storedValue: hashOtp(phone, code) }; // the SMS may still arrive
+    }
   }
   const creds = activeTwilio();
   if (creds) {
@@ -126,6 +139,7 @@ const verifyStoredOtp = async (phone, otp, stored) => {
     return otpMatches(phone, otp, stored.slice(STATIC_PREFIX.length));
   }
   if (stored === PROVIDER_MARK) {
+    if (storeSms.central()) return storeSms.check(phone, otp);
     const creds = activeTwilio();
     if (!creds) throw Object.assign(new Error('OTP service is not available right now. Please request a new OTP.'), { statusCode: 503 });
     return twilio.checkVerification(creds, phone, otp);

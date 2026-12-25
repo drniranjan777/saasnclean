@@ -4,6 +4,7 @@ const website = require('../services/website.service');
 const accounts = require('../services/website-account.service');
 const demos = require('../services/website-demo.service');
 const trials = require('../services/trial-stores.service');
+const storeSms = require('../services/store-sms.service');
 const clientStores = require('../services/client-stores.service');
 const mail = require('../services/website-mail.service');
 const { BLOCKS, COMMON, PAGE, POST, SETTINGS, SITES } = require('../config/website-blocks');
@@ -17,7 +18,7 @@ const FOLDER = 'website';
 const onlyOurs = (req, res, next) => (website.enabled() ? next() : next(website.problem(404, 'The website is not kept on this server')));
 
 const overview = wrap(async (req, res) => {
-  if (!website.enabled()) return sendSuccess(res, 200, 'Website', { enabled: false });
+  if (!website.enabled()) return sendSuccess(res, 200, 'Website', { enabled: false, centralSms: storeSms.central() });
   return sendSuccess(res, 200, 'Website', {
     enabled: true, url: website.siteUrl(), emailReady: mail.configured(), settings: await website.readSettings(), samples: await website.samples(),
     schema: { blocks: BLOCKS, common: COMMON, page: PAGE, post: POST, settings: SETTINGS, sites: SITES },
@@ -66,7 +67,8 @@ const openDemoStore = wrap(async (req, res) => {
 
 const listStores = wrap(async (req, res) => sendSuccess(res, 200, 'Stores', await clientStores.list()));
 const createStore = wrap(async (req, res) => sendSuccess(res, 202, 'The store is being made', await clientStores.create(req.body, req.user)));
+const openStore = wrap(async (req, res) => sendSuccess(res, 200, 'Opening the store', await clientStores.open(req.params.code)));
 const switchStore = wrap(async (req, res) => sendSuccess(res, 200, 'Saved', await clientStores.switchStore(req.params.code, req.body?.active)));
 const storePassword = wrap(async (req, res) => sendSuccess(res, 200, 'New password made', await clientStores.resetPassword(req.params.code)));
 
-module.exports = { listStores, createStore, switchStore, storePassword, listDemos, updateDemo, removeDemo, demoStore, resetDemoStore, openDemoStore, onlyOurs, overview, pages, page, create, save, remove, step, settings, images, addImage, accounts: listAccounts, updateAccount };
+module.exports = { listStores, createStore, switchStore, openStore, storePassword, listDemos, updateDemo, removeDemo, demoStore, resetDemoStore, openDemoStore, onlyOurs, overview, pages, page, create, save, remove, step, settings, images, addImage, accounts: listAccounts, updateAccount };

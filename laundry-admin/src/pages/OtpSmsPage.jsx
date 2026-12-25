@@ -32,13 +32,25 @@ export default function OtpSmsPage() {
   const otpSaved = (data) => { setOtp(data); window.dispatchEvent(new Event(OTP_SETTINGS_CHANGED)); };
 
   if (!integrations || !otp) return <p className="text-gray-400 text-center py-12">Loading…</p>;
-  // YourBulkSMS delivers in India only; elsewhere the server offers Infobip
-  const bulk = !integrations.infobip;
+  // A store: our own server sends its SMS, so only the fixed code for test numbers is set here
+  if (otp.delivery.provider === 'nclean') {
+    return (
+      <div className="max-w-5xl space-y-4">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-800">Test OTP</h2>
+          <p className="text-sm text-gray-500">Login codes for this store’s customer and partner apps are sent by NClean’s own SMS service. There is nothing to set up. Here you can only give test numbers a fixed code, for example for the Play Store review of the store’s app.</p>
+        </div>
+        <StaticOtpCard data={otp} onSaved={otpSaved} onStale={loadOtp} />
+      </div>
+    );
+  }
+  // YourBulkSMS delivers in India only, Infobip elsewhere; NClean's own server has both, for the stores in every country
+  const bulk = integrations.smsProviders ? integrations.smsProviders.includes('bulksms') : !integrations.infobip;
   return (
     <div className="max-w-5xl space-y-4">
       <div>
         <h2 className="text-2xl font-bold text-gray-800">OTP &amp; SMS</h2>
-        <p className="text-sm text-gray-500">Login codes for the customer and partner apps. Only Super Admins can see or change this page; every change is recorded.</p>
+        <p className="text-sm text-gray-500">Login codes for the customer and partner apps. {otp.stores ? 'What you set here sends the codes of every store, also new ones: the stores have no SMS settings of their own. ' : ''}Only Super Admins can see or change this page; every change is recorded.</p>
       </div>
       {!integrations.encryptionKeySet && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm text-amber-900 flex gap-2">
@@ -47,16 +59,39 @@ export default function OtpSmsPage() {
         </div>
       )}
       <DeliveryStatus otp={otp} />
+      {otp.stores && <StoresSms otp={otp} />}
       <StaticOtpCard data={otp} onSaved={otpSaved} onStale={loadOtp} />
       <SmsLimitsCard data={otp} onSaved={otpSaved} />
-      {integrations.infobip && <IntegrationCard provider="infobip" view={integrations.infobip} onSaved={loadAll} phone={otp.phone} extra={<InfobipHelp data={integrations.infobip} />} />}
+      {integrations.infobip && <IntegrationCard provider="infobip" view={integrations.infobip} onSaved={loadAll} phone={bulk ? { ...otp.phone, example: '+971501234567' } : otp.phone} extra={<InfobipHelp data={integrations.infobip} />} />}
       {bulk && <IntegrationCard provider="bulksms" view={integrations.bulksms} onSaved={loadAll} extra={({ env, busy, setBusy }) => (
         <BulkSmsHelp data={integrations.bulksms} env={env} busy={busy} setBusy={setBusy} onSaved={loadAll} />
       )} />}
       <IntegrationCard provider="twilio" view={integrations.twilio} onSaved={loadAll} phone={otp.phone} extra={(
-        <p className="text-xs text-gray-500">Twilio Verify sends and checks its own codes. While it is enabled it is used instead of {bulk ? 'YourBulkSMS' : 'Infobip'}.</p>
+        <p className="text-xs text-gray-500">Twilio Verify sends and checks its own codes. While it is enabled it is used instead of {otp.stores ? 'YourBulkSMS and Infobip, for every country' : bulk ? 'YourBulkSMS' : 'Infobip'}.</p>
       )} />
     </div>
+  );
+}
+
+/** On our own server: what sends the stores' codes, and how many were sent for each store */
+const BY = { twilio: 'Twilio Verify', bulksms: 'YourBulkSMS', infobip: 'Infobip' };
+function StoresSms({ otp }) {
+  const { providers, stores } = otp;
+  return (
+    <section className="bg-white rounded-xl shadow-sm p-5 text-sm">
+      <h3 className="font-semibold text-gray-800">SMS for your stores</h3>
+      <ul className="mt-2 space-y-1">
+        {[['Stores in India', providers.IN, 'YourBulkSMS'], ['Stores in other countries', providers.abroad, 'Infobip']].map(([where, by, use]) => (
+          <li key={where} className={by ? 'text-gray-700' : 'text-red-700'}><span className="font-medium">{where}:</span> {by ? `sent by ${BY[by]}` : `no codes are sent. Set up ${use} below and switch it on.`}</li>
+        ))}
+      </ul>
+      {stores.length === 0 ? <p className="mt-3 text-gray-500">No SMS sent for a store yet.</p> : (
+        <table className="mt-3 w-full max-w-md text-left">
+          <thead><tr className="text-xs text-gray-500"><th className="py-1 font-medium">Store</th><th className="py-1 font-medium text-right">Last 24 hours</th><th className="py-1 font-medium text-right">Last 30 days</th></tr></thead>
+          <tbody>{stores.map((s) => <tr key={s.code} className="border-t text-gray-700"><td className="py-1.5">{s.code}</td><td className="py-1.5 text-right">{s.day}</td><td className="py-1.5 text-right">{s.month}</td></tr>)}</tbody>
+        </table>
+      )}
+    </section>
   );
 }
 
@@ -72,7 +107,7 @@ function DeliveryStatus({ otp }) {
   }[delivery.provider];
   return (
     <section className={`rounded-xl p-4 text-sm border ${delivery.provider === 'none' ? 'bg-red-50 border-red-200 text-red-800' : 'bg-white border-gray-100 shadow-sm text-gray-700'}`}>
-      <p><span className="font-semibold">OTP codes are sent by:</span> {text}</p>
+      <p><span className="font-semibold">{otp.stores ? 'Codes of the NClean store itself are sent by:' : 'OTP codes are sent by:'}</span> {text}</p>
       {staticOtp.active && (
         <p className={`mt-1 ${staticOtp.scope === 'all' ? 'text-red-700 font-medium' : 'text-amber-800'}`}>
           Except: static OTP {staticOtp.code} is ON for {staticOtp.scope === 'all' ? 'every number' : `${staticOtp.phones.length} test number${staticOtp.phones.length === 1 ? '' : 's'}`}
@@ -231,7 +266,7 @@ function SmsLimitsCard({ data, onSaved }) {
       <p className="text-xs text-gray-500 mb-3">
         OTP SMS sent through {data.phone?.example ? 'Infobip' : 'YourBulkSMS'}: <span className="font-medium text-gray-700">{usage.smsLastHour}</span> in the last hour (limit {cap(limits.inForce.hourly)}),
         {' '}<span className="font-medium text-gray-700">{usage.smsLast24h}</span> in the last 24 hours (limit {cap(limits.inForce.daily)}).
-        At a limit, new OTP requests are refused until the count drops, so scripted sign-ups can't use up the balance. 0 = no limit; blank = the server default.
+        At a limit, new OTP requests are refused until the count drops, so scripted sign-ups can't use up the balance. 0 = no limit; blank = the server default.{data.stores ? ' Each store has the same limits for itself.' : ''}
       </p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="block text-xs text-gray-500">Per hour

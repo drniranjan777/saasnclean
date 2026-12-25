@@ -6,6 +6,10 @@ import { EMIRATES_AR, T, serverText } from '../lib/text.js';
 
 const PATHS = { global: { demo: '/demo', login: '/login' }, uae: { demo: '/uae/demo', login: '/uae/login' }, 'uae-ar': { demo: '/uae/ar/demo', login: '/uae/ar/login' } };
 
+/** Everyone logs in at the store panel, with the Company Code. /login?account is for trial accounts made here earlier, ?out after logging out of one. */
+export const storeLogin = (site, lang) => (site.settings.contact.storePanel ? `${site.settings.contact.storePanel.replace(/\/+$/, '')}/login${lang === 'ar' ? '?lang=ar' : ''}` : '');
+export const ownLogin = (query) => query.has('account') || query.has('out');
+
 /** "7-day" stays on one line */
 const whole = (text) => String(text || '').split(/(\d+-\p{L}+)/u).map((part, i) => (i % 2 ? <span key={i} style={{ whiteSpace: 'nowrap' }}>{part}</span> : part));
 
@@ -33,13 +37,17 @@ export default function Auth({ start, block }) {
   const [form, setForm] = useState({ name: '', laundry: '', country: uae ? 'AE' : 'IN', region: uae ? 'Dubai' : '', phone: '', email: '', password: '', terms: false, data: false });
   const [wait, setWait] = useState(null); // { id, email } the code was sent for
   const [code, setCode] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const [note, setNote] = useState('');
+  const [leaving, setLeaving] = useState(false); // on the way to the store panel's login
   const box = useRef(null); const moved = useRef(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
 
   // ?out: logged out of the store panel, so the sign-in here ends too
   useEffect(() => {
     if (start === 'login' && new URLSearchParams(window.location.search).has('out')) { signedIn.set(false); window.history.replaceState(window.history.state, '', window.location.pathname); api('/logout', { method: 'POST' }).catch(() => {}); return; }
-    if (['login', 'details'].includes(start) && signedIn.get()) api('/me').then(() => navigate('/dashboard', { replace: true })).catch((e) => { if (e.status === 401) signedIn.set(false); });
+    const away = start === 'login' && !page?.preview && !ownLogin(new URLSearchParams(window.location.search)) && storeLogin(site, lang);
+    if (away) setLeaving(true);
+    if (['login', 'details'].includes(start) && signedIn.get()) api('/me').then(() => navigate('/dashboard', { replace: true })).catch((e) => { if (e.status === 401) signedIn.set(false); if (away) window.location.replace(away); });
+    else if (away) window.location.replace(away);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { // the first field of a new step, for the keyboard and screen readers
     if (!moved.current) return;
@@ -101,7 +109,7 @@ export default function Auth({ start, block }) {
           <label className="tick"><input type="checkbox" required checked={form.data} onChange={set('data')} /><span>{t.agreeData}</span></label>
           {failed}{submit(t.next)}
         </form>
-        <p className="after">{t.haveAccount} <A href={paths.login}>{t.login}</A></p>
+        <p className="after">{t.haveAccount} <A href={`${paths.login}?account=1`}>{t.login}</A></p>
         <p className="after">{uae ? t.outsideUae : t.inUae} <A href={uae ? '/signup' : '/uae/signup'}>{uae ? t.useGlobal : t.useUae}</A></p>
       </>
     ),
@@ -133,18 +141,14 @@ export default function Auth({ start, block }) {
           {failed}{submit(t.login)}
         </form>
         <p className="after">{t.newHere} <A href={paths.demo}>{t.demo.book}</A></p>
-        {contact.storePanel && (
-          <details className="store-code"><summary>{t.storeTitle}</summary><form action={`${contact.storePanel}/login`} method="get">
-            <div><label className="sr" htmlFor="li-code">{t.storeCode}</label><input id="li-code" name="code" dir="ltr" placeholder={t.storeCode} autoComplete="off" autoCapitalize="characters" required maxLength={20} /><button type="submit" className="btn btn-line btn-s">{t.storeOpen}</button></div>
-          </form></details>
-        )}
+        {contact.storePanel && <p className="after">{t.storeTitle} <a href={storeLogin(site, lang)}>{t.storeOpen}</a></p>}
       </>
     ),
     forgot: () => (
       <>
         <h1 tabIndex={-1}>{t.forgotTitle}</h1><p className="sub">{t.forgotText}</p>
         <form onSubmit={forgot}><Field id="fp-email" label={t.workEmail} type="email" dir="ltr" required autoComplete="username" value={form.email} onChange={set('email')} />{failed}{submit(t.sendCode)}</form>
-        <div className="row">{start === 'login' ? <button type="button" className="text-btn" onClick={() => go('login')}>{t.backLogin}</button> : <A className="text-btn" href={paths.login}>{t.backLogin}</A>}</div>
+        <div className="row">{start === 'login' ? <button type="button" className="text-btn" onClick={() => go('login')}>{t.backLogin}</button> : <A className="text-btn" href={`${paths.login}?account=1`}>{t.backLogin}</A>}</div>
       </>
     ),
     reset: () => (
@@ -160,7 +164,7 @@ export default function Auth({ start, block }) {
     <div className="auth">
       <div className="auth-form">
         <div className="auth-top"><A href={site.sites[variant].home}><img src="/images/nclean-logo.png" width="160" height="35" alt="NClean" /></A>{other && <A className="pill" href={other} lang={lang === 'ar' ? 'en' : 'ar'}>{lang === 'ar' ? 'English' : 'العربية'}</A>}</div>
-        <main id="main" ref={box} className={step === 'details' ? 'signup-card' : undefined}><div key={step} className={step === start ? undefined : 'step'}>{steps[step]()}</div></main>
+        <main id="main" ref={box} className={step === 'details' ? 'signup-card' : undefined}><div key={step} className={step === start ? undefined : 'step'}>{leaving ? <p className="sub" role="status">{t.wait}</p> : steps[step]()}</div></main>
       </div>
     </div>
   );

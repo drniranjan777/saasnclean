@@ -84,10 +84,25 @@ test("a client's store: found while on, refused while off, and never one of the 
   await assert.rejects(s.reach('CLOSED'), { status: 403 }); await assert.rejects(s.reach('HALF'), { status: 503 });
   await assert.rejects(s.open('FRESHWASH', {}), { status: 422 }, 'a sign-up never gets a client’s store');
   const all = await s.client('list'); assert.deepEqual(all.stores.map((x) => [x.code, x.state]).sort(), [['CLOSED', 'off'], ['FRESHWASH', 'starting'], ['HALF', 'failed']]); assert.ok(!JSON.stringify(all).includes('hidden')); assert.ok(all.freeMb > 0);
+  assert.match(all.stores.find((x) => x.code === 'HALF').error, /stopped while/); await assert.rejects(s.client('open', { code: 'CLOSED' }), { status: 409 }); await assert.rejects(s.client('open', { code: 'HALF' }), { status: 404 });
   const make = (code) => s.client('create', { code, laundry: 'x', country: 'IN', owner: {}, boss: {} });
   for (const code of ['', 'AB', 'a-b', '../X', 'DEMO', 'DEMOSHOP', 'TAAAAAAAA']) await assert.rejects(make(code), { status: 422 }, code);
   await assert.rejects(make('FRESHWASH'), { status: 409 });
   for (const [status, expected] of [[200, 409], [403, 409], [503, 503]]) { answer = status; await assert.rejects(make('NCLEAN'), { status: expected }); }
   assert.ok(!fs.existsSync(path.join(dir, 'clients', 'NCLEAN')));
   for (const code of ['NCLEAN', 'HALF', '../FRESHWASH']) await assert.rejects(s.client('switch', { code, active: false }), { status: 404 });
+});
+
+test('a store sends its login codes through our server, with a token for itself alone; a demo sends none', async (t) => {
+  fs.writeFileSync(path.join(copy, 'server.js'), "require('fs').writeFileSync('env.json', JSON.stringify(process.env)); require('http').createServer((q, r) => r.end('ok')).listen(process.env.PORT, '127.0.0.1');");
+  const data = path.join(dir, 'sms'); const envs = {};
+  const hold = (code, more) => { fs.mkdirSync(path.join(data, code), { recursive: true }); fs.writeFileSync(path.join(data, code, 'store.json'), JSON.stringify({ name: code, country: 'IN', ready: true, active: true, endsAt: '2999-01-01T00:00:00Z', secrets: { JWT_SECRET: 's' }, ...more })); };
+  hold('FRESHWASH', { client: true, owner: {}, madeAt: '2026' }); hold('SPARKLE', { client: true, owner: {}, madeAt: '2026' }); hold('DEMO');
+  const s = createStores({ ...config, data }); t.after(() => s.close());
+  for (const code of ['FRESHWASH', 'SPARKLE', 'DEMO']) { await s.reach(code); envs[code] = JSON.parse(fs.readFileSync(path.join(data, code, 'env.json'), 'utf8')); assert.ok(!JSON.stringify(envs[code]).includes(config.token)); }
+  const token = require('crypto').createHmac('sha256', config.token).update('store-sms:FRESHWASH').digest('hex');
+  assert.equal(envs.FRESHWASH.NCLEAN_SMS_TOKEN, token); assert.equal(envs.FRESHWASH.NCLEAN_SMS_CODE, 'FRESHWASH'); assert.equal(envs.FRESHWASH.NCLEAN_DIRECTORY_URL, config.directoryUrl);
+  assert.notEqual(envs.SPARKLE.NCLEAN_SMS_TOKEN, token); assert.equal(envs.DEMO.NCLEAN_SMS_TOKEN, undefined);
+  const { ticket } = await s.client('open', { code: 'FRESHWASH' }); const pass = config.need('jsonwebtoken').verify(ticket, 's.superadmin-login'); assert.equal(pass.use, 'superadmin-login');
+  assert.equal(load({ ...env, SMS_URL: 'https://ours.test/api/v1/' }).smsUrl, 'https://ours.test/api/v1');
 });

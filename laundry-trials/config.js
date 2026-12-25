@@ -17,6 +17,7 @@ const load = (env = process.env) => {
     db: { host: env.DB_HOST || 'localhost', port: number('DB_PORT', 5432), user: need('DB_USER'), password: need('DB_PASSWORD') },
     data: path.resolve(env.DATA_DIR || path.join(__dirname, 'stores')), prefix: env.DB_PREFIX || 'nclean_trial_', realPrefix: env.STORE_DB_PREFIX || 'nclean_store_',
     directoryUrl: new URL(env.DIRECTORY_URL || 'http://127.0.0.1:5050').origin, // the Company Codes: a new store's must be free
+    smsUrl: env.SMS_URL ? String(new URL(env.SMS_URL)).replace(/\/+$/, '') : '', // our backend, .../api/v1; empty: the address of NCLEAN in the Company Codes
     idleMs: number('IDLE_MINUTES', 15) * 60000, maxRunning: number('MAX_RUNNING', 10), maxStores: number('MAX_STORES', 300),
     // pg and jsonwebtoken are the backend's own copies: nothing to install here
     need: createRequire(path.join(backend, 'package.json')),

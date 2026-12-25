@@ -24,4 +24,11 @@ const verifyTrialTicket = (ticket) => {
   return pass;
 };
 
-module.exports = { verifyTrialTicket, generateToken, generateRefreshToken, verifyToken, verifyRefreshToken };
+/** The one-time pass of our Super Admin into a client's store (Website → Stores → Open its Super Admin). A key of its own too. */
+const verifySuperTicket = (ticket) => {
+  const pass = jwt.verify(String(ticket || ''), `${env.JWT_SECRET}.superadmin-login`, { algorithms: ['HS256'], maxAge: '5m' });
+  if (pass.use !== 'superadmin-login' || !pass.jti) throw new Error('Not a Super Admin pass');
+  return pass;
+};
+
+module.exports = { verifySuperTicket, verifyTrialTicket, generateToken, generateRefreshToken, verifyToken, verifyRefreshToken };

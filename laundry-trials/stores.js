@@ -47,11 +47,16 @@ const createStores = (config) => {
     await c.connect();
     try { return await c.query(text, values); } finally { await c.end(); }
   };
+  // Login codes go out through our own SMS: the store asks our server (the backend's store-sms.service.js), with a token for its own code only
+  const smsOf = (code) => ({
+    NCLEAN_SMS_CODE: code, NCLEAN_SMS_TOKEN: crypto.createHmac('sha256', config.token).update(`store-sms:${code}`).digest('hex'),
+    ...(config.smsUrl ? { NCLEAN_SMS_URL: config.smsUrl } : { NCLEAN_DIRECTORY_URL: config.directoryUrl }),
+  });
   const addressOf = (code) => `${config.publicUrl}/${CLIENT.test(code) ? 'store' : 'trials'}/${code}`;
   const envOf = (code, store) => ({
     ...base(), NODE_ENV: 'production', HOST: '127.0.0.1', TRUST_PROXY: '1', ...(store.client ? { CLIENT_STORE: '1' } : { TRIAL_STORE: '1' }), ...(isDemo(code) && { DEMO_STORE: '1' }), CORS_ORIGIN: config.storesUrl, PUBLIC_BASE_URL: addressOf(code),
     DB_HOST: config.db.host, DB_PORT: String(config.db.port), DB_USER: config.db.user, DB_PASSWORD: config.db.password, DB_NAME: dbOf(code), DB_POOL_MAX: store.client ? '5' : '3',
-    ...store.secrets, UPLOADS_DIR: path.join(dirOf(code), 'uploads'), APP_NAME: store.name, TAG_BRAND: store.client ? code.slice(0, 3) : 'TRY', ...(store.client && { APP_TAGLINE: 'Laundry, picked up and delivered' }), STORE_COUNTRY: store.country, SUPPORT_PHONE: store.phone, SUPPORT_EMAIL: store.email,
+    ...store.secrets, UPLOADS_DIR: path.join(dirOf(code), 'uploads'), APP_NAME: store.name, TAG_BRAND: store.client ? code.slice(0, 3) : 'TRY', ...(store.client && { APP_TAGLINE: 'Laundry, picked up and delivered' }), STORE_COUNTRY: store.country, SUPPORT_PHONE: store.phone, SUPPORT_EMAIL: store.email, ...(!isDemo(code) && smsOf(code)),
   });
   const run = (args, env, cwd) => new Promise((resolve, reject) => {
     const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
@@ -136,7 +141,7 @@ const createStores = (config) => {
     }).finally(() => working.delete(code));
     queue = work.catch(() => {});
     working.set(code, work);
-    work.then(() => start(code, store)).catch((e) => console.error(`${code}: ${e.message}`));
+    work.then(() => start(code, store), (e) => { write(code, { ...store, error: String(e.message).slice(0, 400) }); throw e; }).catch((e) => console.error(`${code}: ${e.message}`));
     return { code };
   };
 
@@ -198,7 +203,7 @@ const createStores = (config) => {
     if (!next.active) stop(code);
     return true;
   };
-  const pass = (store) => jwt.sign({ use: 'trial-login', jti: crypto.randomUUID() }, `${store.secrets.JWT_SECRET}.trial-login`, { algorithm: 'HS256', expiresIn: 180 });
+  const pass = (store, use = 'trial-login') => jwt.sign({ use, jti: crypto.randomUUID() }, `${store.secrets.JWT_SECRET}.${use}`, { algorithm: 'HS256', expiresIn: 180 });
   /** Makes the store the first time, wakes it, and gives a pass that signs its owner in once */
   const open = async (code, owner) => {
     if (!CODE.test(code) || isDemo(code)) throw problem(422, 'Not a trial code');
@@ -225,6 +230,7 @@ const createStores = (config) => {
   };
   const lookup = (code) => {
     const s = read(code);
+    if (s?.client && !s.ready && working.has(code)) throw problem(409, 'This store is being made ready. Please try again in a minute.');
     if (s?.client && s.ready && !s.active) throw problem(403, 'This company\'s account is switched off. Please contact support.');
     return s?.ready && s.active ? { code, name: s.name, apiUrl: `${addressOf(code)}/api/v1` } : null;
   };
@@ -233,13 +239,14 @@ const createStores = (config) => {
 
   const clientState = (code) => {
     const s = read(code);
-    return { code, name: s.name, country: s.country, owner: s.owner, madeAt: s.madeAt, apiUrl: `${addressOf(code)}/api/v1`, state: working.has(code) ? 'making' : !s.ready ? 'failed' : !s.active ? 'off' : running.get(code)?.up ? 'on' : 'starting' };
+    return { code, name: s.name, country: s.country, owner: s.owner, madeAt: s.madeAt, apiUrl: `${addressOf(code)}/api/v1`, state: working.has(code) ? 'making' : !s.ready ? 'failed' : !s.active ? 'off' : running.get(code)?.up ? 'on' : 'starting', ...(!s.ready && !working.has(code) && { error: s.error || 'The service was stopped while the store was being made.' }) };
   };
   const clientStore = (code) => { const s = CLIENT.test(code) ? read(code) : null; if (!s?.ready || working.has(code)) throw problem(404, 'Store not found'); return s; };
   const client = async (what, { code, ...body } = {}) => {
     if (what === 'create') return create(String(code || ''), body);
     if (what === 'list') return { stores: clients().filter((c) => read(c)).map(clientState).sort((a, b) => b.madeAt.localeCompare(a.madeAt)), freeMb: Math.round(os.freemem() / 1048576) };
     const s = clientStore(code);
+    if (what === 'open') { if (!s.active) throw problem(409, 'This store is switched off. Switch it on first.'); await start(code, s); return { ticket: pass(s, 'superadmin-login') }; }
     if (what === 'switch') {
       write(code, { ...s, active: body.active === true });
       if (body.active === true) keepRunning(); else await stopped(code);

@@ -9,6 +9,7 @@
  */
 const wasCountry = process.env.STORE_COUNTRY;
 process.env.STORE_COUNTRY = 'AE';
+process.env.WEBSITE_ENABLED = '0'; // a store, not our own server
 const request = require('supertest');
 const crypto = require('crypto');
 const app = require('../../src/app');
