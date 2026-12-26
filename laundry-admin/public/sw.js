@@ -24,7 +24,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
-    if (/^\/(api|uploads|clients|health)(\/|$)/.test(url.pathname)) return;
+    if (/^\/(api|uploads|clients|health|invoice|store|trials)(\/|$)/.test(url.pathname)) return;
     event.respondWith((async () => {
       try {
         const res = await fetch(request);
