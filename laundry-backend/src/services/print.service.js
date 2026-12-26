@@ -1,4 +1,5 @@
 const { UTC_OFFSET, OFFSET_MINUTES } = require('../config/store-time');
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const env = require('../config/env');
 const { barcodeSvg } = require('../utils/code128');
@@ -14,6 +15,13 @@ const { ARABIC_WORDS, ARABIC_MONTHS } = require('../config/invoice-arabic');
 const LINK_AUDIENCE = 'nclean-print';
 
 const signPrintLink = (payload, expiresIn = '30m') => jwt.sign(payload, env.JWT_SECRET, { audience: LINK_AUDIENCE, expiresIn });
+/**
+ * The invoice link sent to a customer: short enough for a message, and it doesn't expire. It belongs to the order, so
+ * after a correction it opens the new invoice. The key can't be worked out from the order number.
+ */
+const invoiceKey = (bookingId) => crypto.createHmac('sha256', env.JWT_SECRET).update(`customer-invoice:${bookingId}`).digest('hex').slice(0, 24);
+const isInvoiceKey = (key, bookingId) => key.length === 24 && crypto.timingSafeEqual(Buffer.from(key), Buffer.from(invoiceKey(bookingId)));
+
 const verifyPrintLink = (token) => jwt.verify(String(token || ''), env.JWT_SECRET, { audience: LINK_AUDIENCE });
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -90,6 +98,13 @@ const toolbar = (sizes, current, extra = '', t = (x) => x, other = '') => `
   <button type="button" data-act="share">${t('Share')}</button>${other}
 </div>`;
 
+/** What a customer sees above their invoice: one button to save it, and sharing. No paper sizes. */
+const customerToolbar = (t, other = '') => `
+<div class="toolbar no-print">
+  <button type="button" class="main" data-act="print">${t('Download invoice (PDF)')}</button>
+  <button type="button" data-act="share">${t('Share')}</button>${other}
+</div>`;
+
 /**
  * Toolbar actions and optional auto-print (nonce-allowed script; the page CSP blocks all other scripts).
  * roll ('80mm' | '58mm'): also makes the page exactly as long as the receipt (see receiptPage), once its logo is there.
@@ -126,6 +141,7 @@ body { font-family: "Segoe UI", Roboto, Arial, "Noto Sans Arabic", "Geeza Pro", 
 .sheet { background: #fff; margin: 0 auto; padding: 8mm; position: relative; }
 .toolbar { position: sticky; top: 0; display: flex; gap: 6px; align-items: center; justify-content: center; padding: 8px; background: #1F4E5A; color: #fff; font-size: 13px; z-index: 5; flex-wrap: wrap; }
 .toolbar a, .toolbar button { color: #fff; border: 1px solid rgba(255,255,255,.5); border-radius: 6px; padding: 4px 10px; background: transparent; text-decoration: none; cursor: pointer; font-size: 13px; }
+.toolbar .main { background: #fff; color: #1F4E5A; font-weight: 700; padding: 9px 16px; font-size: 15px; } .toolbar .main ~ * { padding: 9px 14px; font-size: 15px; }
 .toolbar a.on { background: #E8A87C; border-color: #E8A87C; color: #111; }
 @media print { body { background: #fff; } .no-print { display: none !important; } .sheet { margin: 0; padding: 0; box-shadow: none; } }
 table { width: 100%; border-collapse: collapse; }
@@ -176,6 +192,10 @@ const linePicture = (l, show, size) => {
   const src = l.image.startsWith('/') ? `${(process.env.PUBLIC_BASE_URL || '').replace(/\/$/, '')}${l.image}` : l.image;
   return `<img class="pic" src="${esc(src)}" alt="" style="width:${size}mm;height:${size}mm">`;
 };
+
+/** "3", or "2.5 kg" of clothes billed by weight; and the price of one (of 1 kg) */
+const lineQty = (l, t) => (l.kg ? `<bdi>${Number(l.kg)} ${t('kg')}</bdi>` : l.quantity);
+const lineRate = (l) => (l.kg ? (l.kgRate === null ? '—' : money(l.kgRate)) : money(l.unitPrice));
 
 const lineDesc = (l, show, t) => {
   const bits = [both(l.name, l.nameAr, t)];
@@ -243,7 +263,7 @@ const pageInvoice = (inv, t) => {
   <table class="items">
     <thead><tr><th style="width:8mm">#</th><th>${t('Description')}</th><th class="right" style="width:12mm">${t('Qty')}</th><th class="right" style="width:22mm">${t('Rate')}</th>${show.discount ? `<th class="right" style="width:20mm">${t('Disc.')}</th>` : ''}<th class="right" style="width:26mm">${t('Amount')}</th></tr></thead>
     <tbody>
-      ${lines.map(l => `<tr><td>${l.sn}</td><td>${lineDesc(l, show, t)}</td><td class="right">${l.quantity}</td><td class="right">${money(l.unitPrice)}</td>${show.discount ? `<td class="right">${Number(l.discount) > 0 ? money(l.discount) : '—'}</td>` : ''}<td class="right">${money(l.lineTotal)}</td></tr>`).join('')}
+      ${lines.map(l => `<tr><td>${l.sn}</td><td>${lineDesc(l, show, t)}</td><td class="right nowrap">${lineQty(l, t)}</td><td class="right">${lineRate(l)}</td>${show.discount ? `<td class="right">${Number(l.discount) > 0 ? money(l.discount) : '—'}</td>` : ''}<td class="right">${money(l.lineTotal)}</td></tr>`).join('')}
     </tbody>
   </table>
 
@@ -307,7 +327,7 @@ const receiptInvoice = (inv, t) => {
   <div class="rule"></div>
   <table class="small lines">
     <tr class="b"><td>${t('Item')}</td><td class="right">${t('Qty')}</td><td class="right">${t('Amt')}</td></tr>
-    ${(inv.lines || []).map(l => `<tr><td>${linePicture(l, show, 7)}${both(l.name, l.nameAr, t)}${show.serviceType && l.service ? ` <span class="muted">(${serviceText(l, t)})</span>` : ''}<div class="muted">@ ${money(l.unitPrice)}${Number(l.discount) > 0 && show.discount ? ` − ${money(l.discount)}` : ''}</div></td><td class="right">${l.quantity}</td><td class="right">${money(l.lineTotal)}</td></tr>`).join('')}
+    ${(inv.lines || []).map(l => `<tr><td>${linePicture(l, show, 7)}${both(l.name, l.nameAr, t)}${show.serviceType && l.service ? ` <span class="muted">(${serviceText(l, t)})</span>` : ''}<div class="muted">${l.kg && l.kgRate === null ? '' : `@ ${lineRate(l)}`}${Number(l.discount) > 0 && show.discount ? ` − ${money(l.discount)}` : ''}</div></td><td class="right">${lineQty(l, t)}</td><td class="right">${money(l.lineTotal)}</td></tr>`).join('')}
   </table>
   <div class="rule"></div>
   <table class="small sum">${summaryRows(inv, show, t).map(([k, v, cls]) => `<tr class="${cls}"><td>${esc(k)}</td><td class="right">${esc(v)}</td></tr>`).join('')}</table>
@@ -321,6 +341,7 @@ const receiptInvoice = (inv, t) => {
 };
 
 const INVOICE_CSS = `
+.nowrap { white-space: nowrap; }
 .small { font-size: .82em; } .mono { font-family: Consolas, "Courier New", monospace; }
 .label { font-size: .75em; text-transform: uppercase; letter-spacing: .06em; color: #555; font-weight: 600; margin-right: 4px; }
 .head td, .parties td { padding: 0; }
@@ -353,7 +374,7 @@ const RTL_CSS = `
 const SIZES = ['a4', 'a5', '80mm', '58mm'];
 
 /** Complete HTML document for an invoice view (from invoice.service invoiceView) */
-const renderInvoiceHtml = (inv, { size, autoPrint = false, query = '', nonce = '', lang = '' } = {}) => {
+const renderInvoiceHtml = (inv, { size, autoPrint = false, query = '', nonce = '', lang = '', customer = false } = {}) => {
   const t = wordsIn(lang);
   const arabic = isArabic(t);
   const m = inv.meta || {};
@@ -366,7 +387,7 @@ const renderInvoiceHtml = (inv, { size, autoPrint = false, query = '', nonce = '
   return `<!DOCTYPE html><html lang="${arabic ? 'ar" dir="rtl' : 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>${t('Invoice')} ${esc(inv.invoiceNumber)}</title>
 <style>:root { --fs: ${Number(m.fontSize) || 12}px; }${BASE_CSS}${INVOICE_CSS}${arabic ? RTL_CSS : ''}${roll ? rollCss(roll) : PAGE_CSS[paper].replace('MARGIN', Number(m.marginMm ?? 10))}</style>${roll ? `<style id="receipt-page">${receiptPage(roll, 297)}</style>` : ''}</head>
-<body>${nonce ? toolbar(SIZES, paper, query, t, other) : ''}${pages}${pageScript(nonce, autoPrint, roll, t)}</body></html>`;
+<body>${!nonce ? '' : customer ? customerToolbar(t, other) : toolbar(SIZES, paper, query, t, other)}${pages}${pageScript(nonce, autoPrint, roll, t)}</body></html>`;
 };
 
 // ----- Garment tags -----
@@ -497,9 +518,9 @@ const tagModels = ({ garments, booking, location, settings, serviceNames }) => {
       deliveryDate: settings.tag?.showDeliveryDate && booking.estimatedDeliveryDate ? fmtDate(booking.estimatedDeliveryDate, 'DD/MM/YYYY') : '',
       deliveryTime: settings.tag?.showDeliveryDate && booking.estimatedDeliveryDate ? fmtTime(booking.dueTime) : '',
       customerRef: settings.tag?.showCustomerRef && phone ? `Ref ••${phone.slice(-4)}` : '',
-      remarks: settings.tag?.showRemarks ? (g.remarks || '') : '',
+      remarks: [g.kg && `${Number(g.kg)} kg`, settings.tag?.showRemarks && g.remarks].filter(Boolean).join(' · '),
     };
   });
 };
 
-module.exports = { signPrintLink, verifyPrintLink, printCsp, renderInvoiceHtml, renderTagsHtml, tagModels, esc, fmtDate, fmtTime, SIZES, LABELS };
+module.exports = { invoiceKey, isInvoiceKey, signPrintLink, verifyPrintLink, printCsp, renderInvoiceHtml, renderTagsHtml, tagModels, esc, fmtDate, fmtTime, SIZES, LABELS };

@@ -3638,3 +3638,40 @@ This link has been used or is too old. Please ask for a new one.	هذا الرا
 The password is too long	كلمة المرور طويلة جدًا
 The demo’s password can’t be changed.	لا يمكن تغيير كلمة مرور العرض التجريبي.
 Too many emails were asked for. Please check your inbox and spam folder, or try again in an hour.	تم طلب رسائل كثيرة جدًا. تحقّق من البريد الوارد ومجلد الرسائل غير المرغوب فيها، أو حاول بعد ساعة.
+# weights and the WhatsApp message
+Billed by weight	تُحسب بالوزن
+Dear {0},	عزيزنا {0}،
+Thanks	شكرًا لك
+Thanks for your recent order ({0}).	شكرًا لطلبك الأخير ({0}).
+Please click on the link to download your invoice:	يُرجى الضغط على الرابط لتنزيل فاتورتك:
+We will inform you in case the order is updated after store inspection.	سنخبرك إذا تم تحديث الطلب بعد فحصه في المتجر.
+We have collected your clothes (order {0}).	استلمنا ملابسك (الطلب {0}).
+Your clothes (order {0}) are being cleaned.	ملابسك (الطلب {0}) قيد التنظيف.
+Your clothes (order {0}) are ready to collect{1}.{2}	ملابسك (الطلب {0}) جاهزة للاستلام{1}.{2}
+Your clothes (order {0}) are cleaned and ready. We will deliver them soon.{1}	تم تنظيف ملابسك (الطلب {0}) وهي جاهزة. سنوصلها إليك قريبًا.{1}
+Your clothes (order {0}) are on the way to you.{1}	ملابسك (الطلب {0}) في الطريق إليك.{1}
+Your clothes (order {0}) are delivered. Thank you!	تم توصيل ملابسك (الطلب {0}). شكرًا لك!
+Your clothes (order {0}) are handed over. Thank you!	تم تسليم ملابسك (الطلب {0}). شكرًا لك!
+This message is about your order ({0}).	هذه الرسالة بخصوص طلبك ({0}).
+Enter the weight in kg	أدخل الوزن بالكيلوغرام
+Enter the weight of {0}: its price is per kg	أدخل وزن {0}: سعره لكل كيلوغرام
+Enter the weight, like 1.2 or 2.5.	أدخل الوزن، مثل 1.2 أو 2.5.
+Enter one weight on each line	أدخل وزنًا واحدًا في كل سطر
+{0}: the weight must be from 0.001 to {1} kg	{0}: يجب أن يكون الوزن من 0.001 إلى {1} كغ
+{0}: enter the price of 1 kg	{0}: أدخل سعر الكيلوغرام
+Price is per kg	السعر لكل كيلوغرام
+Price per kg	سعر الكيلوغرام
+Price per kg (₹)	سعر الكيلوغرام (₹)
+Price per kg (₹) *	سعر الكيلوغرام (₹) *
+Price per kg of {0}	سعر الكيلوغرام لـ {0}
+The bill asks for the weight, like 1.2 or 2.5 kg. Customers don't see it in their app.	تطلب الفاتورة الوزن، مثل 1.2 أو 2.5 كغ. لا يراه العملاء في تطبيقهم.
+Weight (kg)	الوزن (كغ)
+Weight of {0} in kg	وزن {0} بالكيلوغرام
+kg	كغ
+kg ×	كغ ×
+/ kg	/ كغ
+per kg	لكل كغ
+{0} per kg	{0} لكل كغ
+{0} kg	{0} كغ
+{0} kg {1}	{0} كغ {1}
+Total: {0}.	الإجمالي: {0}.

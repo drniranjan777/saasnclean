@@ -23,7 +23,7 @@ const getCatalogue = async (req, res, next) => {
     const [services, items] = await Promise.all([
       Service.findAll({ where: { isActive: true }, attributes: ['id', 'name', 'code', 'icon', 'isDefault'], order: [['sortOrder', 'ASC'], ['name', 'ASC']] }),
       Item.findAll({
-        where: { isActive: true },
+        where: { isActive: true, perKg: false }, // partners count pieces; the store weighs what is billed by kg
         attributes: ['id', 'name', 'icon', 'imageUrl', 'categoryId'],
         include: [{ model: Category, as: 'category', attributes: ['id', 'name'] }],
         order: [['name', 'ASC']],

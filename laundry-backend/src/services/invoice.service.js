@@ -52,6 +52,8 @@ const buildLines = (booking, items, garments, services, catalogue) => {
     const serviceAr = serviceArabic.get(row.serviceId);
     return { ...(nameAr && { nameAr }), ...(serviceAr && { serviceAr }), ...(item?.imageUrl && { image: item.imageUrl }) };
   };
+  // Billed by weight: the invoice prints "2.5 kg" at the price of 1 kg (none when the amount was set by hand)
+  const weight = (row) => (row.kg ? { kg: Number(row.kg), kgRate: row.kgRate === null ? null : Number(row.kgRate) } : {});
   const useGarments = garments.length > 0 && (booking.pricingStatus === 'finalized' || booking.orderType === 'offline');
   if (!useGarments) {
     return items.map((i, idx) => ({
@@ -65,13 +67,14 @@ const buildLines = (booking, items, garments, services, catalogue) => {
       discount: 0,
       extraCharges: 0,
       lineTotal: fromPaise(toPaise(i.lineTotal)),
+      ...weight(i),
       tags: [],
       ...more(i),
     }));
   }
   const groups = new Map();
   for (const g of garments) {
-    const key = [g.name, g.serviceId, toPaise(g.price), toPaise(g.discount), toPaise(g.extraCharges), describe(g)].join('|');
+    const key = [g.name, g.serviceId, toPaise(g.price), toPaise(g.discount), toPaise(g.extraCharges), describe(g), g.kg ? g.id : ''].join('|');
     if (!groups.has(key)) groups.set(key, { g, count: 0, tags: [] });
     const group = groups.get(key);
     group.count += 1;
@@ -88,6 +91,7 @@ const buildLines = (booking, items, garments, services, catalogue) => {
     discount: fromPaise(toPaise(g.discount) * count),
     extraCharges: fromPaise(toPaise(g.extraCharges) * count),
     lineTotal: fromPaise(toPaise(g.lineTotal) * count),
+    ...weight(g),
     tags,
     ...more(g),
   }));
@@ -201,7 +205,7 @@ const linesFor = async (booking, transaction) => {
   return buildLines(booking, items, garments, services, new Map(catalogue.map(i => [i.id, i])));
 };
 
-const lineKey = (lines, service) => JSON.stringify((lines || []).map(l => [l.name, l[service], l.quantity, toPaise(l.unitPrice), toPaise(l.discount), toPaise(l.lineTotal)]));
+const lineKey = (lines, service) => JSON.stringify((lines || []).map(l => [l.name, l[service], l.quantity, toPaise(l.unitPrice), toPaise(l.discount), toPaise(l.lineTotal), l.kg || 0]));
 
 /**
  * Do the issued lines still say the same? Services are compared by id, so renaming one doesn't replace invoices;

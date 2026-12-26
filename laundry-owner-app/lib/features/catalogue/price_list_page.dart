@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/forms.dart';
 import '../../core/widgets/kit.dart';
+import '../shared/weight.dart';
 
 /// Editable price of one item: '' = no price of its own.
 class PriceEdit {
@@ -160,7 +161,7 @@ class _PriceListPageState extends State<PriceListPage> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(name, style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w700, color: r.available ? AppColors.text : AppColors.muted)),
             Text(
-              [if (!r.available) 'Not offered' else if (r.byService && r.price.isEmpty) 'Price not set', if (!r.byService) '${rupees(r.row['basePrice'])} in catalogue' else if (str(r.row['category']).isNotEmpty) str(r.row['category']), if (r.row['isActive'] == false) 'hidden in the catalogue'].join(' · '),
+              [if (!r.available) 'Not offered' else if (r.byService && r.price.isEmpty) 'Price not set', if (!r.byService) '${priceText(r.row, r.row['basePrice'])} in catalogue' else if (perKg(r.row)) 'per kg' else if (str(r.row['category']).isNotEmpty) str(r.row['category']), if (r.row['isActive'] == false) 'hidden in the catalogue'].join(' · '),
               style: t.bodySmall?.copyWith(color: AppColors.muted),
             ),
           ]),

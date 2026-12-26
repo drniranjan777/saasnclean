@@ -11,7 +11,8 @@ const { isUuid, canAccessLocation, scopedLocationId } = require('../utils/locati
 const { getSettings, isDay, dayIn } = require('../services/pickup-availability.service');
 const { ruleFor, chargesFor, summarise, money } = require('../services/delivery-charge.service');
 const { getPriceOverrides, priceAt } = require('../services/location.service');
-const { assertPriceSet, defaultPriceLookup, resolveService } = require('../services/garment.service');
+const { byWeight } = require('../utils/weight');
+const { assertPriceSet, assertWeighed, defaultPriceLookup, resolveService } = require('../services/garment.service');
 const { memberBenefits, memberDiscountOn } = require('../services/subscription.service');
 const { audit } = require('../services/audit.service');
 const { isBranchRole } = require('../utils/roles');
@@ -562,7 +563,8 @@ const BILLABLE = ['picked_up', 'in_process', 'ready'];
 
 /**
  * PUT /api/v1/admin/bookings/:id/bill
- * Body: { items: [{ itemId?, serviceId?, name?, quantity, price? }] } — the counted clothes of a bulk pickup.
+ * Body: { items: [{ itemId?, serviceId?, name?, quantity, price?, kg? }] } — the counted clothes of a bulk pickup.
+ * With kg the price is for 1 kg, and the line is one bag of that weight.
  * Catalogue items are priced at the store's price; custom lines need a name and price. Pickup & delivery charges
  * come from the store's rule and the customer's plan (free delivery, member discount) at the time of billing.
  * Replaces any earlier bill. Not allowed once the order is paid, handed over or cancelled.
@@ -573,6 +575,7 @@ const billBooking = async (req, res, next) => {
   if (!lines || lines.length === 0) return sendError(res, 422, 'Add at least one item');
   for (const l of lines) {
     if (!l || !Number.isInteger(Number(l.quantity)) || Number(l.quantity) < 1 || Number(l.quantity) > 1000) return sendError(res, 422, 'Each item needs a quantity from 1 to 1000');
+    if (l.kg && Number(l.quantity) !== 1) return sendError(res, 422, 'Enter one weight on each line');
     if (l.itemId && !isUuid(l.itemId)) return sendError(res, 422, 'Invalid item');
     if (l.serviceId && !isUuid(l.serviceId)) return sendError(res, 422, 'Choose an active service');
     if (!l.itemId && (!text(l.name) || !(Number(l.price) >= 0))) return sendError(res, 422, 'Custom items need a name and a price');
@@ -594,6 +597,7 @@ const billBooking = async (req, res, next) => {
     // A line with a service gets that service's price
     const serviced = lines.filter(l => l.itemId && l.serviceId);
     for (const id of new Set(serviced.map(l => l.serviceId))) await resolveService(id, t);
+    await assertWeighed(lines, t);
     await assertPriceSet(lines.filter(l => l.itemId).map(l => ({ itemId: l.itemId, serviceId: l.serviceId || null })), t);
     const byService = serviced.length ? await defaultPriceLookup({ itemIds, serviceIds: [...new Set(serviced.map(l => l.serviceId))], locationId: booking.locationId }, t) : null;
     let subtotal = 0;
@@ -611,10 +615,12 @@ const billBooking = async (req, res, next) => {
         name = name || item.name;
         price = price ?? storePrice;
       }
+      const weighed = byWeight({ kg: l.kg, kgRate: price }, name || 'Item', (message) => Object.assign(new Error(message), { statusCode: 422 }));
+      if (weighed) price = weighed.price;
       const lineTotal = money(price * qty);
       subtotal += lineTotal;
       quantity += qty;
-      rows.push({ bookingId: booking.id, itemId: l.itemId || null, ...(l.itemId && l.serviceId && { serviceId: l.serviceId }), name: name.slice(0, 120), quantity: qty, price: money(price), lineTotal, itemNote: text(l.note).slice(0, 255) || null });
+      rows.push({ bookingId: booking.id, itemId: l.itemId || null, ...(l.itemId && l.serviceId && { serviceId: l.serviceId }), name: name.slice(0, 120), quantity: qty, price: money(price), ...(weighed && { kg: weighed.kg, kgRate: weighed.kgRate }), lineTotal, itemNote: text(l.note).slice(0, 255) || null });
     }
     subtotal = money(subtotal);
 

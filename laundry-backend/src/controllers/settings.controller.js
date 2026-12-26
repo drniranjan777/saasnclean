@@ -160,7 +160,7 @@ const getServicePrices = async (req, res, next) => {
       service,
       items: items.map(i => ({
         itemId: i.id, name: i.name, nameAr: i.nameAr, imageUrl: i.imageUrl, category: i.category?.name || null, basePrice: Number(i.price),
-        servicePricesOnly: i.servicePricesOnly,
+        servicePricesOnly: i.servicePricesOnly, perKg: i.perKg,
         price: (byItem.get(i.id)?.price ?? null) === null ? null : Number(byItem.get(i.id).price), isAvailable: byItem.has(i.id) ? byItem.get(i.id).isAvailable : true,
       })),
     });

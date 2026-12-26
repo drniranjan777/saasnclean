@@ -25,6 +25,7 @@ async function loadItems(category, storeId) {
       name: i.name,
       nameAr: i.nameAr || null,
       servicePricesOnly: Boolean(i.servicePricesOnly), // its price depends on the service: it has none of its own
+      perKg: i.perKg === true, // its price is for 1 kg: the weight is asked for
       price: Number(i.price) || 0,
       icon: i.icon || null,
       imageUrl: i.imageUrl || null,

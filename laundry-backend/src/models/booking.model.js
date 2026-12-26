@@ -375,6 +375,9 @@ const BookingItem = sequelize.define('BookingItem', {
     allowNull: true,
     field: 'service_id',
   },
+  // Billed by weight: the kg and the price of 1 kg. price is the amount for the whole weight, the quantity 1
+  kg: { type: DataTypes.DECIMAL(8, 3), allowNull: true },
+  kgRate: { type: DataTypes.DECIMAL(10, 2), allowNull: true, field: 'kg_rate' },
   // Pieces the partner collected, and pieces the branch counted on receiving
   pickupQuantity: {
     type: DataTypes.INTEGER,

@@ -15,7 +15,7 @@ const { IN_INDIA } = require('../config/store-country');
 const { normalisePhone } = require('../utils/phone');
 const drafts = require('../services/pos-draft.service');
 const { BookingGarment, Invoice } = require('../models/billing.model');
-const { createGarments, assertPriceSet, resolveService } = require('../services/garment.service');
+const { createGarments, assertPriceSet, assertWeighed, resolveService } = require('../services/garment.service');
 const { recordPayment, methodFor, paymentSummary } = require('../services/payment-ledger.service');
 const { issueInvoice } = require('../services/invoice.service');
 const { getEffectiveSettings } = require('../services/invoice-settings.service');
@@ -36,7 +36,7 @@ const generateBarcode = (orderNumber, itemIndex) => {
 /** Full POS order response (also returned again for a repeated submit with the same idempotency key) */
 const posResponse = async (req, bookingId, location) => {
   const fullBooking = await Booking.findByPk(bookingId, { include: [{ model: BookingItem, as: 'items' }] });
-  const garments = await BookingGarment.findAll({ where: { bookingId }, order: [['sequence', 'ASC']], attributes: ['id', 'sequence', 'tagNumber', 'name', 'price', 'lineTotal', 'color', 'remarks', 'bookingItemId'] });
+  const garments = await BookingGarment.findAll({ where: { bookingId }, order: [['sequence', 'ASC']], attributes: ['id', 'sequence', 'tagNumber', 'name', 'price', 'kg', 'kgRate', 'lineTotal', 'color', 'remarks', 'bookingItemId'] });
   const invoice = await Invoice.findOne({ where: { bookingId, status: 'issued' }, attributes: ['id', 'invoiceNumber'] });
   const { invoiceLink, tagsLink } = require('./billing.controller');
   return {
@@ -63,7 +63,8 @@ const posResponse = async (req, bookingId, location) => {
  * Create an offline (walk-in) order. Each item line is either
  * - standard pricing: { itemId, name, quantity, price, … }  (quantity × price), or
  * - individual pricing: { itemId, name, pricingMode: 'individual', garments: [{ price, discount?, color?, brand?, remarks? }] }.
- * Or, instead of items, garments: [{ itemId?, name, serviceId?, price, discount?, color?, size?, remarks?, sequence? }],
+ * Or, instead of items, garments: [{ itemId?, name, serviceId?, price, discount?, color?, size?, remarks?, sequence?, kg?, kgRate? }]
+ * (with kg, the price is worked out from the price of 1 kg, kgRate),
  * one entry per piece (1 to 200): alike pieces become one line, the garments keep the given order and sequences.
  * Every physical garment gets its own record and tag either way. Totals are worked out here in paise.
  * expectedDeliveryDate (YYYY-MM-DD) and dueTime (HH:MM, needs the date): when the order is due.
@@ -199,7 +200,10 @@ const createOfflineOrder = async (req, res, next) => {
       }
     }
 
-    if (!piecewise) await assertPriceSet(orderItems, t);
+    if (!piecewise) {
+      await assertPriceSet(orderItems, t);
+      await assertWeighed(orderItems, t); // weights are only sent with `garments`
+    }
 
     // Totals in paise: subtotal, discount, GST (the store's GST setting), round-off when configured
     const subtotalP = orderItems.reduce((s, i) => s + toPaise(i.lineTotal), 0);
@@ -255,7 +259,7 @@ const createOfflineOrder = async (req, res, next) => {
       for (const g of pieces) {
         specs.push({
           bookingItemId: row.id, itemId: line.itemId, serviceId: line.serviceId, name: line.name,
-          price: g.price, discount: g.discount || 0,
+          price: g.price, discount: g.discount || 0, kg: g.kg, kgRate: g.kgRate,
           color: g.color || null, brand: g.brand || null, size: g.size || line.size || null, remarks: g.remarks || null,
           ...(piecewise ? { sequence: g.sequence, tagNumber: draft?.tagNumbers[g.sequence], defaultPrice: g.defaultPrice, at: g.at } : {}),
         });

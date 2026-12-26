@@ -92,31 +92,44 @@ void main() {
 
   test('the message of every step', () {
     String m(String s, [Map<String, dynamic> more = const {}]) => customerMessage(_order(s, more), 'Main Store');
-    const c = 'Hello Asha Rao, your clothes (NClean order #0012)';
-    expect(m('confirmed'), 'Hello Asha Rao, we have received your NClean order #0012. Pickup: $date, 10 AM - 12 PM.');
-    expect(m('pickup_scheduled'), 'Hello Asha Rao, your NClean order #0012 is accepted. Pickup: $date, 10 AM - 12 PM.');
-    expect(m('pickup_scheduled', {'pickupStartedAt': 'x'}), 'Hello Asha Rao, our pickup partner is on the way to collect your clothes (NClean order #0012).');
-    expect(m('picked_up'), 'Hello Asha Rao, we have collected your clothes (NClean order #0012). Expected by $date.');
-    expect(m('in_process', {'dueTime': '18:30:00'}), '$c are being cleaned. Expected by $date, 6:30 PM.');
-    expect(m('ready'), '$c are cleaned and ready. We will deliver them soon. Total: ₹200.');
-    expect(m('ready', {'orderType': 'offline'}), '$c are ready to collect at Main Store. Total: ₹200.');
-    expect(m('ready_for_pickup', {'balanceDue': 120}), '$c are ready to collect at Main Store. Total: ₹200, to pay: ₹120.');
-    expect(m('out_for_delivery', {'paymentStatus': 'paid'}), '$c are on the way to you. Total: ₹200 (paid).');
-    expect(m('delivered'), '$c are delivered. Thank you!');
-    expect(m('collected'), '$c are handed over. Thank you!');
+    String says(String text, [String name = 'Asha Rao']) => 'Dear $name,\n\n$text\n\nThanks\nNClean';
+    const c = 'Your clothes (order 0012)';
+    expect(m('confirmed'), says('We have received your order (0012). Pickup: $date, 10 AM - 12 PM.'));
+    expect(m('pickup_scheduled'), says('Your order (0012) is accepted. Pickup: $date, 10 AM - 12 PM.'));
+    expect(m('pickup_scheduled', {'pickupStartedAt': 'x'}), says('Our pickup partner is on the way to collect your clothes (order 0012).'));
+    expect(m('picked_up'), says('We have collected your clothes (order 0012). Expected by $date.'));
+    expect(m('in_process', {'dueTime': '18:30:00'}), says('$c are being cleaned. Expected by $date, 6:30 PM.'));
+    expect(m('ready'), says('$c are cleaned and ready. We will deliver them soon. Total: ₹200.'));
+    expect(m('ready', {'orderType': 'offline'}), says('$c are ready to collect at Main Store. Total: ₹200.'));
+    expect(m('ready_for_pickup', {'balanceDue': 120}), says('$c are ready to collect at Main Store. Total: ₹200, to pay: ₹120.'));
+    expect(m('out_for_delivery', {'paymentStatus': 'paid'}), says('$c are on the way to you. Total: ₹200 (paid).'));
+    expect(m('delivered'), says('$c are delivered. Thank you!'));
+    expect(m('collected', {'customerName': ''}), says('$c are handed over. Thank you!', 'Customer'));
     // Nothing false: no past dates, no price of a pickup not counted yet
-    expect(m('in_process', {'estimatedDeliveryDate': addDays(_today, -1)}), '$c are being cleaned.');
-    expect(m('ready', {'bookingType': 'bulk_pickup', 'total': '0'}), '$c are cleaned and ready. We will deliver them soon.');
-    expect(m('cancelled'), 'Hello Asha Rao, this is NClean about your order #0012.');
+    expect(m('in_process', {'estimatedDeliveryDate': addDays(_today, -1)}), says('$c are being cleaned.'));
+    expect(m('ready', {'bookingType': 'bulk_pickup', 'total': '0'}), says('$c are cleaned and ready. We will deliver them soon.'));
+    expect(m('cancelled'), says('This message is about your order (0012).'));
     expect(whatsappLink(_order('ready', {'customerPhone': '12345'}), ''), '');
-    expect(whatsappLink(_order('ready'), ''), startsWith('https://wa.me/919820045610?text=Hello%20Asha%20Rao%2C'));
+    expect(whatsappLink(_order('ready'), ''), startsWith('https://wa.me/919820045610?text=Dear%20Asha%20Rao%2C%0A%0A'));
+  });
+
+  test("the message has the invoice's link once there is one", () {
+    const url = 'https://nclean.example/api/v1/invoice/0012-0123456789abcdef01234567';
+    String m(String s, [Map<String, dynamic> more = const {}]) => customerMessage(_order(s, {'invoiceUrl': url, ...more}), 'Main Store');
+    const letter = 'Dear Asha Rao,\n\nThanks for your recent order (0012). Please click on the link to download your invoice:\n$url\n\n'
+        'We will inform you in case the order is updated after store inspection.\n\nThanks\nNClean';
+    expect(m('in_process'), letter);
+    expect(m('picked_up'), letter);
+    expect(m('confirmed', {'orderType': 'offline'}), letter);
+    expect(m('ready', {'orderType': 'offline'}),
+        'Dear Asha Rao,\n\nYour clothes (order 0012) are ready to collect at Main Store. Total: ₹200.\n\nPlease click on the link to download your invoice:\n$url\n\nThanks\nNClean');
   });
 
   // (the order before, the button pressed, what the customer reads)
   final steps = <(Order, String, String)>[
     (_order('confirmed'), 'Accept order', 'is accepted'),
     (_order('pickup_scheduled'), 'Out for pickup', 'on the way to collect'),
-    (_order('pickup_scheduled', {'pickupStartedAt': 'x'}), 'Mark picked up', 'we have collected'),
+    (_order('pickup_scheduled', {'pickupStartedAt': 'x'}), 'Mark picked up', 'We have collected'),
     (_order('confirmed', {'orderType': 'offline'}), 'Start cleaning', 'are being cleaned'),
     (_order('in_process'), 'Mark ready', 'are cleaned and ready'),
     (_order('in_process', {'orderType': 'offline'}), 'Mark ready', 'ready to collect at Main Store'),
@@ -133,7 +146,7 @@ void main() {
       await _wait(t);
       expect(_opened.single, startsWith('https://wa.me/919820045610?'));
       expect(_written, contains(text));
-      expect(_written, contains('#0012'));
+      expect(_written, contains('0012'));
     });
   }
 
@@ -145,7 +158,7 @@ void main() {
     await _wait(t);
     await t.tap(_tell);
     await _wait(t);
-    expect(_written, endsWith('are delivered. Thank you!'));
+    expect(_written, contains('are delivered. Thank you!'));
   });
 
   testWidgets('the icon on a card: today\'s status, without changing anything', (t) async {

@@ -10,6 +10,7 @@ import 'catalogue_data.dart';
 import 'cloth_icons.dart';
 import 'icon_picker.dart';
 import 'price_list_page.dart';
+import '../shared/weight.dart' as weight;
 
 /// Add an item ([item] null) or edit one, with its price in each service. True when something was saved.
 Future<bool> showItemSheet(BuildContext context, WidgetRef ref, {required List<Map<String, dynamic>> categories, Map<String, dynamic>? item, String categoryId = ''}) async {
@@ -25,6 +26,7 @@ Future<bool> showItemSheet(BuildContext context, WidgetRef ref, {required List<M
   String join(Object? v) => v is List ? v.join(', ') : '';
   var colors = join(item?['colors']), sizes = join(item?['sizes']);
   var addOn = item?['isAddOn'] == true, limited = item?['isLimitedOffer'] == true;
+  var perKg = weight.perKg(item);
   final edits = <String, PriceEdit>{}; // by service
   // Set once the item itself is saved, so trying again after a failed price never adds the item twice
   var id = str(item?['id']);
@@ -56,8 +58,9 @@ Future<bool> showItemSheet(BuildContext context, WidgetRef ref, {required List<M
             options: {'': 'None', for (final x in subs) str(x['id']): str(x['name'])},
             onChanged: (v) => set(() => sub = v ?? ''),
           ),
+        SwitchRow(title: 'Price is per kg', subtitle: 'The bill asks for the weight, like 1.2 or 2.5 kg. Only the store can bill it: customers don\'t see it in their app.', value: perKg, onChanged: (v) => set(() => perKg = v)),
         if (!byService) FieldRow([
-          AppField(label: 'Price', prefix: currencyPrefix, kind: FieldKind.number, initial: price, onChanged: (v) => set(() => price = v)),
+          AppField(label: perKg ? 'Price per kg' : 'Price', prefix: currencyPrefix, kind: FieldKind.number, initial: price, onChanged: (v) => set(() => price = v)),
           AppField(label: 'Old price', hint: 'Optional', prefix: currencyPrefix, kind: FieldKind.number, initial: oldPrice, helper: 'Shown crossed out', onChanged: (v) => oldPrice = v),
         ]),
         _ServicePrices(itemId: id, usual: byService ? null : price, edits: edits, onChanged: () => set(() {})),
@@ -84,10 +87,12 @@ Future<bool> showItemSheet(BuildContext context, WidgetRef ref, {required List<M
       final api = ref.read(apiProvider);
       final body = itemPayload(
           categoryId: cat, subCategoryId: sub, name: name, brand: brand, price: price, oldPrice: oldPrice, discount: discount, colors: colors, sizes: sizes, icon: icon, image: image, addOn: addOn, limited: limited, was: item);
-      if (id.isEmpty) {
-        id = str((await api.post('/admin/items', body)).map['id']);
-      } else {
-        await api.put('/admin/items/$id', body);
+      body['perKg'] = perKg;
+      final saved = (id.isEmpty ? await api.post('/admin/items', body) : await api.put('/admin/items/$id', body)).map;
+      if (id.isEmpty) id = str(saved['id']);
+      if (perKg && saved['perKg'] != true) {
+        ref.invalidate(catalogueProvider);
+        throw ApiException("The item is saved, but this store's server can't bill by weight yet. Please ask NClean support to update it.");
       }
       try {
         for (final e in edits.entries.where((e) => e.value.changed)) {

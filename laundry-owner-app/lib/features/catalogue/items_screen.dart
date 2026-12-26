@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/forms.dart';
 import '../../core/widgets/kit.dart';
+import '../shared/weight.dart';
 import 'catalogue_data.dart';
 import 'cloth_icons.dart';
 import 'item_sheet.dart';
@@ -148,7 +149,7 @@ class _ItemCard extends StatelessWidget {
           if (item['servicePricesOnly'] == true)
             Text(own.isEmpty ? 'Price not set' : 'By service', style: t.bodySmall?.copyWith(fontWeight: FontWeight.w700, color: own.isEmpty ? Tone.amber.color : AppColors.muted))
           else
-            Text(rupees(item['price']), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy)),
+            Text(priceText(item, item['price']), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy)),
           if (old != null) Text(rupees(old), style: t.bodySmall?.copyWith(color: AppColors.muted, decoration: TextDecoration.lineThrough)),
         ]),
         PopupMenuButton<String>(

@@ -12,6 +12,7 @@ import '../../core/widgets/forms.dart';
 import '../../core/widgets/kit.dart';
 import '../shared/garment_picture.dart';
 import '../shared/printing.dart';
+import '../shared/weight.dart';
 import 'bill_controller.dart';
 import 'bill_math.dart';
 import 'offline_bills.dart';
@@ -255,6 +256,19 @@ class _ItemsState extends ConsumerState<_Items> {
         ref.read(billProvider.notifier).add(widget.storeId, [for (var k = 0; k < n; k++) Garment(itemId: str(i['id']), name: str(i['name']), imageUrl: i['imageUrl'] as String?, serviceId: service, price: price)]);
       });
 
+  /// An item priced per kg: ask the weight first
+  Future<void> _weigh(Map<String, dynamic> i, double rate, {List<Widget> more = const []}) async {
+    final service = _service!.isEmpty ? null : _service;
+    final w = await askWeight(context, name: str(i['name']), rate: rate, more: more);
+    if (w == null || !mounted) return;
+    await tryPos(context, () async {
+      HapticFeedback.selectionClick();
+      ref.read(billProvider.notifier).add(widget.storeId, [
+        Garment(itemId: str(i['id']), name: str(i['name']), imageUrl: i['imageUrl'] as String?, serviceId: service, price: 0, priceEdited: toPaise(w.rate) != toPaise(rate)).weighed(w.kg, w.rate),
+      ]);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final favourites = ref.watch(favouritesProvider).value ?? const <String>{};
@@ -363,8 +377,8 @@ class _ItemsState extends ConsumerState<_Items> {
                           price: p,
                           count: inBill[i['id']] ?? 0,
                           favourite: favourites.contains(i['id']),
-                          onTap: () => p == null ? notSet(i) : _add(i, p),
-                          onHold: () => p == null ? notSet(i) : addSeveral(context, ref, i, price: p, service: str(service?['name']), onAdd: (n) => _add(i, p, n)),
+                          onTap: () => p == null ? notSet(i) : (perKg(i) ? _weigh(i, p) : _add(i, p)),
+                          onHold: () => p == null ? notSet(i) : perKg(i) ? _weigh(i, p, more: [FavouriteRow(str(i['id']))]) : addSeveral(context, ref, i, price: p, service: str(service?['name']), onAdd: (n) => _add(i, p, n)),
                         );
                       },
                     );
@@ -441,7 +455,7 @@ class _ItemTile extends StatelessWidget {
                   ),
                 ),
                 if (price case final p?)
-                  Text(rupees(p), style: context.text.bodyMedium?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy))
+                  FittedBox(child: Text(priceText(item, p), style: context.text.bodyMedium?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy)))
                 else
                   FittedBox(child: Text('Price not set', style: context.text.bodySmall?.copyWith(fontWeight: FontWeight.w700, color: Tone.amber.color))),
               ]),
@@ -527,7 +541,7 @@ class _Review extends ConsumerWidget {
               onMore: () => tryPos(context, () async => bill.more(e.value.first)),
               onLess: () => tryPos(context, () async => bill.less(e.key)),
             ),
-          Text('Tap a garment to change its price, service, colour or note.', style: t.bodySmall?.copyWith(color: AppColors.muted, fontSize: 11.5)),
+          Text('Tap a garment to change its price, weight, service, colour or note.', style: t.bodySmall?.copyWith(color: AppColors.muted, fontSize: 11.5)),
         ],
       ),
 
@@ -613,7 +627,7 @@ class _GroupRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = group.first;
     final t = context.text;
-    final details = [service, g.color, g.size, g.remarks].where((s) => s.isNotEmpty).join(' · ');
+    final details = [if (g.kg > 0) weightText(g.kg, g.kgRate), service, g.color, g.size, g.remarks].where((s) => s.isNotEmpty).join(' · ');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(children: [
@@ -641,7 +655,10 @@ class _GroupRow extends StatelessWidget {
         ),
         const SizedBox(width: 6),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Stepper2(value: group.length, max: maxGarments, onChanged: (v) => v > group.length ? onMore() : onLess()),
+          if (g.kg > 0)
+            IconButton(tooltip: 'Remove ${g.name}', onPressed: onLess, icon: const Icon(Icons.delete_outline_rounded, size: 21, color: AppColors.red))
+          else
+            Stepper2(value: group.length, max: maxGarments, onChanged: (v) => v > group.length ? onMore() : onLess()),
           const SizedBox(height: 3),
           Text(rupees(fromPaise(g.amount * group.length)), style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy)),
         ]),

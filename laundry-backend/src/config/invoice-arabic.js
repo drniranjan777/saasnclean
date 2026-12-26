@@ -2,7 +2,7 @@
 const ARABIC_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 
 const ARABIC_WORDS = {
-  'Paper:': 'الورق:', 'Print / Save as PDF': 'طباعة / حفظ PDF', Share: 'مشاركة', 'Link copied': 'تم نسخ الرابط',
+  'Paper:': 'الورق:', 'Print / Save as PDF': 'طباعة / حفظ PDF', 'Download invoice (PDF)': 'تنزيل الفاتورة (PDF)', kg: 'كجم', Share: 'مشاركة', 'Link copied': 'تم نسخ الرابط',
   'Tax Invoice': 'فاتورة ضريبية', Invoice: 'فاتورة', CANCELLED: 'ملغاة', rev: 'مراجعة',
   VAT: 'ضريبة القيمة المضافة', 'VAT included': 'شاملة ضريبة القيمة المضافة', TRN: 'رقم التسجيل الضريبي (TRN)',
   GST: 'الضريبة', 'GST included': 'شاملة الضريبة', GSTIN: 'الرقم الضريبي', SAC: 'رمز الخدمة',

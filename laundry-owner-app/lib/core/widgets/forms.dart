@@ -221,9 +221,10 @@ Future<bool> showFormSheet(
 
 /// Filled button with a spinner while [busy].
 class BusyButton extends StatelessWidget {
-  const BusyButton({super.key, required this.label, required this.onPressed, this.busy = false, this.danger = false, this.accent = false, this.icon});
+  const BusyButton({super.key, required this.label, required this.onPressed, this.busy = false, this.danger = false, this.accent = false, this.icon, this.next = false});
   final String label;
   final VoidCallback? onPressed;
+  final bool next; // an arrow after the words
   final bool busy;
   final bool danger;
   final bool accent;
@@ -238,6 +239,7 @@ class BusyButton extends StatelessWidget {
             : Row(mainAxisSize: MainAxisSize.min, children: [
                 if (icon != null) ...[Icon(icon, size: 19), const SizedBox(width: 7)],
                 Flexible(child: Text(label, textAlign: TextAlign.center, maxLines: 2)),
+                if (next) ...[const SizedBox(width: 9), const Icon(Icons.arrow_forward_rounded, size: 22)],
               ]),
       );
 }
@@ -256,7 +258,7 @@ class Labeled extends StatelessWidget {
       ]);
 }
 
-enum FieldKind { text, number, integer, phone, email, multiline }
+enum FieldKind { text, number, weight, integer, phone, email, multiline }
 
 /// Text field with its label above. Keeps its own controller; pass [controller] to change the text from outside.
 class AppField extends StatelessWidget {
@@ -308,7 +310,7 @@ class AppField extends StatelessWidget {
           maxLines: maxLines,
           textCapitalization: caps ? TextCapitalization.characters : (kind == FieldKind.text ? TextCapitalization.sentences : TextCapitalization.none),
           keyboardType: switch (kind) {
-            FieldKind.number => const TextInputType.numberWithOptions(decimal: true),
+            FieldKind.number || FieldKind.weight => const TextInputType.numberWithOptions(decimal: true),
             FieldKind.integer => TextInputType.number,
             FieldKind.phone => TextInputType.phone,
             FieldKind.email => TextInputType.emailAddress,
@@ -318,6 +320,7 @@ class AppField extends StatelessWidget {
           autocorrect: kind != FieldKind.email,
           inputFormatters: [
             if (kind == FieldKind.number) FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+            if (kind == FieldKind.weight) FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,3}')), // to the gram
             if (kind == FieldKind.integer) FilteringTextInputFormatter.digitsOnly,
             if (kind == FieldKind.phone) ...[
               if (storePhone.dial != '91') const _PhoneBox(),

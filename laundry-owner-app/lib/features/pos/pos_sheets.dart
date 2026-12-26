@@ -7,6 +7,7 @@ import '../../core/utils/format.dart';
 import '../../core/widgets/forms.dart';
 import '../../core/widgets/kit.dart';
 import '../shared/garment_picture.dart';
+import '../shared/weight.dart';
 import 'bill_controller.dart';
 import 'bill_math.dart';
 
@@ -123,20 +124,7 @@ Future<void> addSeveral(BuildContext context, WidgetRef ref, Map<String, dynamic
       Center(child: GarmentPicture(name: str(item['name']), imageUrl: item['imageUrl'], size: 96)),
       Center(child: Stepper2(value: n, min: 1, max: maxCopies, onChanged: (v) => set(() => n = v))),
       Wrap(alignment: WrapAlignment.center, spacing: 8, children: [for (final q in const [3, 5, 10, 20]) ActionChip(label: Text('$q'), onPressed: () => set(() => n = q))]),
-      Consumer(
-        builder: (c, ref, _) => SwitchRow(
-          title: 'Favourite',
-          subtitle: 'Favourites are the first list on this screen',
-          value: ref.watch(favouritesProvider).value?.contains(item['id']) ?? false,
-          onChanged: (_) async {
-            try {
-              await ref.read(favouritesProvider.notifier).toggle(str(item['id']));
-            } catch (e) {
-              if (c.mounted) toastError(c, e);
-            }
-          },
-        ),
-      ),
+      FavouriteRow(str(item['id'])),
     ],
     footer: (c, set) => FilledButton(
       onPressed: () {
@@ -146,6 +134,25 @@ Future<void> addSeveral(BuildContext context, WidgetRef ref, Map<String, dynamic
       child: Text('Add $n · ${rupees(price * n)}'),
     ),
   );
+}
+
+class FavouriteRow extends ConsumerWidget {
+  const FavouriteRow(this.itemId, {super.key});
+  final String itemId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => SwitchRow(
+        title: 'Favourite',
+        subtitle: 'Favourites are the first list on this screen',
+        value: ref.watch(favouritesProvider).value?.contains(itemId) ?? false,
+        onChanged: (_) async {
+          try {
+            await ref.read(favouritesProvider.notifier).toggle(itemId);
+          } catch (e) {
+            if (context.mounted) toastError(context, e);
+          }
+        },
+      );
 }
 
 Future<void> addCustomGarment(BuildContext context, void Function(String name, double price, int n) onAdd) {
@@ -174,7 +181,11 @@ Future<void> addCustomGarment(BuildContext context, void Function(String name, d
 /// Price, service, colour, size and note of garments that are alike (all of them, or one)
 Future<void> editGarments(BuildContext context, WidgetRef ref, Garment g, int alike, {required List<Map<String, dynamic>> services, required Map<String, dynamic>? item}) {
   String typed(double v) => v == 0 ? '' : (v == v.roundToDouble() ? '${v.toInt()}' : v.toStringAsFixed(2));
-  final price = TextEditingController(text: typed(g.price));
+  // By weight, also an item that became one priced per kg while the bill was on hold
+  final weighed = g.kg > 0 || perKg(item);
+  final price = TextEditingController(text: typed(weighed ? g.kgRate ?? g.price : g.price));
+  final kg = TextEditingController(text: g.kg > 0 ? kgNumber(g.kg) : '');
+  int amount() => weighed ? weightPaise(kg.text, price.text) : toPaise(price.text);
   var discount = typed(g.discount), color = g.color, size = g.size, remarks = g.remarks, service = g.serviceId ?? '', one = false, edited = g.priceEdited;
   final colours = garmentColours.contains(color) || color.isEmpty ? garmentColours : [color, ...garmentColours];
   final sizes = garmentSizes.contains(size) || size.isEmpty ? garmentSizes : [size, ...garmentSizes];
@@ -186,7 +197,8 @@ Future<void> editGarments(BuildContext context, WidgetRef ref, Garment g, int al
     title: g.name,
     subtitle: alike > 1 ? '$alike pieces alike' : null,
     action: 'Done',
-    problem: () => toNum(price.text) > maxPrice || (price.text.trim().isEmpty) ? 'Enter a price.' : (toPaise(discount) > toPaise(price.text) ? 'The discount is more than the price.' : null),
+    problem: () => (weighed ? weightProblem(kg.text, price.text, maxPrice) : (toNum(price.text) > maxPrice || price.text.trim().isEmpty ? 'Enter a price.' : null)) ??
+        (toPaise(discount) > amount() ? 'The discount is more than the price.' : null),
     fields: (c, set) => [
       if (alike > 1) Segmented<bool>(value: one, options: {false: 'All $alike', true: 'Only one'}, onChanged: (v) => set(() => one = v)),
       if (services.isNotEmpty)
@@ -202,8 +214,9 @@ Future<void> editGarments(BuildContext context, WidgetRef ref, Garment g, int al
             if (p != null) price.text = typed(p);
           }),
         ),
+      if (weighed) WeightFields(kg: kg, rate: price, onChanged: () => set(() => edited = edited || toPaise(price.text) != toPaise(g.kgRate ?? g.price))),
       FieldRow([
-        AppField(label: 'Price', controller: price, kind: FieldKind.number, prefix: currencyPrefix, onChanged: (_) => edited = true),
+        if (!weighed) AppField(label: 'Price', controller: price, kind: FieldKind.number, prefix: currencyPrefix, onChanged: (_) => edited = true),
         AppField(label: 'Discount', initial: discount, kind: FieldKind.number, prefix: currencyPrefix, hint: '0', onChanged: (v) => discount = v),
       ]),
       Labeled('Colour', chips(colours, color, (v) => set(() => color = v))),
@@ -213,7 +226,10 @@ Future<void> editGarments(BuildContext context, WidgetRef ref, Garment g, int al
     onSave: () async {
       ref.read(billProvider.notifier).updateKind(
             g.kind,
-            (x) => x.copyWith(serviceId: service.isEmpty ? null : service, price: toNum(price.text), discount: toNum(discount), color: color, size: size, remarks: remarks.trim(), priceEdited: edited),
+            (x) {
+              final y = x.copyWith(serviceId: service.isEmpty ? null : service, price: toNum(price.text), discount: toNum(discount), color: color, size: size, remarks: remarks.trim(), priceEdited: edited);
+              return weighed ? y.weighed(toNum(kg.text), toNum(price.text)) : y;
+            },
             onlyOne: one,
           );
       return null;

@@ -136,6 +136,7 @@ export default function ServicesPage() {
                     </>
                   ) : <span className="flex-1">{named(i.name)}<span className="text-xs text-gray-400"> · {i.category || ''} · catalogue {rupee(i.basePrice)}</span></span>}
                   <button type="button" onClick={() => toItems(`edit=${i.itemId}`)} title="Edit name and picture" aria-label={`Edit ${named(i.name)}`} className="p-2 text-gray-400 hover:text-secondary"><HiOutlinePencil className="w-4 h-4" /></button>
+                  {i.perKg && <span className="text-xs text-gray-500">per kg</span>}
                   <input type="number" min="0" step="0.01" value={i.edit} placeholder={i.servicePricesOnly ? '—' : String(i.basePrice)} aria-label={`Price of ${named(i.name)}`} onChange={(e) => setPricing(p => ({ ...p, items: p.items.map(x => x.itemId === i.itemId ? { ...x, edit: e.target.value, ...(x.servicePricesOnly && e.target.value !== '' && { isAvailable: true }) } : x) }))} className="w-28 border rounded px-2 py-1 text-right" />
                 </div>
               ))}

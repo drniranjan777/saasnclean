@@ -7,7 +7,7 @@ import { errMsg, invoiceLink, openPrintWindow } from '../../utils/billing';
 import { onBeforeSignOut } from '../../utils/signOutGuard';
 import { addDays, istDay, newRequestKey } from '../orders/helpers';
 import {
-  MAX_COPIES, MAX_GARMENTS, billFromDraft, billProblem, billTotals, draftBill, orderPayload, paise, sequencesOf, tagText,
+  MAX_COPIES, MAX_GARMENTS, billFromDraft, billProblem, billTotals, draftBill, orderPayload, paise, sequencesOf, tagText, weighed,
 } from './billMath';
 
 /** Due tomorrow at 6 PM unless the staff choose something else (worked out when shown, so it is never yesterday's) */
@@ -33,7 +33,7 @@ export const emptyBill = (billNo = 1, nextKey = 1) => ({
   saved: null, // the order just saved: the panel shows it until the next bill starts
 });
 
-const GARMENT = { itemId: null, serviceId: null, price: 0, discount: 0, color: '', size: '', remarks: '', priceEdited: false, priceUnsure: false, printedSeq: null };
+const GARMENT = { itemId: null, serviceId: null, price: 0, discount: 0, color: '', size: '', remarks: '', kg: 0, kgRate: null, priceEdited: false, priceUnsure: false, printedSeq: null };
 
 /** Put garments at the end of the bill, with keys of their own, and select the last one */
 const append = (state, garments) => {
@@ -332,6 +332,10 @@ export function useBill({ storeId, config, services, priceFor, serviceId, onServ
   };
 
   const add = (item, service, price) => addGarments([{ itemId: item.id, name: item.name, serviceId: service || null, price, priceUnsure: !props.current.config }]);
+  /** Clothes priced per kg; usual: the store's own price of 1 kg */
+  const addWeighed = (item, service, { kg, kgRate }, usual) => addGarments([{
+    itemId: item.id, name: item.name, serviceId: service || null, ...weighed(kg, kgRate), priceEdited: paise(kgRate) !== paise(usual), priceUnsure: !props.current.config && paise(kgRate) === paise(usual),
+  }]);
   const addCustom = ({ name, price, quantity }, service) => {
     const count = Math.max(1, Math.min(MAX_COPIES, parseInt(quantity, 10) || 1));
     // No catalogue price to go back to, so the price counts as set by hand
@@ -348,13 +352,19 @@ export function useBill({ storeId, config, services, priceFor, serviceId, onServ
     if (!g || paise(g.price) === paise(price)) return true;
     return edit({ type: 'update', key, changes: { price: Number(price), priceEdited: true, priceUnsure: false } });
   };
+  const setWeight = (key, { kg, kgRate }) => {
+    const g = get().garments.find(x => x.key === key);
+    if (!g) return false;
+    const same = paise(kgRate) === paise(g.kgRate ?? g.price);
+    return edit({ type: 'update', key, changes: { ...weighed(kg, kgRate), ...(same ? {} : { priceEdited: true, priceUnsure: false }) } });
+  };
   const updateGarment = (key, changes) => edit({ type: 'update', key, changes });
   /** Another service for a garment: that service's price, unless the price was set by hand */
   const setService = (key, service) => {
     const g = get().garments.find(x => x.key === key);
     if (!g) return false;
     const price = g.itemId && !g.priceEdited ? props.current.priceFor(g.itemId, service) : null;
-    return edit({ type: 'update', key, changes: { serviceId: service, ...(price === null || price === undefined ? {} : { price, priceUnsure: !props.current.config }) } });
+    return edit({ type: 'update', key, changes: { serviceId: service, ...(price === null || price === undefined ? {} : { ...(g.kg ? weighed(g.kg, price) : { price }), priceUnsure: !props.current.config }) } });
   };
   const remove = (key) => edit({ type: 'remove', key });
   const select = (key) => dispatch({ type: 'select', key });
@@ -648,7 +658,7 @@ export function useBill({ storeId, config, services, priceFor, serviceId, onServ
     if (!config || isElsewhere(state.notice)) return;
     state.garments.filter(g => g.priceUnsure).forEach((g) => {
       const price = priceFor(g.itemId, g.serviceId);
-      edit({ type: 'update', key: g.key, changes: { priceUnsure: false, ...(price === null ? {} : { price }) } });
+      edit({ type: 'update', key: g.key, changes: { priceUnsure: false, ...(price === null ? {} : g.kg ? weighed(g.kg, price) : { price }) } });
     });
   }, [config, busy]);
 
@@ -686,7 +696,7 @@ export function useBill({ storeId, config, services, priceFor, serviceId, onServ
     ready: readyOf(state),
     latest: get,
     actions: {
-      add, addCustom, copy, setPrice, updateGarment, setService, remove, select, selectStep, set,
+      add, addCustom, addWeighed, copy, setPrice, setWeight, updateGarment, setService, remove, select, selectStep, set,
       hold, clear, resume, printTags, pay, newBill, printSavedInvoice, printSavedTags,
       dismissNotice: () => dispatch({ type: 'notice', notice: null }),
     },

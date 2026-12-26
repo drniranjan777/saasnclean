@@ -56,6 +56,24 @@ const invoicePage = async (req, res, next) => {
   }
 };
 
+/** GET /api/v1/invoice/<order number>-<key> — an order's invoice, from the link its customer got on WhatsApp */
+const customerInvoicePage = async (req, res, next) => {
+  try {
+    const [, orderNumber, key] = /^(.{1,40})-([0-9a-f]{24})$/.exec(req.params.link) || [];
+    const booking = orderNumber && await Booking.findOne({ where: { orderNumber }, attributes: ['id'] });
+    if (!booking || !print.isInvoiceKey(key, booking.id)) return errorPage(res, 404, 'Invoice not found');
+    const invoice = await Invoice.findOne({ where: { bookingId: booking.id, status: 'issued' } });
+    if (!invoice) return errorPage(res, 404, 'This order has no invoice at the moment');
+    const nonce = crypto.randomBytes(12).toString('base64');
+    const lang = req.query.lang || (await getEffectiveSettings(invoice.locationId)).language;
+    const view = await invoiceView(invoice);
+    const html = print.renderInvoiceHtml({ ...view, meta: { ...view.meta, copies: 1 } }, { size: 'a4', nonce, lang, customer: true }); // one, on a page: it is saved, not printed at the counter
+    return sendPage(res, 200, html, nonce);
+  } catch (error) {
+    next(error);
+  }
+};
+
 /** An order's garments and which of them to print: { booking, garments, wanted } */
 const orderTags = async (bookingId, wanted) => {
   const booking = await Booking.findByPk(bookingId);
@@ -111,4 +129,4 @@ const tagsPage = async (req, res, next) => {
   }
 };
 
-module.exports = { invoicePage, tagsPage };
+module.exports = { customerInvoicePage, invoicePage, tagsPage };

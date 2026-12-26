@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/forms.dart';
 import '../../core/widgets/kit.dart';
+import 'weight.dart';
 
 /// Every item the store offers at the store's prices, by name ('' = no store). A category that fails to load is left out.
 final storeCatalogueProvider = FutureProvider.autoDispose.family<List<Map<String, dynamic>>, String>((ref, storeId) async {
@@ -71,7 +72,7 @@ class _ItemPickerState extends ConsumerState<_ItemPicker> {
                         Text(str(found[i]['categoryName']), style: context.text.bodySmall?.copyWith(color: AppColors.muted)),
                       ]),
                     ),
-                    if (widget.showPrice) Text(found[i]['servicePricesOnly'] == true ? 'By service' : rupees(found[i]['price']), style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy)),
+                    if (widget.showPrice) Text(found[i]['servicePricesOnly'] == true ? 'By service' : priceText(found[i], found[i]['price']), style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy)),
                   ]),
                 ),
               ),

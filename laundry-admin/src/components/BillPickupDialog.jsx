@@ -5,6 +5,7 @@ import { HiOutlineSearch, HiOutlineTrash, HiOutlinePlus } from 'react-icons/hi';
 import api from '../api/axios';
 import { Dialog, Field, inputClass, SubmitButton, CancelButton } from './OrderWorkflow';
 import { rupees } from '../utils/orderStatus';
+import { cleanKg, inRupees, isKg, paise, weightP } from '../pages/pos/billMath';
 
 /**
  * Bill a bulk pickup once its clothes are counted at the store. Catalogue items are priced by the server at the
@@ -14,7 +15,8 @@ import { rupees } from '../utils/orderStatus';
 export default function BillPickupDialog({ booking, onClose, onDone }) {
   const [catalogue, setCatalogue] = useState(null);
   const [lines, setLines] = useState(() => (booking.items || []).map(i => ({
-    key: i.id, itemId: i.itemId || null, name: i.name, price: Number(i.price), quantity: Number(i.quantity), serviceId: i.serviceId || null,
+    key: i.id, itemId: i.itemId || null, name: i.name, price: i.kg && i.kgRate === null ? inRupees(paise(i.price / i.kg)) : Number(i.kgRate ?? i.price), quantity: Number(i.quantity), serviceId: i.serviceId || null,
+    ...(Number(i.kg) > 0 && { kg: String(Number(i.kg)), agreed: true }), // price: of 1 kg; agreed: as billed before
   })));
   const [services, setServices] = useState([]); // with their own prices
   const [serviceId, setServiceId] = useState('');
@@ -30,7 +32,7 @@ export default function BillPickupDialog({ booking, onClose, onDone }) {
         const lists = await Promise.all(cats.map(async (c) => {
           try {
             const r = await api.get(`/categories/${c.id}/items`, { params: { limit: 200, locationId: booking.locationId || undefined } });
-            return (r.data?.items || []).map(i => ({ id: i.id, name: i.name, price: parseFloat(i.price), category: c.name, nameAr: i.nameAr || '', byService: Boolean(i.servicePricesOnly) }));
+            return (r.data?.items || []).map(i => ({ id: i.id, name: i.name, price: parseFloat(i.price), category: c.name, nameAr: i.nameAr || '', byService: Boolean(i.servicePricesOnly), perKg: i.perKg === true }));
           } catch { return []; }
         }));
         const all = lists.flat();
@@ -64,6 +66,11 @@ export default function BillPickupDialog({ booking, onClose, onDone }) {
     const price = priceOf(item);
     if (price === null) { toast.error(`The price of ${named(item.name)} for ${named(serviceOf(serviceId)?.name) || 'this service'} is not set yet`); return; }
     const service = item.byService ? serviceId : null;
+    if (item.perKg) { // one line for each weight
+      setLines(prev => [...prev, { key: `${item.id}-${Date.now()}`, itemId: item.id, name: item.name, price, quantity: 1, serviceId: service, kg: '' }]);
+      setQuery('');
+      return;
+    }
     setLines(prev => {
       const at = prev.findIndex(l => l.itemId === item.id && (!service || l.serviceId === service));
       if (at >= 0) return prev.map((l, i) => (i === at ? { ...l, quantity: l.quantity + 1 } : l));
@@ -82,18 +89,23 @@ export default function BillPickupDialog({ booking, onClose, onDone }) {
   };
 
   const setQty = (key, value) => setLines(prev => prev.map(l => (l.key === key ? { ...l, quantity: Math.max(1, Math.min(1000, Math.round(Number(value) || 1))) } : l)));
+  const setKg = (key, value) => setLines(prev => prev.map(l => (l.key === key ? { ...l, kg: cleanKg(value) } : l)));
+  /** A weighed line's price is of 1 kg */
+  const amountOf = (l) => (l.kg === undefined ? l.price * l.quantity : inRupees(weightP(l.kg, l.price)));
   const remove = (key) => setLines(prev => prev.filter(l => l.key !== key));
 
   const pieces = lines.reduce((n, l) => n + l.quantity, 0);
-  const subtotal = lines.reduce((n, l) => n + l.price * l.quantity, 0);
+  const subtotal = lines.reduce((n, l) => n + amountOf(l), 0);
 
   const save = async () => {
     if (lines.length === 0) { setError('Add the counted items first'); return; }
+    const unweighed = lines.find(l => l.kg !== undefined && !isKg(l.kg));
+    if (unweighed) { setError(`Enter the weight of ${named(unweighed.name)}: its price is per kg`); return; }
     setBusy(true);
     setError('');
     try {
       const res = await api.put(`/admin/bookings/${booking.id}/bill`, {
-        items: lines.map(l => (l.itemId ? { itemId: l.itemId, quantity: l.quantity, ...(l.serviceId && { serviceId: l.serviceId }) } : { name: l.name, price: l.price, quantity: l.quantity })),
+        items: lines.map(l => (l.itemId ? { itemId: l.itemId, quantity: l.quantity, ...(l.serviceId && { serviceId: l.serviceId }), ...(l.kg !== undefined && { kg: Number(l.kg), ...(l.agreed && { price: paise(l.price) / 100 }) }) } : { name: l.name, price: l.price, quantity: l.quantity })),
       });
       const d = res.data;
       toast.success(`Billed ${rupees(d.total)}${d.deliveryFee ? ` (incl. ${rupees(d.deliveryFee)} pickup & delivery)` : ''}`);
@@ -141,7 +153,7 @@ export default function BillPickupDialog({ booking, onClose, onDone }) {
                 <li key={i.id}>
                   <button type="button" onClick={() => addItem(i)} className="w-full flex justify-between px-3 py-2 text-sm hover:bg-primary/10 text-left">
                     <span>{named(i.name)} <span className="text-xs text-gray-400">· {i.category}</span></span>
-                    <span className="font-medium">{priceOf(i) === null ? 'Price not set' : rupees(priceOf(i))}</span>
+                    <span className="font-medium">{priceOf(i) === null ? 'Price not set' : rupees(priceOf(i))}{i.perKg && priceOf(i) !== null && ' / kg'}</span>
                   </button>
                 </li>
               ))}
@@ -167,8 +179,10 @@ export default function BillPickupDialog({ booking, onClose, onDone }) {
           <div key={l.key} className="flex items-center gap-2 px-3 py-2 text-sm">
             <span className="flex-1 min-w-0 truncate">{named(l.name)}{serviceOf(l.serviceId) && <span className="ml-1 text-xs text-gray-500">{named(serviceOf(l.serviceId).name)}</span>}{!l.itemId && <span className="ml-1 text-[11px] text-gray-400">custom</span>}</span>
             <span className="text-gray-500 w-16 text-right">{rupees(l.price)}</span>
-            <input value={l.quantity} onChange={(e) => setQty(l.key, e.target.value)} inputMode="numeric" className="w-14 px-2 py-1 border rounded text-center" aria-label={`Quantity of ${named(l.name)}`} />
-            <span className="w-20 text-right font-medium">{rupees(l.price * l.quantity)}</span>
+            {l.kg !== undefined
+              ? <span className="flex items-center gap-1"><input value={l.kg} autoFocus={!l.kg} onChange={(e) => setKg(l.key, e.target.value)} inputMode="decimal" placeholder="2.5" className="w-14 px-2 py-1 border rounded text-center" aria-label={`Weight of ${named(l.name)} in kg`} />kg</span>
+              : <input value={l.quantity} onChange={(e) => setQty(l.key, e.target.value)} inputMode="numeric" className="w-14 px-2 py-1 border rounded text-center" aria-label={`Quantity of ${named(l.name)}`} />}
+            <span className="w-20 text-right font-medium">{rupees(amountOf(l))}</span>
             <button type="button" onClick={() => remove(l.key)} className="p-1 text-gray-400 hover:text-red-500" aria-label={`Remove ${named(l.name)}`}><HiOutlineTrash className="w-4 h-4" /></button>
           </div>
         ))}

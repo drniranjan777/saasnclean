@@ -1,5 +1,6 @@
 const { sequelize } = require('../config/db');
 const { Booking, BookingItem } = require('../models/booking.model');
+const { Item } = require('../models/category.model');
 const { Location } = require('../models/location.model');
 const { BookingGarment, GarmentEvent, Invoice, Service } = require('../models/billing.model');
 const User = require('../models/user.model');
@@ -80,6 +81,8 @@ const garmentBoard = async (booking, t) => {
     garments.unexpandedLines(booking, t),
   ]);
   const names = new Map(services.map(s => [s.id, s.name]));
+  const itemIds = [...new Set(list.map(g => g.itemId).filter(Boolean))];
+  const byKg = new Set((itemIds.length ? await Item.findAll({ where: { id: itemIds, perKg: true }, attributes: ['id'], transaction: t }) : []).map(i => i.id));
   const totals = list.length ? await garments.computeTotals(booking, list, {}, t) : null;
   return {
     booking: {
@@ -91,7 +94,11 @@ const garmentBoard = async (booking, t) => {
     },
     payment: ledger.paymentSummary(booking),
     items,
-    garments: list.map(g => ({ ...g.toJSON(), serviceName: names.get(g.serviceId) || null })),
+    garments: await Promise.all(list.map(async g => ({
+      ...g.toJSON(), serviceName: names.get(g.serviceId) || null, perKg: byKg.has(g.itemId),
+      // Not weighed yet: the price of 1 kg to start with
+      ...(byKg.has(g.itemId) && !g.kg && { perKgPrice: await garments.defaultPrice({ itemId: g.itemId, serviceId: g.serviceId, locationId: booking.locationId }, t) }),
+    }))),
     services,
     unexpanded,
     preview: totals && Object.fromEntries(Object.entries({

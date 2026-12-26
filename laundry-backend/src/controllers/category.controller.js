@@ -33,6 +33,8 @@ const getCategories = async (req, res, next) => {
   }
 };
 
+const ORDERABLE = { servicePricesOnly: false, perKg: false }; // what customers can put in the cart: it has a price for one piece
+
 /**
  * GET /api/v1/categories/:categoryId/items
  * Get items by category with optional sub-category filter and search; categoryId 'all': of every category
@@ -46,7 +48,7 @@ const getItems = async (req, res, next) => {
     const locationId = await resolveCatalogueLocationId(req);
     const staff = await isStaff(req);
     const all = categoryId === 'all';
-    const where = { ...(!all && { categoryId }), isActive: true, ...(!staff && { servicePricesOnly: false }) };
+    const where = { ...(!all && { categoryId }), isActive: true, ...(!staff && ORDERABLE) };
     if (subCategoryId) where.subCategoryId = subCategoryId;
     if (search) {
       where[Op.or] = [
@@ -129,7 +131,7 @@ const searchItems = async (req, res, next) => {
     const staff = await isStaff(req);
     const where = {
       isActive: true,
-      ...(!staff && { servicePricesOnly: false }),
+      ...(!staff && ORDERABLE),
       [Op.or]: [
         { name: { [Op.iLike]: `%${q}%` } },
         { nameAr: { [Op.iLike]: `%${q}%` } },

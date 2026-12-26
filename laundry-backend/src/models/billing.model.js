@@ -46,6 +46,8 @@ const BookingGarment = sequelize.define('BookingGarment', {
   remarks: { type: DataTypes.TEXT, allowNull: true },
   defaultPrice: { type: DataTypes.DECIMAL(10, 2), allowNull: true, field: 'default_price' },
   price: money(),
+  kg: { type: DataTypes.DECIMAL(8, 3), allowNull: true }, // billed by weight: price is the amount for all of it
+  kgRate: { type: DataTypes.DECIMAL(10, 2), allowNull: true, field: 'kg_rate' },
   discount: money(),
   extraCharges: money('extra_charges'),
   lineTotal: money('line_total'),

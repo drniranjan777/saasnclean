@@ -10,8 +10,11 @@ class Env {
   /// Base URL of the API, ending in /api/v1. The default suits the Android emulator talking to the backend on this PC.
   static const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:5002/api/v1');
 
+  /// Where Contact support on the sign-in page goes
+  static const supportUrl = String.fromEnvironment('SUPPORT_URL', defaultValue: 'https://nexonweb.com/contact-us/');
+
   static const appName = 'NClean POS';
-  static const appVersion = '1.7.2';
+  static const appVersion = '1.8.0';
 }
 
 /// The server in use: the signed-in company's, or the one the app was built for.

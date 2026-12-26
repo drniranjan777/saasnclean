@@ -6,6 +6,7 @@
 export const MAX_GARMENTS = 200;
 export const MAX_PRICE = 100000;
 export const MAX_COPIES = 50;
+export const MAX_KG = 1000;
 
 /** value: what the API stores; detail: what invoices and the ledger show when no reference is typed */
 export const PAYMENT_METHODS = [
@@ -35,6 +36,21 @@ export const cleanAmount = (text) => {
   const [whole, ...rest] = String(text ?? '').replace(/[^\d.]/g, '').split('.');
   return rest.length ? `${whole}.${rest.join('').slice(0, 2)}` : whole;
 };
+
+// ---- Clothes billed by weight: the price of 1 kg, in whole grams and paise like the server's weight.js ----
+const grams = (kg) => { const n = Number(kg); return Number.isFinite(n) ? Math.round(n * 1000) : 0; };
+export const isKg = (kg) => grams(kg) >= 1 && grams(kg) <= MAX_KG * 1000;
+/** What the weight costs, in paise */
+export const weightP = (kg, rate) => Math.round((grams(kg) * paise(rate)) / 1000);
+/** "2.5 kg" */
+export const kgText = (kg) => `${grams(kg) / 1000} kg`;
+/** Digits and one dot, at most 3 decimals */
+export const cleanKg = (text) => {
+  const [whole, ...rest] = String(text ?? '').replace(/[^\d.]/g, '').split('.');
+  return rest.length ? `${whole}.${rest.join('').slice(0, 3)}` : whole;
+};
+/** What changes on a garment when it is weighed: its price is for the whole weight */
+export const weighed = (kg, kgRate) => ({ kg, kgRate, price: inRupees(weightP(kg, kgRate)) });
 
 const inr = (p, decimals) => `₹${(Math.abs(p) / 100).toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: 2 })}`;
 /** Totals: always 2 decimals, "₹1,177.00" (the mark before a minus keeps it in front in Arabic) */
@@ -120,6 +136,7 @@ export const draftBill = (bill, { ready, serviceId = null } = {}) => {
       color: text(g.color, 60),
       size: text(g.size, 30),
       remarks: text(g.remarks, 255),
+      ...(g.kg ? { kg: g.kg, kgRate: g.kgRate } : {}),
       ...(g.priceEdited ? { priceEdited: true } : {}), // set by hand: another service must not change it
     })),
     customer: { name: text(bill.customer.name, 120), phone: bill.customer.phone || '', userId: bill.customer.userId || null },
@@ -151,6 +168,8 @@ export const billFromDraft = (draft) => {
     color: g.color || '',
     size: g.size || '',
     remarks: g.remarks || '',
+    kg: Number(g.kg) || 0,
+    kgRate: g.kgRate === null || g.kgRate === undefined ? null : Number(g.kgRate),
     priceEdited: g.priceEdited === true,
     printedSeq: printedTags.includes(Number(g.seq)) ? Number(g.seq) : null,
   }));
@@ -195,6 +214,7 @@ export const orderPayload = (bill, { locationId, totals, ready }) => {
       color: text(g.color, 60) || undefined,
       size: text(g.size, 30) || undefined,
       remarks: text(g.remarks, 255) || undefined,
+      ...(g.kg ? { kg: g.kg, kgRate: g.kgRate ?? undefined } : {}),
       sequence: seqs[i],
     })),
     discount: inRupees(totals.discount),

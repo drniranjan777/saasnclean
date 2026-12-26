@@ -6,13 +6,14 @@ const User = require('../models/user.model');
 const GstSettings = require('../models/gst-settings.model');
 const { Location } = require('../models/location.model');
 const { Service } = require('../models/billing.model');
-const { assertPriceSet, defaultPriceLookup, recordTagPrint, tagNumberFor } = require('./garment.service');
+const { assertPriceSet, assertWeighed, weightPrice, defaultPriceLookup, recordTagPrint, tagNumberFor } = require('./garment.service');
 const { getEffectiveSettings } = require('./invoice-settings.service');
 const { isDay } = require('./pickup-availability.service');
 const { generateOrderNumber } = require('../utils/helpers');
 const { isUuid } = require('../utils/location-scope');
 const { toPaise, fromPaise, isAmount, gstOn, roundToRupee } = require('../utils/money');
 const { DIGITS } = require('../utils/phone');
+const { byWeight } = require('../utils/weight');
 
 /**
  * Bills in progress at the counter (pos_drafts, migration 039). A draft reserves the order number its garment tags
@@ -55,14 +56,17 @@ const garmentInput = (g, position) => {
   if (!name) throw bad(`Enter the name of garment ${position}`);
   if (!blank(g.itemId) && !isUuid(g.itemId)) throw bad(`${name}: the item is not valid`);
   if (!blank(g.serviceId) && !isUuid(g.serviceId)) throw bad(`${name}: choose an active service`);
-  if (!isAmount(g.price, MAX_PRICE)) throw bad(`${name}: the price must be from 0 to ${MAX_PRICE}`);
+  const weighed = byWeight(g, name, bad, MAX_PRICE); // { kg, kgRate, price }: its price is worked out here
+  const price = weighed ? weighed.price : g.price;
+  if (!isAmount(price, MAX_PRICE)) throw bad(`${name}: the price must be from 0 to ${MAX_PRICE}`);
   const discount = blank(g.discount) ? 0 : g.discount;
-  if (!isAmount(discount, MAX_PRICE) || toPaise(discount) > toPaise(g.price)) throw bad(`${name}: the discount can't be more than the price`);
+  if (!isAmount(discount, MAX_PRICE) || toPaise(discount) > toPaise(price)) throw bad(`${name}: the discount can't be more than the price`);
   return {
     itemId: g.itemId || null,
     name,
     serviceId: g.serviceId || null,
-    price: fromPaise(toPaise(g.price)),
+    price: fromPaise(toPaise(price)),
+    ...(weighed && { kg: weighed.kg, kgRate: weighed.kgRate }),
     discount: fromPaise(toPaise(discount)),
     color: textInput(g.color, 60, `${name}: the colour`),
     size: textInput(g.size, 30, `${name}: the size`),
@@ -176,7 +180,7 @@ const orderGarments = (list) => {
 
 /**
  * Those garments as order lines: the same item, name, service, size, colour, price and discount make one line with a
- * quantity, so quantity × price still holds. Each garment keeps its place (at), sequence and note, and gets the
+ * quantity, so quantity × price still holds; clothes billed by weight always make a line of their own. Each garment keeps its place (at), sequence and note, and gets the
  * catalogue / store / service price next to its own, so a changed price shows later.
  */
 const orderLines = async (garments, { locationId, defaultService }, transaction) => {
@@ -186,6 +190,7 @@ const orderLines = async (garments, { locationId, defaultService }, transaction)
   const inactive = garments.find(g => g.serviceId && !active.has(g.serviceId));
   if (inactive) throw bad(`${inactive.name}: choose an active service`);
   await assertPriceSet(garments.map(g => ({ itemId: g.itemId, serviceId: g.serviceId || defaultService })), transaction);
+  await assertWeighed(garments, transaction);
   const prices = await defaultPriceLookup({
     itemIds: distinct(garments.map(g => g.itemId)), serviceIds: distinct([...wanted, defaultService]), locationId,
   }, transaction);
@@ -196,11 +201,11 @@ const orderLines = async (garments, { locationId, defaultService }, transaction)
     // An item deleted while the bill was on hold is billed like a custom one: its name and price are on the bill
     const itemId = g.itemId && prices.has(g.itemId) ? g.itemId : null;
     const unitP = toPaise(g.price) - toPaise(g.discount);
-    const key = JSON.stringify([itemId, g.name, serviceId, g.size, g.color, toPaise(g.price), toPaise(g.discount)]);
+    const key = JSON.stringify([itemId, g.name, serviceId, g.size, g.color, toPaise(g.price), toPaise(g.discount), g.kg ? at : null]);
     if (!lines.has(key)) {
-      lines.set(key, { itemId, name: g.name, serviceId, size: g.size || null, color: null, garmentColor: g.color || null, price: fromPaise(unitP), unitP, garments: [] });
+      lines.set(key, { itemId, name: g.name, serviceId, size: g.size || null, color: null, garmentColor: g.color || null, price: fromPaise(unitP), unitP, kg: g.kg ?? null, kgRate: g.kgRate ?? null, garments: [] });
     }
-    lines.get(key).garments.push({ ...g, itemId, serviceId, at, defaultPrice: prices.price(itemId, serviceId) });
+    lines.get(key).garments.push({ ...g, itemId, serviceId, at, defaultPrice: weightPrice(prices.price(itemId, serviceId), g.kg) });
   });
   return [...lines.values()].map(({ unitP, ...line }) => ({
     ...line,

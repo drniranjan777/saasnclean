@@ -7,6 +7,7 @@ import '../../core/utils/format.dart';
 import '../../core/widgets/forms.dart';
 import '../../core/widgets/kit.dart';
 import '../shared/garment_picture.dart';
+import '../shared/weight.dart';
 import 'garment_logic.dart';
 
 /// What was chosen for one garment
@@ -77,6 +78,10 @@ Future<bool> editGarment(BuildContext context, Map<String, dynamic> g,
     {required List<Map<String, dynamic>> services, required bool canPrice, required Future<String?> Function(Map<String, dynamic> body) onSave}) {
   final v = {for (final k in ['color', 'brand', 'size', 'fabric', 'remarks']) k: str(g[k])};
   final money = {for (final k in ['price', 'discount', 'extraCharges']) k: _amount(g[k])};
+  // By weight: the price is worked out from the price of 1 kg
+  final weighed = toNum(g['kg']) > 0 || perKg(g);
+  final kg = TextEditingController(text: toNum(g['kg']) > 0 ? kgNumber(g['kg']) : ''), rate = TextEditingController(text: _amount(g['kgRate'] ?? g['perKgPrice'] ?? (weighed && toNum(g['kg']) > 0 ? toNum(g['price']) / toNum(g['kg']) : null)));
+  int price() => weighed ? weightPaise(kg.text, rate.text) : toPaise(money['price']);
   var service = str(g['serviceId']);
   final names = {for (final s in services) str(s['id']): str(s['name'])};
   Widget amount(String key, String label) => AppField(label: label, initial: money[key]!, kind: FieldKind.number, prefix: currencyPrefix, onChanged: (x) => money[key] = x);
@@ -85,11 +90,12 @@ Future<bool> editGarment(BuildContext context, Map<String, dynamic> g,
     context,
     title: str(g['name']),
     subtitle: str(g['tagNumber']),
-    problem: () => canPrice && toPaise(money['discount']) > toPaise(money['price']) ? 'The discount is more than the price.' : null,
+    problem: () => !canPrice ? null : (weighed ? weightProblem(kg.text, rate.text, 100000) : null) ?? (toPaise(money['discount']) > price() ? 'The discount is more than the price.' : null),
     fields: (c, set) => [
       if (canPrice) ...[
         if (names.isNotEmpty) AppDropdown<String>(label: 'Service', value: service, options: names, onChanged: (x) => set(() => service = x ?? service)),
-        FieldRow([amount('price', 'Price'), amount('discount', 'Discount'), amount('extraCharges', 'Extra')]),
+        if (weighed) WeightFields(kg: kg, rate: rate, onChanged: () => set(() {})),
+        FieldRow([if (!weighed) amount('price', 'Price'), amount('discount', 'Discount'), amount('extraCharges', 'Extra')]),
       ],
       FieldRow([text('color', 'Colour'), text('brand', 'Brand')]),
       FieldRow([text('size', 'Size', max: 30), text('fabric', 'Fabric')]),
@@ -97,9 +103,10 @@ Future<bool> editGarment(BuildContext context, Map<String, dynamic> g,
     ],
     onSave: () => onSave({
       if (canPrice && service != str(g['serviceId'])) 'serviceId': service,
+      if (canPrice && weighed && (toNum(kg.text) != toNum(g['kg']) || toPaise(rate.text) != toPaise(g['kgRate']))) ...{'kg': toNum(kg.text), 'kgRate': toNum(rate.text)},
       if (canPrice)
         for (final e in money.entries)
-          if (toPaise(e.value) != toPaise(g[e.key])) e.key: toNum(e.value),
+          if (!(weighed && e.key == 'price') && toPaise(e.value) != toPaise(g[e.key])) e.key: toNum(e.value),
       for (final e in v.entries)
         if (e.value.trim() != str(g[e.key])) e.key: e.value.trim(),
     }),
@@ -171,7 +178,7 @@ class GarmentTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.text;
-    final d = garmentDetails(g);
+    final d = [if (toNum(g['kg']) > 0) showPrice ? weightText(g['kg'], g['kgRate']) : kgText(g['kg']), garmentDetails(g)].where((s) => s.isNotEmpty).join(' · ');
     return AppCard(
       padding: const EdgeInsets.fromLTRB(4, 10, 12, 10),
       color: selected ? AppColors.blueTint : null,

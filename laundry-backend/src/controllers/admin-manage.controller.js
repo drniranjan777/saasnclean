@@ -147,6 +147,7 @@ const createItem = async (req, res, next) => {
       icon: icon || null,
       price: servicePricesOnly ? 0 : parseFloat(price),
       servicePricesOnly,
+      perKg: req.body.perKg === true, // its price is for 1 kg: the weight is entered on the bill
       originalPrice: originalPrice ? parseFloat(originalPrice) : null,
       discountPercent: parseInt(discountPercent) || 0,
       colors: colors || null,
@@ -178,6 +179,7 @@ const updateItem = async (req, res, next) => {
       originalPrice: originalPrice ? parseFloat(originalPrice) : item.originalPrice,
       discountPercent: discountPercent !== undefined ? parseInt(discountPercent) : item.discountPercent,
       colors, sizes, isAddOn, isLimitedOffer, isActive,
+      perKg: typeof req.body.perKg === 'boolean' ? req.body.perKg : undefined,
     });
     return sendSuccess(res, 200, 'Item updated', item);
   } catch (error) {

@@ -15,6 +15,7 @@ import '../orders/order_data.dart';
 import '../orders/order_logic.dart' show statusLabel, newRequestKey;
 import '../shared/printing.dart';
 import '../shared/store_catalogue.dart';
+import '../shared/weight.dart';
 import 'garment_logic.dart';
 import 'garment_sheet.dart';
 
@@ -141,14 +142,14 @@ class _GarmentsScreenState extends ConsumerState<GarmentsScreen> {
 
   Future<void> _add(Map<String, dynamic> board) async {
     Map<String, dynamic>? item;
-    var name = '', price = '', service = '', qty = 1;
+    var name = '', price = '', kg = '', service = '', qty = 1;
     final services = {'': 'Default service', for (final s in asList(board['services'])) str(s['id']): str(s['name'])};
     final store = str(asMap(asMap(board['booking'])['location'])['id']);
     final ok = await showFormSheet(
       context,
       title: 'Add garment',
       action: 'Add',
-      problem: () => item == null && (name.trim().isEmpty || price.isEmpty) ? 'Choose an item, or enter a name and price.' : null,
+      problem: () => item == null && (name.trim().isEmpty || price.isEmpty) ? 'Choose an item, or enter a name and price.' : (perKg(item) ? weightProblem(kg, price.isEmpty ? '0' : price, 100000) : null),
       fields: (c, set) => [
         OutlinedButton.icon(
           onPressed: () async {
@@ -156,18 +157,19 @@ class _GarmentsScreenState extends ConsumerState<GarmentsScreen> {
             if (i != null && c.mounted) set(() => item = i);
           },
           icon: const Icon(Icons.search_rounded),
-          label: Text(item == null ? 'Choose from the catalogue' : '${item!['name']} · ${item!['servicePricesOnly'] == true ? 'price by service' : rupees(item!['price'])}'),
+          label: Text(item == null ? 'Choose from the catalogue' : '${item!['name']} · ${item!['servicePricesOnly'] == true ? 'price by service' : priceText(item, item!['price'])}'),
         ),
         if (item == null) AppField(label: 'Or a custom garment', hint: 'e.g. Silk saree', maxLength: 120, onChanged: (v) => name = v),
         AppDropdown<String>(label: 'Service', value: service, options: services, onChanged: (v) => set(() => service = v ?? '')),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(child: AppField(label: 'Price each', kind: FieldKind.number, prefix: currencyPrefix, hint: item == null ? '0' : (item!['servicePricesOnly'] == true ? 'Service price' : 'Store price'), onChanged: (v) => price = v)),
-          const SizedBox(width: 12),
-          Stepper2(value: qty, min: 1, max: 50, onChanged: (v) => set(() => qty = v)),
+          if (perKg(item)) ...[Expanded(child: AppField(label: 'Weight (kg)', kind: FieldKind.weight, hint: 'e.g. 2.5', onChanged: (v) => kg = v)), const SizedBox(width: 12)],
+          Expanded(child: AppField(label: perKg(item) ? 'Price per kg' : 'Price each', kind: FieldKind.number, prefix: currencyPrefix, hint: item == null ? '0' : (item!['servicePricesOnly'] == true ? 'Service price' : 'Store price'), onChanged: (v) => price = v)),
+          if (!perKg(item)) ...[const SizedBox(width: 12), Stepper2(value: qty, min: 1, max: 50, onChanged: (v) => set(() => qty = v))],
         ]),
       ],
       onSave: () async => (await _api.post('$_path/garments', {
-        'quantity': qty,
+        'quantity': perKg(item) ? 1 : qty,
+        if (perKg(item)) 'kg': toNum(kg),
         if (service.isNotEmpty) 'serviceId': service,
         if (item != null) 'itemId': item!['id'] else 'name': name.trim(),
         if (price.isNotEmpty) 'price': toNum(price),

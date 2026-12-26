@@ -96,11 +96,13 @@ export const pieceCount = (booking) => (booking.items || []).reduce((n, i) => n 
 /** "2 × Shirt, 1 × Pant, 1 × Blazer" (same item lines are added up; lines with no pieces are left out) */
 export const itemsSummary = (booking) => {
   const totals = new Map();
+  const bags = []; // by weight
   for (const i of booking.items || []) {
     const name = (i.name || 'Item').trim();
+    if (Number(i.kg) > 0) { bags.push(`${Number(i.kg)} kg ${named(name)}`); continue; }
     totals.set(name, (totals.get(name) || 0) + linePieces(i));
   }
-  return [...totals].filter(([, qty]) => qty > 0).map(([name, qty]) => `${qty} × ${named(name)}`).join(', ');
+  return [...bags, ...[...totals].filter(([, qty]) => qty > 0).map(([name, qty]) => `${qty} × ${named(name)}`)].join(', ');
 };
 
 // ---- Item names fitted to their count ("1 blazer", "2 dresses", "2 knitwear") ----
@@ -156,16 +158,16 @@ export const countNoun = (name, qty) => {
 export const itemsSentence = (booking) => {
   const arabic = new Set(); // these aren't fitted to their count
   const totals = new Map();
+  const bags = []; // by weight
   for (const i of booking.items || []) {
     const shown = (i.name || 'item').trim() || 'item';
     const name = named(shown) === shown ? shown.toLowerCase() : named(shown);
+    if (Number(i.kg) > 0) { bags.push(`${Number(i.kg)} kg ${name}`); continue; }
     totals.set(name, (totals.get(name) || 0) + linePieces(i));
     if (named(shown) !== shown) arabic.add(name);
   }
-  return [...totals]
-    .filter(([, qty]) => qty > 0)
-    .map(([name, qty]) => (arabic.has(name) ? `${qty} × ${name}` : countNoun(name, qty)))
-    .join(', ');
+  const counted = [...totals].filter(([, qty]) => qty > 0).map(([name, qty]) => (arabic.has(name) ? `${qty} × ${name}` : countNoun(name, qty)));
+  return [...bags, ...counted].join(', ');
 };
 
 /**
@@ -329,16 +331,32 @@ export const placeOf = (booking, storeName) => {
   return [a.addressLine, a.city].filter(Boolean).join(', ');
 };
 
-/** WhatsApp chat with the customer, with a ready-to-send message (staff press send in WhatsApp) */
+/**
+ * WhatsApp chat with the customer, with a ready-to-send message (staff press send in WhatsApp): the link of their
+ * invoice once there is one, and where the order is now. The owner app writes the same.
+ */
 export const whatsappLink = (booking, storeName) => {
   const m = mobileDigits(booking.customerPhone);
   if (!m) return '';
-  const hello = booking.customerName ? `Hello ${booking.customerName.trim()}` : 'Hello';
-  const where = booking.status === 'ready_for_pickup' || (booking.orderType === 'offline' && booking.status === 'ready')
-    ? ` and ready for pickup${storeName ? ` at ${storeName}` : ' at our store'}`
-    : booking.status === 'out_for_delivery' ? ' and out for delivery' : '';
-  const msg = ['ready', 'ready_for_pickup', 'out_for_delivery'].includes(booking.status)
-    ? `${hello}, your ${businessName()} order #${booking.orderNumber} is cleaned${where}.${isUnbilled(booking) ? '' : ` Order total: ${rupees(booking.total)}.`} Thank you!`
-    : `${hello}, this is ${businessName()} about your order #${booking.orderNumber}.`;
+  const { orderNumber: number, status, invoiceUrl } = booking;
+  const offline = booking.orderType === 'offline';
+  const place = storeName ? ` at ${storeName}` : '';
+  const total = isUnbilled(booking) ? '' : ` Total: ${rupees(booking.total)}.`;
+  const letter = (...parts) => [`Dear ${booking.customerName?.trim() || 'Customer'},`, ...parts, ['Thanks', businessName()].join('\n')].filter(Boolean).join('\n\n');
+  // The clothes are at the store: this is about the bill
+  const received = ['picked_up', 'in_process'].includes(status) || (status === 'confirmed' && offline);
+  const now = {
+    picked_up: `We have collected your clothes (order ${number}).`,
+    in_process: `Your clothes (order ${number}) are being cleaned.`,
+    ready: offline ? `Your clothes (order ${number}) are ready to collect${place}.${total}` : `Your clothes (order ${number}) are cleaned and ready. We will deliver them soon.${total}`,
+    ready_for_pickup: `Your clothes (order ${number}) are ready to collect${place}.${total}`,
+    out_for_delivery: `Your clothes (order ${number}) are on the way to you.${total}`,
+    delivered: `Your clothes (order ${number}) are delivered. Thank you!`,
+    collected: `Your clothes (order ${number}) are handed over. Thank you!`,
+  }[status] || `This message is about your order (${number}).`;
+  const link = invoiceUrl && ['Please click on the link to download your invoice:', invoiceUrl].join('\n');
+  const msg = invoiceUrl && received
+    ? letter([`Thanks for your recent order (${number}).`, link].join(' '), 'We will inform you in case the order is updated after store inspection.')
+    : letter(now, link);
   return `https://wa.me/${waNumber(m)}?text=${encodeURIComponent(msg)}`;
 };

@@ -103,6 +103,7 @@ const Item = sequelize.define('Item', {
   },
   nameAr: { type: DataTypes.STRING(120), allowNull: true, field: 'name_ar' },
   // No price of its own, only one per service (service_item_prices); `price` is then not used
+  perKg: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false, field: 'per_kg' }, // its price is for 1 kg
   servicePricesOnly: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false, field: 'service_prices_only' },
   brand: {
     type: DataTypes.STRING,

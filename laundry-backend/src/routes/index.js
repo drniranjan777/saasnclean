@@ -46,6 +46,7 @@ router.use('/store-icons', require('./store-icons.routes'));
 
 // Printable invoice / tag pages from signed, expiring links (no login)
 router.get('/print/invoice/:token', printController.invoicePage);
+router.get('/invoice/:link', printController.customerInvoicePage); // the one sent to customers: it doesn't expire
 router.get('/print/tags/:token', printController.tagsPage);
 
 module.exports = router;

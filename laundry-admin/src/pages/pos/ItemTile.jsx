@@ -29,7 +29,7 @@ function ItemTile({ item, price, notSet = false, count = 0, note = '', hint = ''
         onClick={() => onAdd(item)}
         onFocus={() => onFocusTile?.(item.id)}
         title={name}
-        aria-label={`Add ${name}${note ? ` (${note})` : ''}, ${notSet ? 'Price not set' : tilePrice(price)}${chosen ? `, ${count} on the bill` : ''}`}
+        aria-label={`Add ${name}${note ? ` (${note})` : ''}, ${notSet ? 'Price not set' : item.perKg ? `${tilePrice(price)} per kg` : tilePrice(price)}${chosen ? `, ${count} on the bill` : ''}`}
         className={`w-full h-full min-h-[140px] flex flex-col text-left rounded-xl border px-3 pt-2 pb-2.5 transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 ${
           chosen ? 'border-primary bg-[#E2F7F2]' : 'border-[#D9E1EC] bg-white hover:border-primary/60 hover:shadow-md'
         } ${flash ? 'scale-[0.97] ring-2 ring-primary' : ''}`}
@@ -40,7 +40,7 @@ function ItemTile({ item, price, notSet = false, count = 0, note = '', hint = ''
         </span>
         {notSet
           ? <span className="mt-auto pt-0.5 block text-xs leading-tight font-semibold text-amber-700">Price not set</span>
-          : <span className="mt-auto pt-0.5 pr-9 block text-[15px] leading-tight font-bold text-slate-900 tabular-nums">{tilePrice(price)}</span>}
+          : <span className="mt-auto pt-0.5 pr-9 block text-[15px] leading-tight font-bold text-slate-900 tabular-nums">{tilePrice(price)}{item.perKg && <span className="text-xs font-semibold text-slate-600"> / kg</span>}</span>}
         <span aria-hidden="true" className={`absolute right-2 bottom-2 w-7 h-7 rounded-full bg-primary text-white ${notSet ? 'hidden' : 'flex'} items-center justify-center transition-colors group-hover:bg-primary-dark`}>
           <TbPlus className="w-[18px] h-[18px]" strokeWidth={2.4} />
         </span>

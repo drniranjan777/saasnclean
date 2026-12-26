@@ -4,6 +4,7 @@ import '../../core/config/env.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
 import '../../core/utils/roles.dart';
+import '../shared/weight.dart';
 
 // What an order is, may do next, and how it reads. The same rules as the web dashboard (utils/orderStatus.js and
 // pages/orders/*); the server enforces them, these only decide what the app offers.
@@ -181,12 +182,16 @@ int pieceCount(Order o) => asList(o['items']).fold(0, (n, i) => n + linePieces(i
 
 /// "3 × Shirts, 1 × Saree"
 String itemsText(Order o) {
-  final totals = <String, int>{};
+  final totals = <String, int>{}, weighed = <String>[];
   for (final i in asList(o['items'])) {
     final name = str(i['name']).trim().isEmpty ? 'Item' : str(i['name']).trim();
+    if (toNum(i['kg']) > 0) {
+      weighed.add('${kgText(i['kg'])} $name');
+      continue;
+    }
     totals[name] = (totals[name] ?? 0) + linePieces(i);
   }
-  final text = [for (final e in totals.entries) if (e.value > 0) '${e.value} × ${e.key}'].join(', ');
+  final text = [...weighed, for (final e in totals.entries) if (e.value > 0) '${e.value} × ${e.key}'].join(', ');
   return text.isNotEmpty ? text : (o['bookingType'] == 'bulk_pickup' ? 'Items counted at pickup' : 'No items yet');
 }
 
@@ -241,11 +246,12 @@ DateInfo? dateLine(Order o, [DateTime? now]) {
 /// Steps the customer is told about when an order reaches them
 bool tellsCustomer(Order o) => !const ['pending', 'cancelled'].contains(o['status']);
 
-/// What to write to the customer about where the order is now. Dates already past are left out.
+/// What to write to the customer: their invoice's link when the order has one (the server gives it), and where the order
+/// is now. Dates already past are left out.
 String customerMessage(Order o, String store) {
   final name = str(o['customerName']).trim();
-  final order = 'your ${Server.name} order #${o['orderNumber']}';
-  final clothes = 'your clothes (${Server.name} order #${o['orderNumber']})';
+  final number = o['orderNumber'], invoice = str(o['invoiceUrl']);
+  final order = 'your order ($number)', clothes = 'your clothes (order $number)';
   final shop = store.isEmpty || store == 'All stores' ? 'our store' : store;
   final today = istToday();
   String day(Object? v) {
@@ -272,6 +278,16 @@ String customerMessage(Order o, String store) {
     return ' Total: ${rupees(o['total'])}${left <= 0 ? ' (paid)' : (toPaise(left) < toPaise(o['total']) ? ', to pay: ${rupees(left)}' : '')}.';
   }
 
+  String letter(List<String> parts) => ['Dear ${name.isEmpty ? 'Customer' : name},', ...parts, 'Thanks\n${Server.name}'].join('\n\n');
+  // The clothes are at the store: this is about the bill
+  final received = o['status'] == 'picked_up' || o['status'] == 'in_process' || (o['status'] == 'confirmed' && isOffline(o));
+  if (invoice.isNotEmpty && received) {
+    return letter([
+      'Thanks for your recent order ($number). Please click on the link to download your invoice:\n$invoice',
+      'We will inform you in case the order is updated after store inspection.',
+    ]);
+  }
+
   final text = switch (o['status']) {
     'confirmed' => isOffline(o) ? 'we have received $clothes.${due('Expected by')}' : 'we have received $order.${pickup()}',
     'pickup_scheduled' when o['pickupStartedAt'] != null => 'our pickup partner is on the way to collect $clothes.',
@@ -283,9 +299,12 @@ String customerMessage(Order o, String store) {
     'out_for_delivery' => '$clothes are on the way to you.${total()}',
     'delivered' => '$clothes are delivered. Thank you!',
     'collected' => '$clothes are handed over. Thank you!',
-    _ => 'this is ${Server.name} about your order #${o['orderNumber']}.',
+    _ => 'this message is about $order.',
   };
-  return '${name.isEmpty ? 'Hello' : 'Hello $name'}, $text';
+  return letter([
+    '${text[0].toUpperCase()}${text.substring(1)}',
+    if (invoice.isNotEmpty) 'Please click on the link to download your invoice:\n$invoice',
+  ]);
 }
 
 /// WhatsApp at the customer with that message written; staff press Send themselves. '' without a mobile number.

@@ -11,6 +11,7 @@ import '../pos/bill_math.dart' show byService, priceFor;
 import '../schedule_pickup/pickup_rules.dart';
 import 'garment_picture.dart';
 import 'store_catalogue.dart';
+import 'weight.dart';
 
 /// Bill a bulk pickup [booking] once its clothes are counted. True when it was saved. The server prices the catalogue
 /// items, and adds the pickup & delivery charge and the member discount.
@@ -26,7 +27,11 @@ class _BillSheet extends ConsumerStatefulWidget {
 
 class _BillSheetState extends ConsumerState<_BillSheet> {
   late final _lines = [
-    for (final i in asList(widget.booking['items'])) BillLine(itemId: i['itemId'] as String?, serviceId: i['itemId'] == null ? null : i['serviceId'] as String?, service: str(i['serviceName']), name: str(i['name']), price: toNum(i['price']), quantity: toInt(i['quantity'])),
+    for (final i in asList(widget.booking['items']))
+      BillLine(
+        itemId: i['itemId'] as String?, serviceId: i['itemId'] == null ? null : i['serviceId'] as String?, service: str(i['serviceName']), name: str(i['name']), //
+        price: toNum(i['kg']) > 0 && i['kgRate'] == null ? fromPaise(toPaise(toNum(i['price']) / toNum(i['kg']))) : toNum(i['kgRate'] ?? i['price']), quantity: toInt(i['quantity']), kg: toNum(i['kg']), edited: toNum(i['kg']) > 0,
+      ),
   ];
   bool _busy = false;
   String? _error;
@@ -38,6 +43,12 @@ class _BillSheetState extends ConsumerState<_BillSheet> {
     if (byService(i)) {
       service = await _chooseService(i);
       if (service == null || !mounted) return;
+    }
+    if (perKg(i)) {
+      final rate = service == null ? toNum(i['price']) : priceFor(i, service)!;
+      final w = await askWeight(context, name: str(i['name']), rate: rate);
+      if (w == null || !mounted) return;
+      return setState(() => _lines.add(BillLine(itemId: str(i['id']), serviceId: service?['id'] as String?, service: str(service?['name']), name: str(i['name']), price: w.rate, kg: w.kg, edited: toPaise(w.rate) != toPaise(rate))));
     }
     setState(() {
       final same = _lines.where((l) => l.itemId == i['id'] && (service == null || l.serviceId == service['id'])).firstOrNull;
@@ -64,7 +75,7 @@ class _BillSheetState extends ConsumerState<_BillSheet> {
             onTap: () => Navigator.pop(c, s),
             child: Row(children: [
               Expanded(child: Text(str(s['name']), style: c.text.bodyMedium?.copyWith(fontWeight: FontWeight.w700))),
-              Text(rupees(priceFor(i, s)), style: c.text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy)),
+              Text(priceText(i, priceFor(i, s)), style: c.text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy)),
             ]),
           ),
       ]);
@@ -153,10 +164,24 @@ class _BillSheetState extends ConsumerState<_BillSheet> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(l.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.text.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
-                  Text('${rupees(l.price)} each${l.itemId == null ? ' · custom' : (l.service.isEmpty ? '' : ' · ${l.service}')} · ${rupees(fromPaise(l.paise))}', style: context.text.bodySmall?.copyWith(color: AppColors.muted)),
+                  Text('${l.kg > 0 ? weightText(l.kg, l.price) : '${rupees(l.price)} each'}${l.itemId == null ? ' · custom' : (l.service.isEmpty ? '' : ' · ${l.service}')} · ${rupees(fromPaise(l.paise))}', style: context.text.bodySmall?.copyWith(color: AppColors.muted)),
                 ]),
               ),
-              Stepper2(value: l.quantity, min: 1, max: 1000, onChanged: (v) => setState(() => l.quantity = v)),
+              if (l.kg > 0)
+                TextButton(
+                  onPressed: () async {
+                    final w = await askWeight(context, name: l.name, rate: l.price, kg: l.kg, action: 'Done');
+                    if (w == null || !mounted) return;
+                    setState(() {
+                      l.edited = l.edited || toPaise(w.rate) != toPaise(l.price);
+                      l.price = w.rate;
+                      l.kg = w.kg;
+                    });
+                  },
+                  child: Text(kgText(l.kg)),
+                )
+              else
+                Stepper2(value: l.quantity, min: 1, max: 1000, onChanged: (v) => setState(() => l.quantity = v)),
               IconButton(tooltip: 'Remove ${l.name}', onPressed: () => setState(() => _lines.remove(l)), icon: const Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.red)),
             ]),
           Text("The pickup & delivery charge (below the store's free amount) and any member discount are added when you save.",

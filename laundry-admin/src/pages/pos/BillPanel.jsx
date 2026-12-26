@@ -5,11 +5,12 @@ import { TbAlertTriangle, TbHanger, TbNote, TbPencil, TbPlayerPause, TbPrinter, 
 import BillLine from './BillLine';
 import CustomerBox from './CustomerBox';
 import GarmentDialog, { AddSeveralDialog } from './GarmentDialog';
+import WeightDialog from './WeightDialog';
 import PaymentPicker from './PaymentPicker';
 import ReadyBy from './ReadyBy';
 import SavedPanel from './SavedPanel';
 import { heldText } from './HeldBills';
-import { MAX_GARMENTS, cleanAmount, discountLabel, gstLabel, money } from './billMath';
+import { MAX_GARMENTS, cleanAmount, discountLabel, gstLabel, kgText, money, paise, shortMoney } from './billMath';
 import { ConfirmDialog, FOCUS, INPUT, Kbd, countOf } from './billParts';
 import { isElsewhere } from './useBill';
 
@@ -139,6 +140,14 @@ const BillPanel = forwardRef(function BillPanel({
   }, []);
   const onPrice = useCallback((key, price) => latest.current.actions.setPrice(key, price), []);
   const find = (key) => latest.current.garments.find(g => g.key === key);
+  /** The price box; for clothes by weight (also an item that became one while the bill was on hold) the weight */
+  const itemsRef = useRef(itemById);
+  itemsRef.current = itemById;
+  const editPrice = useCallback((key) => {
+    const g = find(key);
+    if (g && (g.kg || itemsRef.current.get(g.itemId)?.perKg)) setDialog({ type: 'weight', key });
+    else setEditing(key);
+  }, []);
   const remove = useCallback((key) => {
     const g = find(key);
     if (!g) return;
@@ -161,7 +170,7 @@ const BillPanel = forwardRef(function BillPanel({
 
   useImperativeHandle(ref, () => ({
     focusCustomer: () => customerRef.current?.focus(),
-    editPrice: (key) => { if (find(key)) setEditing(key); },
+    editPrice: (key) => { if (find(key)) editPrice(key); },
     copy,
     remove,
     /** Is a price box holding something that isn't a price? Then the cursor goes there. */
@@ -186,6 +195,7 @@ const BillPanel = forwardRef(function BillPanel({
   const mixed = useMemo(() => new Set(garments.map(g => g.serviceId)).size > 1, [garments]);
   /** "Dry Cleaning · Blue · L · stain on collar"; the service only when it isn't the obvious one */
   const noteOf = (g) => [
+    g.kg > 0 && (g.kgRate === null ? kgText(g.kg) : `${kgText(g.kg)} × ${shortMoney(paise(g.kgRate))}`),
     (mixed || g.serviceId !== defaultService) && named(services.find(s => s.id === g.serviceId)?.name), tServer(g.color), g.size, g.remarks,
   ].filter(Boolean).join(' · ');
 
@@ -269,7 +279,7 @@ const BillPanel = forwardRef(function BillPanel({
                   services={services}
                   priceOf={priceFor}
                   onSelect={onSelect}
-                  onEdit={setEditing}
+                  onEdit={editPrice}
                   onPrice={onPrice}
                   onBadPrice={onBadPrice}
                   onCopy={copy}
@@ -358,6 +368,7 @@ const BillPanel = forwardRef(function BillPanel({
       </fieldset>
 
       {dialog?.type === 'details' && target && <GarmentDialog garment={target} focus={dialog.focus} onSave={(changes) => actions.updateGarment(target.key, changes)} onClose={closeDialog} />}
+      {dialog?.type === 'weight' && target && <WeightDialog name={target.name} kg={target.kg} rate={target.kgRate ?? target.price} onSave={(w) => actions.setWeight(target.key, w)} onClose={closeDialog} />}
       {dialog?.type === 'several' && target && (
         <AddSeveralDialog garment={target} room={MAX_GARMENTS - count} onAdd={(n) => { if (actions.copy(target.key, n)) onSay(`Added ${n} more ${named(target.name)}`); }} onClose={closeDialog} />
       )}

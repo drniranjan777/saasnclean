@@ -27,8 +27,17 @@ const { orderCardExtras, namedItems } = require('../services/order-card.service'
 const ledger = require('../services/payment-ledger.service');
 const { issueInvoice, invoiceBlocker, invoiceView } = require('../services/invoice.service');
 const { Invoice } = require('../models/billing.model');
+const { invoiceKey } = require('../services/print.service');
 const { toPaise } = require('../utils/money');
 const logger = require('../utils/logger');
+
+/** The invoice link to send to the customer, for the orders that have an invoice; only for the front desk */
+const invoiceLinks = async (req, bookings) => {
+  if (!FRONT.includes(req.user.role) || !bookings.length) return new Map();
+  const invoices = await Invoice.findAll({ where: { bookingId: bookings.map(b => b.id), status: 'issued' }, attributes: ['bookingId'], raw: true });
+  const has = new Set(invoices.map(i => i.bookingId));
+  return new Map(bookings.filter(b => has.has(b.id)).map(b => [b.id, `${baseUrl(req)}/api/v1/invoice/${encodeURIComponent(b.orderNumber)}-${invoiceKey(b.id)}`]));
+};
 
 /** Issue an order's invoice after its transaction commits; a failure is logged, never fails the order */
 const autoInvoice = async (booking) => {
@@ -446,7 +455,8 @@ const getBookings = async (req, res, next) => {
     let bookings = rows;
     if (isStaff(req.user)) {
       const [summaries, cards] = await Promise.all([failureSummaries(rows.map(b => b.id)), orderCardExtras(rows)]);
-      bookings = cards.map(b => ({ ...b, failedAttempts: 0, lastFailure: null, ...summaries.get(b.id) }));
+      const links = await invoiceLinks(req, rows);
+      bookings = cards.map(b => ({ ...b, failedAttempts: 0, lastFailure: null, ...summaries.get(b.id), invoiceUrl: links.get(b.id) || null }));
     }
 
     return sendSuccess(res, 200, 'Bookings fetched', {
@@ -486,7 +496,8 @@ const getBookingById = async (req, res, next) => {
     // When each step happened (status changes recorded by staff and the driver app)
     const timeline = await customerTimeline(booking.id);
     const invoice = await Invoice.findOne({ where: { bookingId: booking.id, status: 'issued' }, attributes: ['id', 'invoiceNumber', 'total', 'issuedAt'] });
-    return sendSuccess(res, 200, 'Booking fetched', { ...booking.toJSON(), items: await namedItems(booking.items), timeline, payment: ledger.paymentSummary(booking), invoice });
+    return sendSuccess(res, 200, 'Booking fetched', { ...booking.toJSON(), items: await namedItems(booking.items), timeline, payment: ledger.paymentSummary(booking), invoice,
+      ...(isStaff(req.user) && { invoiceUrl: (await invoiceLinks(req, [booking])).get(booking.id) || null }) });
   } catch (error) {
     next(error);
   }

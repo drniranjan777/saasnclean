@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../../core/utils/format.dart';
+import '../shared/weight.dart';
 
 // The counter bill's rules, without screens or requests: the same as the dashboard's billMath.js. Amounts are in whole
 // paise; the server's figures are the ones that count and these must show the same.
@@ -18,8 +19,11 @@ const garmentSizes = ['S', 'M', 'L', 'XL', 'XXL'];
 class Garment {
   const Garment({
     this.key = 0, this.itemId, required this.name, this.imageUrl, this.serviceId, required this.price, this.discount = 0, //
-    this.color = '', this.size = '', this.remarks = '', this.priceEdited = false, this.printedSeq,
+    this.color = '', this.size = '', this.remarks = '', this.priceEdited = false, this.printedSeq, this.kg = 0, this.kgRate,
   });
+
+  /// The same clothes at this weight: the price is worked out from the price of 1 kg
+  Garment weighed(double kg, double rate) => copyWith(kg: kg, kgRate: rate, price: fromPaise(weightPaise(kg, rate)));
   final int key;
   final String? itemId; // null: a custom garment
   final String name;
@@ -32,8 +36,10 @@ class Garment {
   final String remarks;
   final bool priceEdited; // set by hand: another service must not change it
   final int? printedSeq; // the number on its printed tag
+  final double kg; // 0: not billed by weight
+  final double? kgRate; // the price of 1 kg; [price] is for the whole weight
 
-  Garment copyWith({int? key, String? serviceId, double? price, double? discount, String? color, String? size, String? remarks, bool? priceEdited, int? Function()? printedSeq}) => Garment(
+  Garment copyWith({int? key, String? serviceId, double? price, double? discount, String? color, String? size, String? remarks, bool? priceEdited, double? kg, double? kgRate, int? Function()? printedSeq}) => Garment(
         key: key ?? this.key,
         itemId: itemId,
         name: name,
@@ -46,12 +52,14 @@ class Garment {
         remarks: remarks ?? this.remarks,
         priceEdited: priceEdited ?? this.priceEdited,
         printedSeq: printedSeq == null ? this.printedSeq : printedSeq(),
+        kg: kg ?? this.kg,
+        kgRate: kgRate ?? this.kgRate,
       );
 
   int get amount => math.max(0, toPaise(price) - toPaise(discount));
 
-  /// Garments that are alike share one row
-  String get kind => [itemId ?? '', name, serviceId ?? '', toPaise(price), toPaise(discount), color, size, remarks].join('\u0001');
+  /// Garments that are alike share one row; each weight has its own
+  String get kind => [itemId ?? '', name, serviceId ?? '', toPaise(price), toPaise(discount), color, size, remarks, if (kg > 0) key].join('\u0001');
 }
 
 class Draft {
@@ -186,6 +194,7 @@ Map<String, dynamic> draftBill(Bill b) {
           'color': _cut(g.color, 60),
           'size': _cut(g.size, 30),
           'remarks': _cut(g.remarks, 255),
+          if (g.kg > 0) ...{'kg': g.kg, 'kgRate': g.kgRate},
           if (g.priceEdited) 'priceEdited': true,
         },
     ],
@@ -222,6 +231,8 @@ Bill billFromDraft(Map<String, dynamic> d, {Map<String, String?> pictures = cons
           color: str(g['color']),
           size: str(g['size']),
           remarks: str(g['remarks']),
+          kg: toNum(g['kg']),
+          kgRate: g['kgRate'] == null ? null : toNum(g['kgRate']),
           priceEdited: g['priceEdited'] == true,
           printedSeq: printed.contains(toInt(g['seq'])) ? toInt(g['seq']) : null,
         ),
@@ -263,6 +274,7 @@ Map<String, dynamic> orderPayload(Bill b, Totals t) {
           'name': _cut(g.name, 120),
           'serviceId': ?g.serviceId,
           'price': g.price,
+          if (g.kg > 0) ...{'kg': g.kg, 'kgRate': g.kgRate},
           if (g.discount > 0) 'discount': g.discount,
           if (g.color.isNotEmpty) 'color': _cut(g.color, 60),
           if (g.size.isNotEmpty) 'size': _cut(g.size, 30),

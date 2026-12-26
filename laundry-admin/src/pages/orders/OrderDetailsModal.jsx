@@ -258,7 +258,7 @@ export default function OrderDetailsModal({
                       {item.itemNote && <p className="text-xs text-orange-500">⚠ {item.itemNote}</p>}
                     </div>
                     <div className="text-right">
-                      <span className="text-xs text-slate-500">×{linePieces(item)}</span>
+                      <span className="text-xs text-slate-500">{Number(item.kg) > 0 ? `${Number(item.kg)} kg` : `×${linePieces(item)}`}</span>
                       <span className="ml-2 font-medium">₹{item.lineTotal || item.line_total}</span>
                     </div>
                   </div>

@@ -88,7 +88,7 @@ export default function InvoicePrint({ order, gstSettings }) {
                   {item.name}{arabicName(item.name) && <> / <bdi>{arabicName(item.name)}</bdi></>}
                   {item.garmentColor && <span style={{ fontSize: '9px' }}> ({item.garmentColor})</span>}
                 </td>
-                <td style={{ textAlign: 'center', padding: '2px' }}>{item.quantity}</td>
+                <td style={{ textAlign: 'center', padding: '2px' }}>{Number(item.kg) > 0 ? `${Number(item.kg)} kg` : item.quantity}</td>
                 <td style={{ textAlign: 'right', padding: '2px 0', whiteSpace: 'nowrap' }}>₹{parseFloat(item.lineTotal || item.line_total || 0).toFixed(0)}</td>
               </tr>
             ))}

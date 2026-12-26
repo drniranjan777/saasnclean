@@ -9,6 +9,7 @@ import CataloguePanel from './pos/CataloguePanel';
 import HeldBills, { useHeldBills } from './pos/HeldBills';
 import ShortcutsDialog from './pos/ShortcutsDialog';
 import TagLookupDialog from './pos/TagLookupDialog';
+import WeightDialog from './pos/WeightDialog';
 import { money, tagText } from './pos/billMath';
 import { FOCUS, countOf, METHODS } from './pos/billParts';
 import { isElsewhere, useBill } from './pos/useBill';
@@ -73,7 +74,7 @@ function Counter({ storeId }) {
   const { actions } = bill;
   const held = useHeldBills(storeId, isElsewhere(bill.notice) ? null : bill.draft.id);
 
-  const [dialog, setDialog] = useState(null); // 'shortcuts' | 'held' | { tag }
+  const [dialog, setDialog] = useState(null); // 'shortcuts' | 'held' | { tag } | { weigh, serviceId, price }
   const [paperSize, setPaperSize] = useState(''); // '' = the store's own; kept from bill to bill
   const [labelSize, setLabelSize] = useState('');
   const [said, setSaid] = useState({ n: 0, text: '' });
@@ -101,6 +102,7 @@ function Counter({ storeId }) {
       return;
     }
     if (price === null) { toast.error(`${named(item.name)} is not offered for ${named(service?.name) || 'this service'}`); return; }
+    if (item.perKg) { setDialog({ weigh: item, serviceId, price }); return; }
     actions.add(item, serviceId, price);
   };
   const countOnBill = (itemId) => bill.garments.filter(g => g.itemId === itemId && g.serviceId === serviceId).length;
@@ -263,6 +265,7 @@ function Counter({ storeId }) {
 
       {dialog === 'shortcuts' && <ShortcutsDialog onClose={closeDialog} />}
       {dialog === 'held' && <HeldBills list={held} currentCount={isElsewhere(bill.notice) ? 0 : count} onResume={actions.resume} onClose={closeDialog} />}
+      {dialog?.weigh && <WeightDialog adding name={dialog.weigh.name} rate={dialog.price} onSave={(w) => { if (actions.addWeighed(dialog.weigh, dialog.serviceId, w, dialog.price)) say(`Added ${named(dialog.weigh.name)}`); }} onClose={closeDialog} />}
       {dialog?.tag && <TagLookupDialog tag={dialog.tag} bills={held.bills} onScan={(text) => onScanTag(tagFromScan(text, config || {}) || text.toUpperCase())} onOpenHeld={() => setDialog('held')} onClose={closeDialog} />}
     </div>
   );

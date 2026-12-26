@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
+import '../shared/weight.dart';
 
 /// The rules behind Schedule Pickup's screens, without any widgets.
 
@@ -87,17 +88,19 @@ bool canAssign(Map<String, dynamic> b) => const ['pending', 'confirmed', 'pickup
 
 /// One counted line of a bill: from the catalogue ([itemId]), or a custom one with its own price.
 class BillLine {
-  BillLine({this.itemId, this.serviceId, this.service = '', required this.name, required this.price, this.quantity = 1});
+  BillLine({this.itemId, this.serviceId, this.service = '', required this.name, required this.price, this.quantity = 1, this.kg = 0, this.edited = false});
   final String? itemId;
   final String? serviceId; // the item is priced by it
   final String service; // its name
   final String name;
-  final double price;
+  double price; // of 1 kg when it has a weight
   int quantity;
+  double kg; // 0: counted, not weighed
+  bool edited; // the price of 1 kg was typed
 
-  int get paise => toPaise(price) * quantity;
+  int get paise => kg > 0 ? weightPaise(kg, price) : toPaise(price) * quantity;
   // The server prices catalogue items itself
-  Map<String, dynamic> get json => itemId != null ? {'itemId': itemId, 'serviceId': ?serviceId, 'quantity': quantity} : {'name': name, 'price': price, 'quantity': quantity};
+  Map<String, dynamic> get json => itemId != null ? {'itemId': itemId, 'serviceId': ?serviceId, 'quantity': quantity, if (kg > 0) 'kg': kg, if (edited) 'price': price} : {'name': name, 'price': price, 'quantity': quantity};
 }
 
 // ---- Activity log ----

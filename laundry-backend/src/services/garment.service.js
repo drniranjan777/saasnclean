@@ -11,6 +11,7 @@ const { getEffectiveSettings } = require('./invoice-settings.service');
 const { syncBookingPayment } = require('./payment-ledger.service');
 const { syncInvoiceAfterPricing } = require('./invoice.service');
 const { toPaise, fromPaise, isAmount, gstOn, roundToRupee } = require('../utils/money');
+const { byWeight } = require('../utils/weight');
 
 const GARMENT_STATUSES = ['received', 'washing', 'dry_cleaning', 'ironing', 'quality_check', 'packed', 'ready', 'delivered'];
 const MAX_PRICE = 100000;
@@ -91,6 +92,16 @@ const assertPriceSet = async (pairs, transaction) => {
   const service = await Service.findByPk(missing.serviceId, { attributes: ['name'], transaction });
   if (byPair.get(`${missing.serviceId}|${missing.itemId}`)?.isAvailable === false) throw garmentError(422, `${byId.get(missing.itemId).name} is not offered for ${service?.name || 'this service'}`);
   throw garmentError(422, `The price of ${byId.get(missing.itemId).name} for ${service?.name || 'this service'} is not set yet`);
+};
+
+/** What an item costs for this weight; without a weight, its price as it is */
+const weightPrice = (price, kg) => (price === null || price === undefined || !kg ? price : byWeight({ kg, kgRate: price }, '', (m) => garmentError(422, m), Infinity).price);
+
+/** Refuses items priced per kg that have no weight: the price of 1 kg would be billed for all of it. list: [{ itemId, kg }] */
+const assertWeighed = async (list, transaction) => {
+  const itemIds = [...new Set(list.filter(g => g.itemId && !g.kg).map(g => g.itemId))];
+  const item = itemIds.length ? await Item.findOne({ where: { id: itemIds, perKg: true }, attributes: ['name'], transaction }) : null;
+  if (item) throw garmentError(422, `Enter the weight of ${item.name}: its price is per kg`);
 };
 
 const lineTotalPaise = (price, discount, extra) => toPaise(price) - toPaise(discount) + toPaise(extra);
@@ -185,6 +196,8 @@ const createGarments = async (booking, specs, actorId, transaction, { clonedFrom
       name: text(spec.name, 120) || 'Garment',
       defaultPrice: spec.defaultPrice ?? null,
       ...prices,
+      kg: spec.kg ?? null,
+      kgRate: spec.kgRate ?? null,
       ...attrFields(spec),
       status: 'received',
       clonedFromId: spec.clonedFromId || clonedFromId,
@@ -231,7 +244,9 @@ const addGarments = async (booking, input, actorId, transaction) => {
   const def = await defaultPrice({ itemId, serviceId, locationId: booking.locationId }, transaction);
   const price = input.price !== undefined && input.price !== '' && input.price !== null ? input.price : def;
   if (price === null || price === undefined) throw garmentError(422, 'Enter a price for this garment');
-  const specs = Array.from({ length: quantity }, () => ({ ...input, itemId, serviceId, name, price, defaultPrice: def }));
+  const weighed = byWeight({ kg: input.kg, kgRate: input.kgRate ?? price }, name, (m) => garmentError(422, m), MAX_PRICE);
+  await assertWeighed([{ itemId, kg: weighed?.kg }], transaction);
+  const specs = Array.from({ length: quantity }, () => ({ ...input, itemId, serviceId, name, price, kg: null, kgRate: null, ...weighed, defaultPrice: weightPrice(def, weighed?.kg) }));
   const created = await createGarments(booking, specs, actorId, transaction);
   await markPricingOpen(booking, transaction);
   return created;
@@ -256,6 +271,7 @@ const expandItems = async (booking, { bookingItemId = null } = {}, actorId, tran
   for (const c of counts) done.set(c.bookingItemId, (done.get(c.bookingItemId) || 0) + 1);
 
   const defaultService = await resolveService(null, transaction);
+  const perKg = new Set((await Item.findAll({ where: { id: items.map(i => i.itemId).filter(Boolean), perKg: true }, attributes: ['id'], transaction })).map(i => i.id));
   const specs = [];
   let repriced = false;
   for (const item of items) {
@@ -267,13 +283,14 @@ const expandItems = async (booking, { bookingItemId = null } = {}, actorId, tran
     const def = await defaultPrice({ itemId: item.itemId, serviceId, locationId: booking.locationId }, transaction);
     if (!(item.quantity > 0) || !(toPaise(price) > 0)) {
       await assertPriceSet([{ itemId: item.itemId, serviceId }], transaction);
-      price = def ?? price ?? 0;
+      // Counted, not weighed yet: 0 until its weight is entered (finalizePricing asks for it)
+      price = perKg.has(item.itemId) ? 0 : def ?? price ?? 0;
       repriced = true;
     }
     if (pieces !== item.quantity) repriced = true;
     for (let i = 0; i < missing; i += 1) {
       specs.push({
-        bookingItemId: item.id, itemId: item.itemId, serviceId, name: item.name, price, defaultPrice: def,
+        bookingItemId: item.id, itemId: item.itemId, serviceId, name: item.name, price, defaultPrice: weightPrice(def, item.kg), kg: item.kg, kgRate: item.kgRate,
         color: item.garmentColor || item.color, size: item.size, condition: item.receiveCondition, remarks: item.itemNote,
       });
     }
@@ -295,7 +312,7 @@ const cloneGarment = async (garment, booking, { mode = 'clone', count = 1 }, act
   if (!Number.isInteger(n) || n < 1 || n > 50) throw garmentError(422, 'Copies must be from 1 to 50');
   const base = {
     itemId: garment.itemId, serviceId: garment.serviceId, name: garment.name, bookingItemId: null,
-    price: garment.price, discount: garment.discount, extraCharges: garment.extraCharges, defaultPrice: garment.defaultPrice,
+    price: garment.price, discount: garment.discount, extraCharges: garment.extraCharges, defaultPrice: garment.defaultPrice, kg: garment.kg, kgRate: garment.kgRate,
     description: garment.description, clonedFromId: garment.id, eventNote: `${mode === 'clone' ? 'Cloned' : 'Duplicated'} from ${garment.tagNumber}`,
   };
   const spec = mode === 'clone'
@@ -315,6 +332,14 @@ const updateGarment = async (garment, booking, input, actorId, transaction) => {
     if (!name) throw garmentError(422, 'Enter the garment name');
     changes.name = name;
   }
+  // A weight, or another price per kg, sets the price; a price set by hand on weighed clothes keeps only the weight
+  const kg = input.kg ?? garment.kg;
+  const weighed = input.kg !== undefined || (input.kgRate !== undefined && kg)
+    ? byWeight({ kg, kgRate: input.kgRate ?? garment.kgRate }, garment.name, (m) => garmentError(422, m), MAX_PRICE) : null;
+  if (weighed) {
+    input = { ...input, price: weighed.price };
+    Object.assign(changes, { kg: weighed.kg, kgRate: weighed.kgRate });
+  } else if (input.price !== undefined && garment.kg && toPaise(input.price) !== toPaise(garment.price)) changes.kgRate = null;
   const touchesPrice = ['price', 'discount', 'extraCharges', 'serviceId'].some(k => input[k] !== undefined);
   if (touchesPrice) {
     assertPricingOpen(booking);
@@ -414,6 +439,7 @@ const finalizePricing = async (booking, { orderDiscount } = {}, actorId, transac
   if (booking.verificationStatus === 'discrepancy') throw garmentError(409, 'The pieces received differ from the pickup. A manager or admin must approve the difference before pricing is finalized.');
   const garments = await BookingGarment.findAll({ where: { bookingId: booking.id }, order: [['sequence', 'ASC']], transaction });
   if (!garments.length) throw garmentError(422, 'Add the garments before finalizing the price');
+  await assertWeighed(garments.filter(g => !(toPaise(g.price) > 0)), transaction);
   const missing = await unexpandedLines(booking, transaction);
   if (missing.length) throw garmentError(422, `Some pieces aren't listed yet: ${missing.map(m => `${m.name} (${m.missing})`).join(', ')}. Use "Split into garments" first.`);
 
@@ -467,6 +493,7 @@ const recordTagPrint = async (garments, actorId, reason, transaction) => {
 };
 
 module.exports = {
+  assertWeighed, weightPrice,
   GARMENT_STATUSES, garmentError, tagNumberFor, defaultPrice, assertPriceSet, defaultPriceLookup, lockBooking, assertOpen, assertPricingOpen,
   createGarments, addGarments, expandItems, cloneGarment, updateGarment, removeGarment, setGarmentStatus,
   computeTotals, finalizePricing, reopenPricing, recordTagPrint, unexpandedLines, resolveService, priceFields,

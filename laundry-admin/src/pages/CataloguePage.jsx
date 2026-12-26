@@ -11,7 +11,7 @@ import { clothIcon, iconKeyForName, itemIcon } from '../components/clothIcons';
 
 const EMPTY_FORM = {
   categoryId: '', subCategoryId: '', name: '', nameAr: '', brand: '', price: '', originalPrice: '',
-  discountPercent: '', colors: '', sizes: '', icon: '', imageUrl: '', isAddOn: false, isLimitedOffer: false,
+  discountPercent: '', colors: '', sizes: '', icon: '', imageUrl: '', isAddOn: false, isLimitedOffer: false, perKg: false,
 };
 
 export default function CataloguePage() {
@@ -118,6 +118,7 @@ export default function CataloguePage() {
         imageUrl: form.imageUrl || null,
         isAddOn: form.isAddOn,
         isLimitedOffer: form.isLimitedOffer,
+        perKg: Boolean(form.perKg),
       };
       if (editId) {
         await api.put(`/admin/items/${editId}`, payload);
@@ -141,7 +142,7 @@ export default function CataloguePage() {
       sizes: item.sizes ? item.sizes.join(', ') : '',
       icon: item.icon || '',
       imageUrl: item.imageUrl || '',
-      isAddOn: item.isAddOn || false, isLimitedOffer: item.isLimitedOffer || false,
+      isAddOn: item.isAddOn || false, isLimitedOffer: item.isLimitedOffer || false, perKg: item.perKg === true,
     });
     setEditId(item.id);
     setShowForm(true);
@@ -179,7 +180,7 @@ export default function CataloguePage() {
             <input placeholder="Item Name *" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="px-3 py-2 border rounded-lg text-sm" />
             {country.arabic && <input dir="rtl" placeholder="Name in Arabic" aria-label="Name in Arabic" value={form.nameAr} onChange={(e) => setForm({ ...form, nameAr: e.target.value })} className="px-3 py-2 border rounded-lg text-sm" />}
             <input placeholder="Brand (optional)" value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} className="px-3 py-2 border rounded-lg text-sm" />
-            {form.servicePricesOnly ? <p className="px-3 py-2 text-sm text-gray-500">Its prices are set in <Link to="/services" className="text-primary font-semibold hover:underline">Services</Link></p> : <input placeholder="Price (₹) *" type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className="px-3 py-2 border rounded-lg text-sm" />}
+            {form.servicePricesOnly ? <p className="px-3 py-2 text-sm text-gray-500">Its prices are set in <Link to="/services" className="text-primary font-semibold hover:underline">Services</Link></p> : <input placeholder={form.perKg ? 'Price per kg (₹) *' : 'Price (₹) *'} type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className="px-3 py-2 border rounded-lg text-sm" />}
             <input placeholder="Original Price (₹)" type="number" value={form.originalPrice} onChange={(e) => setForm({ ...form, originalPrice: e.target.value })} className="px-3 py-2 border rounded-lg text-sm" />
             <input placeholder="Discount %" type="number" value={form.discountPercent} onChange={(e) => setForm({ ...form, discountPercent: e.target.value })} className="px-3 py-2 border rounded-lg text-sm" />
             <input placeholder="Colors (comma separated)" value={form.colors} onChange={(e) => setForm({ ...form, colors: e.target.value })} className="px-3 py-2 border rounded-lg text-sm" />
@@ -188,6 +189,10 @@ export default function CataloguePage() {
               <input type="checkbox" checked={Boolean(form.servicePricesOnly)} onChange={(e) => setForm({ ...form, servicePricesOnly: e.target.checked })} className="rounded" />
               <span className="text-sm">A price for each service</span>
             </label>}
+            <label className="flex items-start gap-2 px-3 py-2">
+              <input type="checkbox" checked={form.perKg} onChange={(e) => setForm({ ...form, perKg: e.target.checked })} className="rounded mt-0.5" />
+              <span className="text-sm">Price is per kg<span className="block text-xs text-gray-500">The bill asks for the weight, like 1.2 or 2.5 kg. Customers don't see it in their app.</span></span>
+            </label>
             <label className="flex items-center gap-2 px-3 py-2">
               <input type="checkbox" checked={form.isAddOn} onChange={(e) => setForm({ ...form, isAddOn: e.target.checked })} className="rounded" />
               <span className="text-sm">Add-On</span>
@@ -264,6 +269,7 @@ export default function CataloguePage() {
                     <td className="px-4 py-3 hidden md:table-cell text-gray-500">{item.brand || '—'}</td>
                     <td className="px-4 py-3">
                       {item.servicePricesOnly ? <span className="text-xs text-gray-500">By service</span> : <span className="font-medium">₹{item.price}</span>}
+                      {item.perKg && <span className="text-xs text-gray-500"> per kg</span>}
                       {item.originalPrice && <span className="ml-1 line-through text-gray-400 text-xs">₹{item.originalPrice}</span>}
                     </td>
                     <td className="px-4 py-3 hidden md:table-cell">
