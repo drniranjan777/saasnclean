@@ -3558,7 +3558,7 @@ The price of {0} for {1} is not set yet. Please ask the owner to set it.	لم ي
 Choose a service for {0}: its price depends on it	اختر خدمة لـ {0}: سعره يعتمد عليها
 Item pictures	صور الأصناف
 Name in Arabic	الاسم بالعربية
-An item can't be billed until its price is set. A new price is for new invoices only.	لا يمكن إضافة الصنف إلى الفاتورة قبل تحديد سعره. السعر الجديد للفواتير الجديدة فقط.
+An item can't be billed until its price is set. A new price is for new invoices only. To offer an item with this service, enter its price.	لا يمكن إضافة الصنف إلى الفاتورة قبل تحديد سعره. السعر الجديد للفواتير الجديدة فقط. لإتاحة صنف بهذه الخدمة، أدخل سعره.
 Its prices are set in	تُحدد أسعاره في
 All services	كل الخدمات
 By service and item	حسب الخدمة والصنف

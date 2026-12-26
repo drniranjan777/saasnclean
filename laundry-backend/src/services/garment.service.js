@@ -35,7 +35,7 @@ const defaultPrice = async ({ itemId, serviceId, locationId }, transaction) => {
   if (!itemId) return null;
   if (serviceId) {
     const sp = await ServiceItemPrice.findOne({ where: { serviceId, itemId }, transaction });
-    if (sp) return sp.isAvailable && sp.priceSet ? Number(sp.price) : null;
+    if (sp) return sp.isAvailable && sp.price !== null ? Number(sp.price) : null;
   }
   const item = await Item.findByPk(itemId, { transaction });
   if (!item) return null;
@@ -61,14 +61,14 @@ const defaultPriceLookup = async ({ itemIds, serviceIds, locationId }, transacti
       const item = byId.get(itemId);
       if (!item) return null;
       const own = byService.get(`${serviceId}|${itemId}`);
-      if (own) return own.isAvailable && own.priceSet ? Number(own.price) : null;
+      if (own) return own.isAvailable && own.price !== null ? Number(own.price) : null;
       return priceAt(item, overrides.get(itemId));
     },
   };
 };
 
 /**
- * Refuses items whose price for their service isn't set yet: they can't be billed, whatever price is sent with them.
+ * Refuses items whose price for their service isn't set yet, or that are priced by the service and not offered with it: they can't be billed, whatever price is sent with them.
  * pairs: [{ itemId, serviceId }]; custom items (no itemId) and items that are gone always pass.
  */
 const assertPriceSet = async (pairs, transaction) => {
@@ -82,11 +82,14 @@ const assertPriceSet = async (pairs, transaction) => {
   const byPair = new Map(rows.map(r => [`${r.serviceId}|${r.itemId}`, r]));
   const missing = pairs.find(({ itemId, serviceId }) => {
     const row = byPair.get(`${serviceId}|${itemId}`);
-    return byId.has(itemId) && (row ? !row.priceSet : byId.get(itemId).servicePricesOnly);
+    if (!byId.has(itemId)) return false;
+    const { servicePricesOnly } = byId.get(itemId);
+    return row ? row.price === null || (servicePricesOnly && !row.isAvailable) : servicePricesOnly;
   });
   if (!missing) return;
   if (!missing.serviceId) throw garmentError(422, `Choose a service for ${byId.get(missing.itemId).name}: its price depends on it`);
   const service = await Service.findByPk(missing.serviceId, { attributes: ['name'], transaction });
+  if (byPair.get(`${missing.serviceId}|${missing.itemId}`)?.isAvailable === false) throw garmentError(422, `${byId.get(missing.itemId).name} is not offered for ${service?.name || 'this service'}`);
   throw garmentError(422, `The price of ${byId.get(missing.itemId).name} for ${service?.name || 'this service'} is not set yet`);
 };
 

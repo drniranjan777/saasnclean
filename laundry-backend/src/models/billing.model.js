@@ -23,9 +23,8 @@ const ServiceItemPrice = sequelize.define('ServiceItemPrice', {
   id,
   serviceId: uuid('service_id', false),
   itemId: uuid('item_id', false),
-  price: { type: DataTypes.DECIMAL(10, 2), allowNull: false },
+  price: { type: DataTypes.DECIMAL(10, 2), allowNull: true }, // null: not set yet, so it can't be billed
   isAvailable: { type: DataTypes.BOOLEAN, defaultValue: true, field: 'is_available' },
-  priceSet: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true, field: 'price_set' }, // false: still waiting for the owner's price
 }, { tableName: 'service_item_prices' });
 
 // One physical garment of an order, with its own price and tag

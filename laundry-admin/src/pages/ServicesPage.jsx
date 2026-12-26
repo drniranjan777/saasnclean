@@ -110,7 +110,7 @@ export default function ServicesPage() {
             <div className="p-5 border-b">
               <h3 className="font-semibold text-gray-800">{named(pricing.service.name)}: prices</h3>
               {pricing.items.some(i => !i.servicePricesOnly) && <p className="text-xs text-gray-500">Leave a price blank to use the store or catalogue price. Untick items this service doesn't offer.</p>}
-              {pricing.items.some(i => i.servicePricesOnly) && <p className="text-xs text-gray-500">An item can't be billed until its price is set. A new price is for new invoices only.</p>}
+              {pricing.items.some(i => i.servicePricesOnly) && <p className="text-xs text-gray-500">An item can't be billed until its price is set. A new price is for new invoices only. To offer an item with this service, enter its price.</p>}
               <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter items" className="mt-2 w-full border rounded-lg px-3 py-1.5 text-sm" />
             </div>
             <div className="overflow-y-auto divide-y">
@@ -120,10 +120,10 @@ export default function ServicesPage() {
                   {i.servicePricesOnly ? (
                     <>
                       {i.imageUrl && <img src={mediaUrl(i.imageUrl)} alt="" className="w-9 h-9 object-contain" />}
-                      <span className="flex-1">{named(i.name)}{i.isAvailable && i.edit === '' && <span className="ml-2 text-[11px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">Price not set</span>}</span>
+                      <span className="flex-1">{named(i.name)}{i.isAvailable && i.edit === '' && <span className="ml-2 text-[11px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">Price not set</span>}{!i.isAvailable && <span className="ml-2 text-[11px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-500">Not offered</span>}</span>
                     </>
                   ) : <span className="flex-1">{named(i.name)}<span className="text-xs text-gray-400"> · {i.category || ''} · catalogue {rupee(i.basePrice)}</span></span>}
-                  <input type="number" min="0" step="0.01" value={i.edit} placeholder={i.servicePricesOnly ? '—' : String(i.basePrice)} aria-label={`Price of ${named(i.name)}`} onChange={(e) => setPricing(p => ({ ...p, items: p.items.map(x => x.itemId === i.itemId ? { ...x, edit: e.target.value } : x) }))} className="w-28 border rounded px-2 py-1 text-right" />
+                  <input type="number" min="0" step="0.01" value={i.edit} placeholder={i.servicePricesOnly ? '—' : String(i.basePrice)} aria-label={`Price of ${named(i.name)}`} onChange={(e) => setPricing(p => ({ ...p, items: p.items.map(x => x.itemId === i.itemId ? { ...x, edit: e.target.value, ...(x.servicePricesOnly && e.target.value !== '' && { isAvailable: true }) } : x) }))} className="w-28 border rounded px-2 py-1 text-right" />
                 </div>
               ))}
             </div>

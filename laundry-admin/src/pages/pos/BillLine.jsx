@@ -83,7 +83,7 @@ function LineMenu({ garment, services, priceOf, onPick }) {
                   <button key={s.id} type="button" role="menuitemradio" aria-checked={current} tabIndex={-1} disabled={!offered} onClick={() => pick('service', s.id)} className={row()}>
                     <TbCheck className={`w-[18px] h-[18px] flex-shrink-0 text-primary ${current ? '' : 'invisible'}`} aria-hidden="true" />
                     <span className="flex-1 truncate">{named(s.name)}</span>
-                    <span className="text-xs text-slate-600 tabular-nums">{!offered ? 'Not offered' : price !== null && !garment.priceEdited ? shortMoney(paise(price)) : ''}</span>
+                    <span className="text-xs text-slate-600 tabular-nums">{!offered ? (s.prices?.[garment.itemId]?.notSet ? 'Price not set' : 'Not offered') : price !== null && !garment.priceEdited ? shortMoney(paise(price)) : ''}</span>
                   </button>
                 );
               })}

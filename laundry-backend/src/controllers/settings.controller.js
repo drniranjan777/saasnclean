@@ -36,16 +36,16 @@ const fail = (res, code, message) => sendError(res, code, message);
 const listServices = async (req, res, next) => {
   try {
     const services = await Service.findAll({ order: [['sortOrder', 'ASC'], ['name', 'ASC']] });
-    const counts = await ServiceItemPrice.findAll({ attributes: ['serviceId', [sequelize.fn('COUNT', sequelize.col('id')), 'count']], group: ['serviceId'], raw: true });
+    const counts = await ServiceItemPrice.findAll({ attributes: ['serviceId', [sequelize.fn('COUNT', sequelize.col('price')), 'count']], group: ['serviceId'], raw: true });
     const byId = new Map(counts.map(c => [c.serviceId, Number(c.count)]));
-    const [items, set] = await Promise.all([
+    const [items, settled] = await Promise.all([
       Item.findAll({ where: { isActive: true, servicePricesOnly: true }, attributes: ['id'], raw: true }),
-      ServiceItemPrice.findAll({ where: { priceSet: true }, attributes: ['serviceId', 'itemId'], raw: true }),
+      ServiceItemPrice.findAll({ where: { [Op.or]: [{ price: { [Op.ne]: null } }, { isAvailable: false }] }, attributes: ['serviceId', 'itemId'], raw: true }),
     ]);
-    const has = new Set(set.map(p => `${p.serviceId}|${p.itemId}`));
+    const has = new Set(settled.map(p => `${p.serviceId}|${p.itemId}`));
     return sendSuccess(res, 200, 'Services fetched', services.map((s) => {
       const notSet = s.isActive ? items.filter(i => !has.has(`${s.id}|${i.id}`)).length : 0;
-      return { ...s.toJSON(), pricedItems: Math.max(0, (byId.get(s.id) || 0) - notSet), notSet };
+      return { ...s.toJSON(), pricedItems: byId.get(s.id) || 0, notSet };
     }));
   } catch (error) {
     next(error);
@@ -161,7 +161,7 @@ const getServicePrices = async (req, res, next) => {
       items: items.map(i => ({
         itemId: i.id, name: i.name, nameAr: i.nameAr, imageUrl: i.imageUrl, category: i.category?.name || null, basePrice: Number(i.price),
         servicePricesOnly: i.servicePricesOnly,
-        price: byItem.get(i.id)?.priceSet ? Number(byItem.get(i.id).price) : null, isAvailable: byItem.has(i.id) ? byItem.get(i.id).isAvailable : true,
+        price: (byItem.get(i.id)?.price ?? null) === null ? null : Number(byItem.get(i.id).price), isAvailable: byItem.has(i.id) ? byItem.get(i.id).isAvailable : true,
       })),
     });
   } catch (error) {
@@ -192,10 +192,11 @@ const updateServicePrices = async (req, res, next) => {
         saved += await ServiceItemPrice.destroy({ where: { serviceId: service.id, itemId: r.itemId }, transaction: t });
         continue;
       }
-      const [row] = await ServiceItemPrice.findOrCreate({ where: { serviceId: service.id, itemId: r.itemId }, defaults: { price: hasPrice ? fromPaise(toPaise(r.price)) : item.price }, transaction: t });
-      // Emptied, for an item without a price of its own: not set again, so it can't be billed
-      const emptied = !hasPrice && item.servicePricesOnly;
-      await row.update({ price: hasPrice ? fromPaise(toPaise(r.price)) : emptied ? 0 : row.price, isAvailable: available, priceSet: !emptied }, { transaction: t });
+      const [row] = await ServiceItemPrice.findOrCreate({ where: { serviceId: service.id, itemId: r.itemId }, defaults: { price: hasPrice ? fromPaise(toPaise(r.price)) : item.servicePricesOnly ? null : item.price }, transaction: t });
+      await row.update({
+        // Emptied, for an item without a price of its own: not set again, so it can't be billed
+        price: hasPrice ? fromPaise(toPaise(r.price)) : item.servicePricesOnly ? null : row.price, isAvailable: available,
+      }, { transaction: t });
       saved += 1;
     }
     await audit(req, { action: 'service.prices', entity: 'service', entityId: service.id, after: { rows: rows.length } }, t);

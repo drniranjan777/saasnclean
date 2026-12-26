@@ -20,10 +20,10 @@ const counterConfig = async (locationId) => {
     Service.findAll({ where: { isActive: true }, attributes: ['id', 'name', 'nameAr', 'code', 'icon', 'isDefault'], order: [['sortOrder', 'ASC'], ['name', 'ASC']] }),
   ]);
   const rows = services.length
-    ? await ServiceItemPrice.findAll({ where: { serviceId: services.map(s => s.id) }, attributes: ['serviceId', 'itemId', 'price', 'isAvailable', 'priceSet'], raw: true })
+    ? await ServiceItemPrice.findAll({ where: { serviceId: services.map(s => s.id) }, attributes: ['serviceId', 'itemId', 'price', 'isAvailable'], raw: true })
     : [];
   const prices = new Map(services.map(s => [s.id, {}]));
-  for (const r of rows) prices.get(r.serviceId)[r.itemId] = { price: Number(r.price), isAvailable: r.isAvailable && r.priceSet, ...(r.isAvailable && !r.priceSet && { notSet: true }) }; // an app that doesn't know notSet doesn't offer it
+  for (const r of rows) prices.get(r.serviceId)[r.itemId] = { price: Number(r.price), isAvailable: r.isAvailable && r.price !== null, ...(r.isAvailable && r.price === null && { notSet: true }) }; // an app that doesn't know notSet doesn't offer it
   const { brand, format, labelSize } = settings.tag;
   return {
     location: { id: location.id, name: location.name, code: location.code },
