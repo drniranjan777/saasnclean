@@ -189,7 +189,7 @@ Each phase ends with a build that can be installed on a phone and demoed. The ti
 - Offers / promo codes list.
 - **Done when:** wallet top-up and subscription purchase work in Razorpay test mode.
 
-### Phase 6: Profile, reviews, help & content (≈ 1 week) — help & content done; profile edit, reviews and delete account open
+### Phase 6: Profile, reviews, help & content (≈ 1 week) — help & content and delete account done; profile edit and reviews open
 - **Profile:** edit name and email (`PUT /profile`). A profile photo would need an upload endpoint, which the backend doesn't have yet, so it's left out of v1.
 - **Reviews:** rate items after delivery (`POST /reviews`) and list my reviews.
 - **Help:**
@@ -222,7 +222,7 @@ These are changes in `laundry-backend`. The rest of the API the app needs alread
 | B4 | ✅ **Done (2026-10-18). Customer-only login on `/auth`.** A staff number (driver, branch manager or admin) now gets a 403 *"This number belongs to a staff account and can't be used in the customer app."* on send-otp and verify-otp, and no OTP is sent. New numbers are still registered as customers. | Phase 1 |
 | B5 | ✅ **Done (2026-10-18).** `GET /bookings/:id` returns a `timeline`, oldest first, built from `booking_events`: statuses reached and failed attempts with their reason, without internal notes. It also returns the pickup `address` and the store phone. The order's own creation time is its "confirmed" step. | Phase 4 |
 | B6 | **Customer invoice** (PDF or HTML link) for delivered orders | Phase 4 |
-| B7 | **Delete account** endpoint (anonymise the user, keep orders for accounting) | Phase 6 |
+| B7 | ✅ **Done (2026-12-26). Delete account.** `GET /profile/deletion` (what is in the way), `POST /profile/deletion/otp`, `DELETE /profile` with the code. Refused (409) while an order is open or unpaid, or the wallet has money. Removes the customer's details and keeps orders, payments and issued invoices. The owner has the same in the panel: `DELETE /admin/users/:id`. | Phase 6 |
 | B8 | ✅ **Fixed (2026-10-18).** `/location/save` no longer writes addresses. It returns `isServiceable`, `location` and the default `addressId`. Original issue: **`POST /location/save` was broken.** <ul><li>For a customer with no default address it creates an address without the required `fullName`, so it fails.</li><li>For a customer who has one, it overwrites the pincode of their real default address.</li></ul>Fix it (or drop it); the app doesn't call it today. | Before Phase 3 |
 | B10 | ✅ **Done (2026-10-18).** `GET /cart` and `GET /cart/favorites` accept `?locationId=`, so a new customer with no address yet sees their store's prices in the cart, the same as in the catalogue. Cart and favourite items now include `icon` and `categoryId`, and favourites are priced for the store (with `isAvailable`). | Phase 2 |
 | B11 | ✅ **Done (2026-10-19).** `POST /bookings/:id/pay` starts a new Razorpay order for the order's total (card / UPI, unpaid, not cancelled); the app shows **Pay ₹X now** on the order and verifies with `verify-payment`. Original issue: **Retry payment for an unpaid online order.** If Razorpay fails or is cancelled after confirm, the booking stays `pending` / unpaid, and there's no endpoint to create a new Razorpay order for it. Add `POST /bookings/:id/pay` (new Razorpay order for the same total), or let the customer switch to COD. | Before launch |

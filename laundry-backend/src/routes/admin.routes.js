@@ -193,6 +193,7 @@ router.patch('/bookings/:id/location', locationAdmin.moveBooking);
 // Users
 router.get('/users/:id', adminController.getUserDetail);
 router.patch('/users/:id/block', adminController.toggleBlockUser);
+router.delete('/users/:id', adminController.deleteCustomer);
 router.get('/drivers', adminController.getAllDrivers);
 router.post('/assign-driver', adminController.assignDriver);
 

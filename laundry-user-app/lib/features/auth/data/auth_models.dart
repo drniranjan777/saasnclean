@@ -1,3 +1,5 @@
+import '../../../core/utils/format.dart';
+
 class AppUser {
   const AppUser({
     required this.id,
@@ -51,5 +53,33 @@ class OtpRequest {
         phone: json['phone'] as String,
         expiresInSeconds: json['expiresIn'] as int? ?? 300,
         isNewUser: json['isNewUser'] as bool? ?? false,
+      );
+}
+
+/// GET /profile/deletion: whether the account can be deleted now, and what must be settled first.
+class DeletionStatus {
+  const DeletionStatus({
+    required this.canDelete,
+    this.openOrders = const [],
+    this.unpaidOrders = const [],
+    this.amountOwed = 0,
+    this.walletBalance = 0,
+    this.membership,
+  });
+
+  final bool canDelete;
+  final List<String> openOrders; // order numbers
+  final List<String> unpaidOrders;
+  final double amountOwed;
+  final double walletBalance;
+  final String? membership; // plan name; it ends with the account
+
+  factory DeletionStatus.fromJson(Map<String, dynamic> json) => DeletionStatus(
+        canDelete: json['canDelete'] == true,
+        openOrders: [for (final o in json['openOrders'] as List? ?? const []) '$o'],
+        unpaidOrders: [for (final o in json['unpaidOrders'] as List? ?? const []) '$o'],
+        amountOwed: toDouble(json['amountOwed']),
+        walletBalance: toDouble(json['walletBalance']),
+        membership: json['membership'] as String?,
       );
 }

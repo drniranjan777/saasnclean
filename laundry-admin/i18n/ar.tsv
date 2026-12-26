@@ -3602,3 +3602,11 @@ The prices you changed here are not saved yet.	الأسعار التي غيّر�
 Leave	مغادرة
 Add item	إضافة صنف
 Edit name and picture	تعديل الاسم والصورة
+# pages/UsersPage.jsx: deleting a customer
+Delete customer	حذف العميل
+Customer deleted	تم حذف العميل
+Could not delete the customer	تعذّر حذف العميل
+Call the customer first, to make sure that the request is theirs. Their name, number, addresses, reviews and login are deleted for good. Orders and payments stay without their name. Issued invoices stay as they are. This can't be undone.	اتصل بالعميل أولًا للتأكد من أن الطلب منه. سيُحذف اسمه ورقمه وعناوينه وتقييماته وحساب دخوله نهائيًا. تبقى الطلبات والمدفوعات دون اسمه، وتبقى الفواتير الصادرة كما هي. لا يمكن التراجع عن ذلك.
+An order is not finished yet. The account can be deleted once it is delivered or cancelled.	هناك طلب لم يكتمل بعد. يمكن حذف الحساب بعد تسليمه أو إلغائه.
+An order is not paid yet. The account can be deleted once it is paid.	هناك طلب لم يُدفع بعد. يمكن حذف الحساب بعد دفعه.
+There is money in the wallet. The account can be deleted once the store has refunded it.	يوجد رصيد في المحفظة. يمكن حذف الحساب بعد أن يعيد المتجر المبلغ إلى العميل.

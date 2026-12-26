@@ -367,6 +367,7 @@ const refundCredit = onBooking(r => r.params.id, async (booking, t, req) => {
   const summary = ledger.paymentSummary(booking);
   if (!(summary.creditDue > 0)) throw garments.garmentError(409, 'Nothing is owed to the customer on this order');
   if (!booking.userId) throw garments.garmentError(409, 'This customer has no app account; refund at the counter and record it');
+  if ((await User.findByPk(booking.userId, { attributes: ['deletedAt'], transaction: t }))?.deletedAt) throw garments.garmentError(409, 'This customer deleted their account; refund at the counter and record it');
   const amount = req.body?.amount !== undefined ? Number(req.body.amount) : summary.creditDue;
   if (!isAmount(amount) || toPaise(amount) <= 0 || toPaise(amount) > toPaise(summary.creditDue)) throw garments.garmentError(422, `Refund up to ₹${summary.creditDue}`);
   await refundToWallet(booking.userId, fromPaise(toPaise(amount)), booking.id, t, `Refund of overpayment for order #${booking.orderNumber}`);

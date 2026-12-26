@@ -17,7 +17,7 @@ const creditUser = async (req, res, next) => {
   const t = await sequelize.transaction();
   try {
     const user = await User.findByPk(userId, { transaction: t });
-    if (!user) { await t.rollback(); return sendError(res, 404, 'User not found'); }
+    if (!user || user.deletedAt) { await t.rollback(); return sendError(res, 404, 'User not found'); }
 
     // Get or create wallet, then lock it so concurrent credits/debits can't overwrite each other
     await Wallet.findOrCreate({ where: { userId }, defaults: { userId }, transaction: t });

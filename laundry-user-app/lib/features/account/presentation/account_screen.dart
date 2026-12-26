@@ -38,6 +38,7 @@ class AccountScreen extends ConsumerWidget {
   /// Opens a page and refreshes the tiles when coming back.
   Future<void> _go(BuildContext context, WidgetRef ref, String route) async {
     await context.push(route);
+    if (!context.mounted) return; // the account was deleted there
     refreshWallet(ref);
     ref.invalidate(ordersProvider);
     ref.invalidate(mySubscriptionProvider);
@@ -178,7 +179,15 @@ class AccountScreen extends ConsumerWidget {
                 onTap: () => _signOut(context, ref),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            Center(
+              child: TextButton(
+                style: TextButton.styleFrom(foregroundColor: AppColors.textMuted),
+                onPressed: () => _go(context, ref, '/delete-account'),
+                child: const Text('Delete account'),
+              ),
+            ),
+            const SizedBox(height: 4),
             Center(child: Text('${Env.appName} ${Env.appVersion}', style: text.bodySmall?.copyWith(color: AppColors.textMuted))),
           ],
         ),

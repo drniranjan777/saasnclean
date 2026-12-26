@@ -71,7 +71,7 @@ const findCustomers = async (search, locationId) => {
   const accounts = await run(`
     WITH found AS (
       SELECT u.id, u.name, ${PHONE10('u.phone')} AS phone FROM users u
-      WHERE CAST(u.role AS text) = 'customer' AND (${matches('u.name', PHONE10('u.phone'))}${query.includes('@') ? ' OR u.email ILIKE :like' : ''}${behind.length ? ' OR u.id IN (:behind)' : ''})
+      WHERE CAST(u.role AS text) = 'customer' AND u.deleted_at IS NULL AND (${matches('u.name', PHONE10('u.phone'))}${query.includes('@') ? ' OR u.email ILIKE :like' : ''}${behind.length ? ' OR u.id IN (:behind)' : ''})
     )
     SELECT f.id, f.name, f.phone, COALESCE(s.orders, 0) AS orders, s.last_order
     FROM found f LEFT JOIN (

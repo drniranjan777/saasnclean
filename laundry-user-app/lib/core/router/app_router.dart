@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/account/presentation/account_screen.dart';
+import '../../features/account/presentation/delete_account_screen.dart';
 import '../../features/address/data/address_repository.dart';
 import '../../features/address/presentation/address_form_screen.dart';
 import '../../features/address/presentation/addresses_screen.dart';
@@ -166,6 +167,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(path: '/subscriptions', builder: (_, _) => const SubscriptionsScreen()),
+      GoRoute(path: '/delete-account', builder: (_, _) => const DeleteAccountScreen()),
       GoRoute(path: '/help', builder: (_, _) => const HelpScreen()),
       GoRoute(path: '/content/:slug', builder: (_, state) => ContentScreen(slug: state.pathParameters['slug']!)),
     ],

@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { HiOutlineEye, HiOutlineBan, HiOutlineCheckCircle, HiX } from 'react-icons/hi';
 import { useAuth } from '../hooks/useAuth';
 import { can, roleLabel } from '../utils/roles';
+import { ask } from '../components/AskDialog';
 
 // Role badge colours (the list holds customers and owner accounts; staff are on the Team page)
 const ROLE_TONES = { admin: 'bg-purple-50 text-purple-600', driver: 'bg-blue-50 text-blue-600' };
@@ -28,6 +29,7 @@ export default function UsersPage() {
   const [selectedUser, setSelectedUser] = useState(null);
   const [userDetail, setUserDetail] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => { fetchUsers(); }, [page, roleFilter]);
 
@@ -74,6 +76,26 @@ export default function UsersPage() {
       }
     } catch (err) {
       toast.error(err.message || 'Failed');
+    }
+  };
+
+  // For a request that came by phone or from our website; the server refuses while an order is open, unpaid, or the wallet has money
+  const deleteCustomer = async (u) => {
+    if (!await ask({
+      title: `Delete ${u.name || u.phone}?`,
+      text: 'Call the customer first, to make sure that the request is theirs. Their name, number, addresses, reviews and login are deleted for good. Orders and payments stay without their name. Issued invoices stay as they are. This can\'t be undone.',
+      action: 'Delete customer', danger: 'delete',
+    })) return;
+    setDeleting(true);
+    try {
+      await api.delete(`/admin/users/${u.id}`);
+      toast.success('Customer deleted');
+      setSelectedUser(null);
+      fetchUsers();
+    } catch (err) {
+      toast.error(err?.message || 'Could not delete the customer', { duration: 7000 });
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -276,6 +298,11 @@ export default function UsersPage() {
                     }`}
                   >
                     {userDetail.user.isActive ? 'Block This User' : 'Unblock This User'}
+                  </button>
+                )}
+                {userDetail.user.role === 'customer' && (
+                  <button onClick={() => deleteCustomer(userDetail.user)} disabled={deleting} className="w-full py-2 rounded-lg text-sm font-medium border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50">
+                    Delete customer
                   </button>
                 )}
               </div>

@@ -5,6 +5,8 @@ const { Booking } = require('../models/booking.model');
 const { Wallet } = require('../models/wallet.model');
 const { Location } = require('../models/location.model');
 const { generateToken, generateRefreshToken, verifyTrialTicket } = require('../config/jwt');
+const accountDeletion = require('../services/account-deletion.service');
+const { audit } = require('../services/audit.service');
 const { sendSuccess, sendError } = require('../utils/response');
 const { paging } = require('../utils/helpers');
 const { locationFilter } = require('../utils/location-scope');
@@ -125,7 +127,7 @@ const getDashboardStats = async (req, res, next) => {
   try {
     // Order figures follow the manager's / switcher's location; customers are shared by all locations
     const scope = locationFilter(req);
-    const totalUsers = await User.count({ where: { role: 'customer' } });
+    const totalUsers = await User.count({ where: { role: 'customer', deletedAt: null } });
     const totalDrivers = await User.count({ where: { role: 'driver', ...scope } });
     const totalOrders = await Booking.count({ where: scope });
     const deliveredOrders = await Booking.count({ where: { ...scope, status: 'delivered' } });
@@ -188,6 +190,7 @@ const getAllUsers = async (req, res, next) => {
     const STAFF_ROLES = ['driver', 'superadmin', ...BRANCH_STAFF, ...(isBranchRole(req.user.role) ? ['admin'] : [])];
     const roleText = cast(col('User.role'), 'text');
     const where = {
+      deletedAt: null,
       [Op.and]: [
         sqlWhere(roleText, { [Op.notIn]: STAFF_ROLES }),
         ...(role ? [sqlWhere(roleText, String(role))] : []),
@@ -264,11 +267,11 @@ const getUserDetail = async (req, res, next) => {
     const { UserSubscription } = require('../models/subscription.model');
 
     const user = await User.findByPk(req.params.id, {
-      attributes: ['id', 'name', 'email', 'phone', 'countryCode', 'role', 'avatar', 'isVerified', 'isActive', 'isProfileComplete', 'lastLoginAt'],
+      attributes: ['id', 'name', 'email', 'phone', 'countryCode', 'role', 'avatar', 'isVerified', 'isActive', 'isProfileComplete', 'lastLoginAt', 'deletedAt'],
     });
 
     // The Super Admin (platform account) isn't one of the store's users
-    if (!user || user.role === 'superadmin') return sendError(res, 404, 'User not found');
+    if (!user || user.role === 'superadmin' || user.deletedAt) return sendError(res, 404, 'User not found');
 
     // Get related data
     const [ordersCount, totalSpent, addresses, wallet, reviewsCount, subscription] = await Promise.all([
@@ -313,7 +316,7 @@ const getUserDetail = async (req, res, next) => {
 const toggleBlockUser = async (req, res, next) => {
   try {
     const user = await User.findByPk(req.params.id);
-    if (!user || user.role === 'superadmin') return sendError(res, 404, 'User not found');
+    if (!user || user.role === 'superadmin' || user.deletedAt) return sendError(res, 404, 'User not found');
     if (user.role === 'admin') return sendError(res, 403, 'Cannot block admin');
 
     user.isActive = !user.isActive;
@@ -328,4 +331,22 @@ const toggleBlockUser = async (req, res, next) => {
   }
 };
 
-module.exports = { adminLogin, trialLogin, getMe, getDashboardStats, getAllUsers, getAllDrivers, assignDriver, getUserDetail, toggleBlockUser };
+/**
+ * DELETE /api/v1/admin/users/:id
+ * Delete a customer for good, for a request that came by phone or from our website. The owner only.
+ */
+const deleteCustomer = async (req, res, next) => {
+  try {
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return sendError(res, 404, 'Customer not found');
+    // The log says who deleted an account and when, not whose it was
+    await accountDeletion.deleteCustomer(req.params.id, {
+      inTransaction: (t) => audit(req, { action: 'customer.delete', entity: 'user', entityId: req.params.id }, t),
+    });
+    return sendSuccess(res, 200, 'Customer deleted');
+  } catch (error) {
+    if (error.details && error.statusCode === 409) return res.status(409).json({ success: false, message: error.message, data: error.details });
+    next(error);
+  }
+};
+
+module.exports = { deleteCustomer, adminLogin, trialLogin, getMe, getDashboardStats, getAllUsers, getAllDrivers, assignDriver, getUserDetail, toggleBlockUser };

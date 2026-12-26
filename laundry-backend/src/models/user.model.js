@@ -85,6 +85,12 @@ const User = sequelize.define('User', {
     allowNull: true,
     field: 'device_token', // For push notifications
   },
+  // The customer deleted their account: an empty row that only their orders and payments point to
+  deletedAt: {
+    type: DataTypes.DATE,
+    allowNull: true,
+    field: 'deleted_at',
+  },
 }, {
   tableName: 'users',
   timestamps: true,

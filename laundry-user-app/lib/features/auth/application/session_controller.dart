@@ -59,6 +59,11 @@ class SessionController extends Notifier<SessionState> {
     if (state.isSignedIn) state = SessionState.signedIn(user);
   }
 
+  Future<void> deleteAccount(String otp) async {
+    await _repo.deleteAccount(otp);
+    state = const SessionState.signedOut();
+  }
+
   Future<void> signOut() async {
     await _repo.logout();
     state = const SessionState.signedOut();

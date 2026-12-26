@@ -25,9 +25,9 @@ const authenticate = async (req, res, next) => {
     // Load the user on every request so blocking a user or changing their
     // role takes effect immediately instead of when their token expires.
     const user = await User.findByPk(decoded.id, {
-      attributes: ['id', 'role', 'phone', 'email', 'isActive', 'locationId'],
+      attributes: ['id', 'role', 'phone', 'email', 'isActive', 'locationId', 'deletedAt'],
     });
-    if (!user) {
+    if (!user || user.deletedAt) {
       return sendError(res, 401, 'Invalid or expired token');
     }
     if (!user.isActive) {

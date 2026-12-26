@@ -4,6 +4,8 @@ const Review = require('../models/review.model');
 const { Wallet } = require('../models/wallet.model');
 const { Booking } = require('../models/booking.model');
 const { Location } = require('../models/location.model');
+const accountDeletion = require('../services/account-deletion.service');
+const authService = require('../services/auth.service');
 const { sendSuccess, sendError } = require('../utils/response');
 
 /**
@@ -93,4 +95,56 @@ const updateDeviceToken = async (req, res, next) => {
   }
 };
 
-module.exports = { getProfile, updateProfile, updateDeviceToken };
+/** Refused because something is open: the app shows what (data), older apps the message */
+const refuseDeletion = (res, error, next) => {
+  if (!error.details || error.statusCode !== 409) return next(error);
+  return res.status(409).json({ success: false, message: error.message, data: error.details });
+};
+
+/**
+ * GET /api/v1/profile/deletion
+ * Can the account be deleted now, and what is in the way
+ */
+const getDeletion = async (req, res, next) => {
+  try {
+    return sendSuccess(res, 200, 'Account deletion', await accountDeletion.check(req.user.id));
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * POST /api/v1/profile/deletion/otp
+ * Text a code to the account's own number, to confirm the deletion with
+ */
+const sendDeletionOtp = async (req, res, next) => {
+  try {
+    await accountDeletion.assertDeletable(req.user.id);
+    return sendSuccess(res, 200, 'OTP sent successfully', await authService.sendOtp({ phone: req.user.phone }, 'customer', { ip: req.ip }));
+  } catch (error) {
+    refuseDeletion(res, error, next);
+  }
+};
+
+/**
+ * DELETE /api/v1/profile
+ * Delete the account for good, with the code just texted to its number
+ */
+const deleteProfile = async (req, res, next) => {
+  try {
+    await accountDeletion.assertDeletable(req.user.id); // before the code is used up
+    try {
+      await authService.verifyOtp({ phone: req.user.phone, otp: req.body.otp }, 'customer', { ip: req.ip });
+    } catch (error) {
+      // 401 would tell the app that its session ended
+      if (error.statusCode === 401) error.statusCode = 422;
+      throw error;
+    }
+    await accountDeletion.deleteCustomer(req.user.id);
+    return sendSuccess(res, 200, 'Your account has been deleted');
+  } catch (error) {
+    refuseDeletion(res, error, next);
+  }
+};
+
+module.exports = { getProfile, updateProfile, updateDeviceToken, getDeletion, sendDeletionOtp, deleteProfile };

@@ -55,6 +55,43 @@ class AuthRepository {
     }
   }
 
+  /// Can the account be deleted now, and what is in the way
+  Future<DeletionStatus> deletionStatus() => _deletion(() => _dio.get<dynamic>('/profile/deletion'));
+
+  /// Texts a code to the account's own number, to confirm the deletion with.
+  Future<void> sendDeletionCode() async {
+    try {
+      await _dio.post<dynamic>('/profile/deletion/otp');
+    } catch (e) {
+      throw _deletionError(e);
+    }
+  }
+
+  /// Deletes the account for good and forgets it on this phone.
+  Future<void> deleteAccount(String otp) async {
+    try {
+      await _dio.delete<dynamic>('/profile', data: {'otp': otp});
+    } catch (e) {
+      throw _deletionError(e);
+    }
+    await _tokens.clear();
+  }
+
+  Future<DeletionStatus> _deletion(Future<Response<dynamic>> Function() send) async {
+    try {
+      return DeletionStatus.fromJson(unwrap<Map<String, dynamic>>(await send()));
+    } catch (e) {
+      throw _deletionError(e);
+    }
+  }
+
+  /// A store whose server is older than this screen doesn't know the address: its own 404 text names a web address.
+  ApiException _deletionError(Object error) {
+    final e = ApiException.from(error);
+    if (e.statusCode != 404) return e;
+    return ApiException("You can't delete your account in the app yet. Please contact us and we'll delete it for you.", statusCode: 404);
+  }
+
   Future<bool> hasSession() async => await _tokens.accessToken() != null;
 
   /// Best effort on the server; the local tokens are always cleared.
