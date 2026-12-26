@@ -11,7 +11,7 @@ router.get('/', profileController.getProfile);
 
 router.put('/', [
   body('name').optional().trim().notEmpty().withMessage('Name cannot be empty'),
-  body('email').optional().isEmail().withMessage('Valid email is required'),
+  body('email').optional().trim().isEmail().withMessage('Valid email is required'),
 ], validate, profileController.updateProfile);
 
 router.put('/device-token', [
