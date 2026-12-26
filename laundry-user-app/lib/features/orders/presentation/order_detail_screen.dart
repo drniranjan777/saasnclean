@@ -227,12 +227,26 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
               decoration: const BoxDecoration(color: Colors.white, boxShadow: [BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, -2))]),
               child: SafeArea(
                 top: false,
-                child: FilledButton(
-                  onPressed: _busy ? null : () => _pay(order),
-                  child: _busy
-                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-                      : Text('Pay ${rupees(order.total)} now'),
-                ),
+                child: Row(children: [
+                  if (order.canCancel) ...[
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(foregroundColor: AppColors.error, side: const BorderSide(color: AppColors.error)),
+                        onPressed: _busy ? null : () => _cancel(order),
+                        child: const Text('Cancel order'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _busy ? null : () => _pay(order),
+                      child: _busy
+                          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
+                          : Text('Pay ${rupees(order.amountDue)}${order.canCancel ? '' : ' now'}'),
+                    ),
+                  ),
+                ]),
               ),
             )
           : order == null || (!order.canCancel && order.reorderable.isEmpty)
@@ -484,7 +498,7 @@ class _ItemsCard extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(l.name, style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
                   if (l.serviceName != null) Text(l.serviceName!, style: text.bodySmall?.copyWith(color: AppColors.primary, fontWeight: FontWeight.w600)),
-                  Text('${l.quantity} × ${rupees(l.price)}${l.options.isEmpty ? '' : ' · ${l.options}'}', style: text.bodySmall?.copyWith(color: AppColors.textMuted)),
+                  Text('${l.amountText}${l.options.isEmpty ? '' : ' · ${l.options}'}', style: text.bodySmall?.copyWith(color: AppColors.textMuted)),
                   if (l.note != null && l.note!.isNotEmpty) Text(l.note!, style: text.bodySmall?.copyWith(color: AppColors.warning)),
                 ]),
               ),

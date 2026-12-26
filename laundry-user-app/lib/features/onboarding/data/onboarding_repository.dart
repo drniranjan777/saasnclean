@@ -137,6 +137,13 @@ class AppConfigController extends Notifier<AppConfig?> {
     storeRegions = config.regions;
     return state = config;
   }
+
+  /// Asks again when a page with online payment opens: the store may have switched it on or off since the start
+  Future<void> refresh() async {
+    try {
+      await load();
+    } catch (_) {/* what the splash screen loaded stays */}
+  }
 }
 
 final appConfigProvider = NotifierProvider<AppConfigController, AppConfig?>(AppConfigController.new);

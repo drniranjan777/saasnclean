@@ -19,7 +19,7 @@ dart run tool/client.dart build freshwash appbundle  # for Google Play
 - Signing for Google Play: each client's own `clients/<code>/key.properties` with its keystore beside it (both stay out of git). NClean uses the existing `android/key.properties`. Never use one client's key for another.
 - `assets/images/logo_*`, `assets/icon` and the Android / iOS icons are written by the tool: change them in `clients/`, not there.
 - Two clients can't share an app id or a server, and a release build with a mix of two clients stops with an error.
-- `laundrystore` has no server yet: fill in its `apiUrl`. For a test server: `--api <address>`.
+- A store on our own server has the address `https://stores.ncleanpos.com/store/<Store Code>/api/v1`. For a test server: `--api <address>`.
 
 - Flutter 3.47 / Dart 3.13. State: Riverpod 3. Navigation: go_router. HTTP: dio.
 

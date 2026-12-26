@@ -131,7 +131,7 @@ class OrderCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme.branded;
-    final preview = order.lines.take(2).map((l) => '${l.name} × ${l.quantity}').join(', ');
+    final preview = order.lines.take(2).map((l) => l.short).join(', ');
     final more = order.lines.length - 2;
     return AppCard(
       onTap: () async {

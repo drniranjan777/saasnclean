@@ -2,9 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:istreecare_user/core/theme/app_theme.dart';
+import 'package:istreecare_user/features/auth/presentation/otp_screen.dart';
 import 'package:istreecare_user/features/auth/presentation/sign_in_screen.dart';
 
 void main() {
+  testWidgets('the code page shows its boxes and takes the code', (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(theme: AppTheme.light(useGoogleFonts: false), home: const OtpScreen(phone: '9000000088')),
+    ));
+    expect(tester.takeException(), isNull);
+    await tester.enterText(find.byType(EditableText), '12');
+    await tester.pump();
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    await tester.ensureVisible(find.text('Verify'));
+    await tester.tap(find.text('Verify'));
+    await tester.pump();
+    expect(find.text('Enter the 4-digit code'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('an invalid number shows the error and sends nothing', (tester) async {
     await tester.pumpWidget(ProviderScope(
       child: MaterialApp(theme: AppTheme.light(useGoogleFonts: false), home: const SignInScreen()),

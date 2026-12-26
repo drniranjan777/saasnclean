@@ -9,6 +9,7 @@ import '../../../core/utils/format.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../checkout/data/online_payment.dart';
+import '../../onboarding/data/onboarding_repository.dart';
 import '../data/wallet_repository.dart';
 import '../../../core/theme/brand_text.dart';
 
@@ -36,6 +37,7 @@ class _AddMoneyScreenState extends ConsumerState<AddMoneyScreen> {
   void initState() {
     super.initState();
     _packageId = widget.initialPackageId;
+    ref.read(appConfigProvider.notifier).refresh();
   }
 
   @override

@@ -235,7 +235,7 @@ class _Totals extends StatelessWidget {
               row('${member?.planName ?? 'Member'} discount', '- ${rupees(cart.memberDiscount)}', color: AppColors.success),
             const Divider(height: 18),
             row('Total', rupees(cart.total), bold: true),
-            Text('$taxName and offers are added when you book.', style: text.bodySmall?.copyWith(color: AppColors.textMuted)),
+            Text('You can add an offer code on the next page.', style: text.bodySmall?.copyWith(color: AppColors.textMuted)),
             const SizedBox(height: 12),
             PrimaryButton(label: 'Schedule pickup', onPressed: () => context.push('/checkout')),
           ],

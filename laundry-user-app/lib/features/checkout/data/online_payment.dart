@@ -36,7 +36,8 @@ Future<void> payOnline(
   final checkoutId = payment.checkoutId;
   if (checkoutId == null) {
     final user = ref.read(sessionProvider).user;
-    return verify(await RazorpayCheckout().pay(payment, description: description, name: user?.name, phone: user?.phone, email: user?.email));
+    final result = await RazorpayCheckout().pay(payment, description: description, name: user?.name, phone: user?.phone, email: user?.email);
+    return confirmPaid(() => verify(result));
   }
   final uri = Uri.tryParse(payment.checkoutUrl ?? '');
   if (uri == null || !uri.isScheme('https')) throw ApiException("The payment page couldn't be opened.");
@@ -49,17 +50,33 @@ Future<void> payOnline(
   }
 
   if (!await open()) throw ApiException("The payment page couldn't be opened on this phone.");
-  if (!context.mounted) throw ApiException(_unsure);
+  if (!context.mounted) throw PaymentUnconfirmed();
   final state = await showDialog<String>(
     context: context,
     barrierDismissible: false,
     builder: (_) => PaymentWaitDialog(status: () => ref.read(checkoutRepositoryProvider).checkoutStatus(checkoutId), openAgain: open),
   );
   if (state == 'paid') return;
-  throw ApiException(state == 'failed' || state == 'expired' ? 'The payment was not completed.' : _unsure);
+  throw state == 'failed' || state == 'expired' ? ApiException('The payment was not completed.') : PaymentUnconfirmed();
 }
 
-const _unsure = 'Your payment is not confirmed yet. If you paid, it shows in the app in a few minutes: please don\'t pay again.';
+/// The customer may have paid, but the server hasn't confirmed it. Razorpay also tells the server by itself.
+class PaymentUnconfirmed extends ApiException {
+  PaymentUnconfirmed() : super("Your payment is not confirmed yet. If you paid, it shows in the app in a few minutes: please don't pay again.");
+}
+
+/// The money has left the customer: a lost connection is tried again, and never reads as "not paid".
+Future<void> confirmPaid(Future<void> Function() verify, {Duration wait = const Duration(seconds: 2)}) async {
+  for (var left = 3; ; left--) {
+    try {
+      return await verify();
+    } on ApiException catch (e) {
+      final passing = e.isNetworkError || e.statusCode! >= 500;
+      if (!passing || left == 1) throw PaymentUnconfirmed();
+    }
+    await Future<void>.delayed(wait);
+  }
+}
 
 /// While the customer pays in the browser: asks the server every few seconds, and at once when they come back.
 class PaymentWaitDialog extends StatefulWidget {

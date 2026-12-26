@@ -13,6 +13,7 @@ import '../../cart/data/cart_repository.dart';
 import '../../wallet/data/wallet_repository.dart';
 import '../data/checkout_repository.dart';
 import '../data/online_payment.dart';
+import '../../onboarding/data/onboarding_repository.dart';
 import '../../../core/theme/brand_text.dart';
 
 /// Schedule pickup: address → date & slot (capacity of the store serving that address) → promo →
@@ -36,6 +37,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   String? _promoError;
   final _promoCode = TextEditingController();
   final _notes = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(appConfigProvider.notifier).refresh();
+  }
 
   @override
   void dispose() {
@@ -131,7 +138,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               verify: (r) => repo.verifyPayment(order.id, orderId: r.orderId, paymentId: r.paymentId, signature: r.signature));
           paid = true;
         } on ApiException catch (e) {
-          paymentNote = '${e.message} Your order is saved; the store will contact you about payment.';
+          paymentNote = e is PaymentUnconfirmed ? e.message : '${e.message} Your order is saved. Tap Track order to pay now.';
         }
       }
       if (mounted) context.go('/order-placed', extra: (order: order, paid: paid, note: paymentNote));

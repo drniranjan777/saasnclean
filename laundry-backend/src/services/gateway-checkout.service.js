@@ -66,7 +66,15 @@ const startPayment = async ({ amount, receipt, notes, description, baseUrl, tran
   const active = await activeGateway(transaction);
   if (!active && !(await gatewaysFor()).includes('razorpay')) throw fail(503, 'Online payments are not available right now. Please choose another way to pay.');
   // Without keys the Razorpay service says so itself
-  if (!active || active.provider === 'razorpay') return { ...await paymentService.createOrder({ amount, receipt, notes }), gateway: 'razorpay' };
+  if (!active) return { ...await paymentService.createOrder({ amount, receipt, notes }), gateway: 'razorpay' };
+  // The gateway's own words are for the owner (Test connection shows them), not for a customer
+  const failed = (error) => {
+    logger.error(`${active.provider} payment not started: ${error.message}`);
+    return fail(502, 'Online payment is not working right now. Please try again, or choose another way to pay.');
+  };
+  if (active.provider === 'razorpay') {
+    return { ...await paymentService.createOrder({ amount, receipt, notes }).catch((error) => { throw failed(error); }), gateway: 'razorpay' };
+  }
   const account = await storeAccount.readAccount();
   const { currency } = countryOf(account.country);
   const row = await GatewayCheckout.create({
@@ -83,10 +91,8 @@ const startPayment = async ({ amount, receipt, notes, description, baseUrl, tran
     await row.save({ transaction });
     return { gateway: active.provider, checkoutId: row.id, checkoutUrl: url, orderId: row.id, amount: row.amount, currency, key: '' };
   } catch (error) {
-    logger.error(`${active.provider} payment not started: ${error.message}`);
     await row.update({ status: 'expired', error: String(error.message).slice(0, 255) }, { transaction });
-    // The gateway's own words are for the owner (Test connection shows them), not for a customer
-    throw fail(502, 'Online payment is not working right now. Please try again, or choose another way to pay.');
+    throw failed(error);
   }
 };
 

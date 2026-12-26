@@ -1,6 +1,6 @@
 {
   "name": "The Laundry Store",
-  "apiUrl": "",
+  "apiUrl": "https://stores.ncleanpos.com/store/TLS/api/v1",
   "androidId": "com.thelaundrystore.customer",
   "iosId": "com.thelaundrystore.customer",
   "version": "1.0.0",

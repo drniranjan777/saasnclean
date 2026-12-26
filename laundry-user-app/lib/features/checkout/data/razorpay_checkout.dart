@@ -5,6 +5,7 @@ import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 import '../../../core/config/env.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/theme/app_theme.dart';
 import 'checkout_repository.dart';
 
 /// Opens Razorpay Checkout (Android / iOS) for an order the backend created, and completes with the
@@ -48,7 +49,7 @@ class RazorpayCheckout {
       'name': Env.appName,
       'description': description,
       'prefill': {'contact': ?phone, 'email': ?email, 'name': ?name},
-      'theme': {'color': '#062C5A'},
+      'theme': {'color': '#${(AppColors.secondary.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}'},
     });
 
     return completer.future.whenComplete(razorpay.clear);

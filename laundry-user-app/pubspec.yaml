@@ -36,7 +36,8 @@ dependencies:
   dio: ^5.11.1
   flutter_secure_storage: ^11.2.0
   shared_preferences: ^2.5.6
-  pinput: ^7.0.0
+  # 7.x moved to the separate material_ui package: inside this app its boxes fail with "No Material widget found"
+  pinput: 6.0.2
   geolocator: ^14.1.1
   geocoding: ^5.0.0
   video_player: ^2.14.1

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:istreecare_user/core/network/api_exception.dart';
 import 'package:istreecare_user/core/utils/format.dart';
 import 'package:istreecare_user/features/checkout/data/checkout_repository.dart';
 import 'package:istreecare_user/features/checkout/data/online_payment.dart';
+import 'package:istreecare_user/features/checkout/presentation/order_placed_screen.dart';
 import 'package:istreecare_user/features/onboarding/data/onboarding_repository.dart';
 
 class _Config extends AppConfigController {
@@ -46,6 +48,34 @@ void main() {
 
     expect(problem(const AppConfig(gateway: 'telr')), isNull);
     expect(problem(const AppConfig(onlinePayment: false)), 'Not available right now');
+  });
+
+  test('paid, but the connection drops: asked again, and never told to pay twice', () async {
+    var asked = 0;
+    Future<void> run(List<Object?> answers) => confirmPaid(() async {
+          final a = answers[asked++];
+          if (a != null) throw a;
+        }, wait: Duration.zero);
+    await run([ApiException('no net'), ApiException('busy', statusCode: 502), null]);
+    expect(asked, 3);
+    for (final answers in [
+      [for (var i = 0; i < 3; i++) ApiException('no net')],
+      [ApiException('Payment has not been completed', statusCode: 400)],
+    ]) {
+      asked = 0;
+      await expectLater(run(answers), throwsA(isA<PaymentUnconfirmed>().having((e) => e.message, 'message', contains("don't pay again"))));
+      expect(asked, answers.length);
+    }
+  });
+
+  testWidgets('an order whose online payment was closed is not "Pay on delivery"', (t) async {
+    PlacedOrder order(Object? payment) => PlacedOrder.fromJson({'booking': {'id': 'b1', 'orderNumber': '0012', 'total': 91, 'paymentStatus': 'pending'}, 'payment': payment});
+    const razorpay = {'orderId': 'order_1', 'amount': 9100, 'currency': 'INR', 'key': 'rzp_test_x'};
+    await t.pumpWidget(MaterialApp(home: OrderPlacedScreen(order: order(razorpay), paid: false, note: 'Payment cancelled.')));
+    expect(find.text('Pending'), findsOneWidget);
+    expect(find.text('Pay on delivery'), findsNothing);
+    await t.pumpWidget(MaterialApp(home: OrderPlacedScreen(order: order(null), paid: false)));
+    expect(find.text('Pay on delivery'), findsOneWidget);
   });
 
   testWidgets('waits for the payment: a failed card keeps waiting, paid closes', (t) async {

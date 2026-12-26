@@ -55,7 +55,7 @@ enum OrderStatus {
 }
 
 class OrderLine {
-  const OrderLine({required this.name, required this.quantity, required this.price, required this.lineTotal, this.itemId, this.color, this.size, this.note, this.serviceName});
+  const OrderLine({required this.name, required this.quantity, required this.price, required this.lineTotal, this.itemId, this.color, this.size, this.note, this.serviceName, this.kg = 0, this.kgRate = 0, this.pieces = 0});
 
   final String? itemId; // null for custom store items
   final String name;
@@ -69,6 +69,20 @@ class OrderLine {
   /// "Dry Cleaning"; null for the default service, in the orders list, and from a server that doesn't send it
   final String? serviceName;
 
+  /// Billed by weight: [kg] at [kgRate] for 1 kg, and how many clothes are in it (0: not counted)
+  final double kg;
+  final double kgRate;
+  final int pieces;
+
+  bool get weighed => kg > 0;
+  String get _kg => '${kg.toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '')} kg';
+
+  /// "2 × ₹50", "2.8 kg × ₹89 · 9 clothes"
+  String get amountText => weighed ? '$_kg × ${rupees(kgRate)}${pieces > 0 ? ' · $pieces ${pieces == 1 ? 'piece' : 'clothes'}' : ''}' : '$quantity × ${rupees(price)}';
+
+  /// "Shirt × 2", "Clothes · 2.8 kg"
+  String get short => weighed ? '$name · $_kg' : '$name × $quantity';
+
   String get options => [color, size].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
 
   factory OrderLine.fromJson(Map<String, dynamic> json) => OrderLine(
@@ -80,6 +94,9 @@ class OrderLine {
         color: json['color'] as String?,
         size: json['size'] as String?,
         note: json['itemNote'] as String?,
+        kg: toDouble(json['kg']),
+        kgRate: toDouble(json['kgRate']),
+        pieces: toDouble(json['pieces']).toInt(),
         serviceName: switch (json['serviceName']) { final String s when s.trim().isNotEmpty => s.trim(), _ => null },
       );
 }
@@ -194,7 +211,7 @@ class Order {
   /// Where the order is in [steps]
   int get stepIndex => status == OrderStatus.pending ? 0 : steps.indexOf(status).clamp(0, steps.length - 1);
 
-  int get itemCount => lines.fold(0, (sum, l) => sum + l.quantity);
+  int get itemCount => lines.fold(0, (sum, l) => sum + (l.pieces > 0 ? l.pieces : l.quantity));
 
   /// A bulk pickup that hasn't been counted and billed yet
   bool get awaitingBill => isBulkPickup && total <= 0;
@@ -204,17 +221,20 @@ class Order {
   bool get canPayOnline =>
       !isStoreOrder && !awaitingBill && total > 0 && (paymentMethod == 'upi' || paymentMethod == 'card') && paymentStatus != 'paid' && status != OrderStatus.cancelled;
 
+  /// What is left to pay: the balance after a part payment
+  double get amountDue => balanceDue > 0 ? balanceDue : total;
+
   /// The customer may cancel an online order until it's on the way to be picked up (the backend's rule)
   bool get canCancel => !isStoreOrder && (status == OrderStatus.pending || status == OrderStatus.confirmed);
 
   /// Items that can go back into the cart (custom store items have no catalogue id; bulk pickups are booked again
   /// with Schedule Pickup, not through the cart). The cart has no service: a Dry Cleaning line would come back as
-  /// the default service at its price, so those lines stay out too.
-  List<OrderLine> get reorderable => isBulkPickup ? const [] : lines.where((l) => l.itemId != null && l.serviceName == null).toList();
+  /// the default service at its price, so those lines stay out too. Clothes billed by weight are priced at the store.
+  List<OrderLine> get reorderable => isBulkPickup ? const [] : lines.where((l) => l.itemId != null && l.serviceName == null && !l.weighed).toList();
 
   /// Services of the catalogue items Reorder leaves out, to tell the customer ("Dry Cleaning")
   List<String> get servicesNotReordered =>
-      isBulkPickup ? const [] : {for (final l in lines) if (l.itemId != null) ?l.serviceName}.toList();
+      isBulkPickup ? const [] : {for (final l in lines) if (l.itemId != null) ?(l.weighed ? 'Weighed' : l.serviceName)}.toList();
 
   String get paymentLabel {
     final method = switch (paymentMethod) {

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
+import '../../../core/widgets/ui_kit.dart';
 import '../data/checkout_repository.dart';
 import '../../../core/theme/brand_text.dart';
 
@@ -24,8 +25,8 @@ class OrderPlacedScreen extends StatelessWidget {
             Icon(icon, size: 20, color: AppColors.textMuted),
             const SizedBox(width: 10),
             Text(label, style: text.bodyMedium?.copyWith(color: AppColors.textMuted)),
-            const Spacer(),
-            Flexible(child: Text(value, textAlign: TextAlign.end, style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600))),
+            const SizedBox(width: 16),
+            Expanded(child: Text(value, textAlign: TextAlign.end, style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600))),
           ]),
         );
 
@@ -54,11 +55,11 @@ class OrderPlacedScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(16)),
                 child: Column(children: [
-                  if (order.pickupDate != null) row(Icons.event_outlined, 'Pickup', order.pickupDate!),
+                  if (order.pickupDate != null) row(Icons.event_outlined, 'Pickup', shortDate(DateTime.tryParse(order.pickupDate!))),
                   if (order.slot != null) row(Icons.schedule, 'Time', order.slot!),
                   if (order.storeName != null) row(Icons.store_outlined, 'Store', order.storeName!),
                   row(Icons.receipt_long_outlined, 'Total', rupees(order.total)),
-                  row(paid ? Icons.verified_outlined : Icons.payments_outlined, 'Payment', paid ? 'Paid' : 'Pay on delivery'),
+                  row(paid ? Icons.verified_outlined : Icons.payments_outlined, 'Payment', paid ? 'Paid' : order.payment != null ? 'Pending' : 'Pay on delivery'),
                 ]),
               ),
               if (note != null) ...[

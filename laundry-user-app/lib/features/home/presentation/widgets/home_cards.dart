@@ -444,7 +444,7 @@ class OrderAgainCard extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        order.reorderable.map((l) => '${l.name} × ${l.quantity}').join(', '),
+                        order.reorderable.map((l) => l.short).join(', '),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),

@@ -8,6 +8,7 @@ import '../../../core/utils/format.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../address/data/address_repository.dart';
 import '../../checkout/data/online_payment.dart';
+import '../../onboarding/data/onboarding_repository.dart';
 import '../../orders/data/orders_repository.dart';
 import '../application/pickup_draft.dart';
 import '../data/pickup_repository.dart';
@@ -26,6 +27,12 @@ class PickupReviewScreen extends ConsumerStatefulWidget {
 class _PickupReviewScreenState extends ConsumerState<PickupReviewScreen> {
   bool _busy = false;
   late final TextEditingController _notes = TextEditingController(text: ref.read(pickupDraftProvider).notes);
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(appConfigProvider.notifier).refresh();
+  }
 
   @override
   void dispose() {
