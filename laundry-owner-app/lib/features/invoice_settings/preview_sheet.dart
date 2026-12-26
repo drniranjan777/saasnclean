@@ -91,11 +91,11 @@ class _Invoice extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 1.5),
           child: Row(children: [Expanded(child: Text(a, style: bold ? b : p)), Text(v, style: bold ? b : p)]),
         );
-    Widget item(int n, String about, String price) => Padding(
+    Widget item(int n, String about, String price, {String name = 'Shirt', String service = 'Dry Cleaning'}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('$n.  ', style: p),
-            Expanded(child: Text(['Shirt', if (on('serviceType')) 'Dry Cleaning', if (on('garmentDetails')) about].join(' · '), style: p)),
+            Expanded(child: Text([name, if (on('serviceType')) service, if (on('garmentDetails') && about.isNotEmpty) about].join(' · '), style: p)),
             const SizedBox(width: 8),
             Text(price, style: p),
           ]),
@@ -128,7 +128,7 @@ class _Invoice extends StatelessWidget {
           rule,
           item(1, 'White · Raymond', '${currencySymbol}50'),
           item(2, 'Blue', '${currencySymbol}60'),
-          item(3, 'Silk', '${currencySymbol}80'),
+          item(3, '2.5 kg × ${currencySymbol}32', '${currencySymbol}80', name: 'Clothes (9 clothes)', service: 'Wash & Fold'),
           rule,
           line('Subtotal', '${currencySymbol}190'),
           if (on('discount')) line('Discount', '−${currencySymbol}10'),
@@ -141,7 +141,12 @@ class _Invoice extends StatelessWidget {
           line('Total', storeTax.split ? '${currencySymbol}213' : rupees(total, exact: true), bold: true),
           if (on('paymentHistory')) line('Paid by UPI', '${currencySymbol}100'),
           if (on('balance')) line('Balance due', storeTax.split ? '${currencySymbol}113' : rupees(total - 100, exact: true), bold: true),
-          if (on('barcode')) const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Center(child: _Bars())),
+          if (on('paymentQr') && mediaUrl(f['paymentQrUrl']) != null) ...[
+            const SizedBox(height: 10),
+            Text(storeTax.split ? 'Scan to pay via UPI' : 'Scan to pay', textAlign: TextAlign.center, style: b),
+            image('paymentQr', 96),
+            if (s('paymentId').isNotEmpty) Text(s('paymentId'), textAlign: TextAlign.center, style: p),
+          ],
           if (on('signature') || on('seal')) Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [if (on('seal')) image('seal', 40) else const SizedBox(), if (on('signature')) image('signature', 34)]),
           if (s('instructions').isNotEmpty) Text(s('instructions'), style: p),
           if (on('terms') && s('terms').isNotEmpty) Text(s('terms'), style: p.copyWith(fontSize: 9.5, color: AppColors.slate)),

@@ -285,11 +285,11 @@ const SAMPLE = TAX.split ? {
 const sampleInvoice = (settings, locationName = 'Main Store', code = 'MAIN') => ({
   invoiceNumber: 'INV-00042', revision: 1, status: 'issued', issuedAt: new Date(), taxMode: 'exclusive',
   subtotal: 190, discount: 10, deliveryFee: 0, taxableAmount: 180, gstRate: SAMPLE.gstRate, cgst: SAMPLE.cgst, sgst: SAMPLE.sgst, igst: 0, taxTotal: SAMPLE.taxTotal, roundOff: SAMPLE.roundOff, total: SAMPLE.total,
-  totalGarments: 3,
+  totalGarments: 11,
   lines: [
     { sn: 1, name: 'Shirt', service: 'Dry Cleaning', description: 'White · Raymond', quantity: 1, unitPrice: 50, discount: 0, lineTotal: 50, tags: ['NCL-MAIN-0042-001'] },
     { sn: 2, name: 'Shirt', service: 'Dry Cleaning', description: 'Blue', quantity: 1, unitPrice: 60, discount: 0, lineTotal: 60, tags: ['NCL-MAIN-0042-002'] },
-    { sn: 3, name: 'Shirt', service: 'Dry Cleaning', description: 'Silk', quantity: 1, unitPrice: 80, discount: 0, lineTotal: 80, tags: ['NCL-MAIN-0042-003'] },
+    { sn: 3, name: 'Clothes', service: 'Wash & Fold', quantity: 1, kg: 2.5, kgRate: 32, pieces: 9, unitPrice: 80, discount: 0, lineTotal: 80, tags: ['NCL-MAIN-0042-003'] },
   ],
   seller: {
     companyName: settings.companyName, legalName: settings.legalName, branchName: locationName, branchCode: code,
@@ -323,7 +323,7 @@ const previewSettings = async (req, res, next) => {
       }));
       html = print.renderTagsHtml(tags, effective.tag, { size: req.body?.size, title: 'Test tags' });
     } else {
-      html = print.renderInvoiceHtml(sampleInvoice(effective, location?.name, location?.code), { size: req.body?.size, lang: effective.language });
+      html = print.renderInvoiceHtml(sampleInvoice(effective, location?.name, location?.code), { size: req.body?.size, lang: effective.language, pay: effective.show.paymentQr ? { qrUrl: effective.paymentQrUrl, id: effective.paymentId } : null });
     }
     return sendSuccess(res, 200, 'Preview', { html });
   } catch (error) {
@@ -331,10 +331,10 @@ const previewSettings = async (req, res, next) => {
   }
 };
 
-/** POST /admin/invoice-settings/upload { kind: logo | signature | seal, image: data URL } (admins) */
+/** POST /admin/invoice-settings/upload { kind: logo | signature | seal | paymentQr, image: data URL } (admins) */
 const uploadBrandImage = async (req, res, next) => {
   const kind = req.body?.kind;
-  if (!['logo', 'signature', 'seal'].includes(kind)) return fail(res, 422, 'kind must be logo, signature or seal');
+  if (!['logo', 'signature', 'seal', 'paymentQr'].includes(kind)) return fail(res, 422, 'kind must be logo, signature, seal or paymentQr');
   try {
     const url = await saveDataUrlImage(req.body?.image, 'branding', kind);
     await audit(req, { action: 'invoice_settings.upload', entity: 'invoice_settings', entityId: kind, after: { url } });

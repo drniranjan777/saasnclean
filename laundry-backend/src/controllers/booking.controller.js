@@ -31,12 +31,22 @@ const { invoiceKey } = require('../services/print.service');
 const { toPaise } = require('../utils/money');
 const logger = require('../utils/logger');
 
+/**
+ * Where customers' invoice links go: …/invoice. A server that has a whole domain usually shares it with the panel, and its
+ * nginx sends only /api to it: there it stays …/api/v1/invoice until SHORT_INVOICE_LINKS=1 says that /invoice/ is sent too.
+ */
+const invoiceAddress = (req) => {
+  const base = baseUrl(req);
+  const whole = process.env.NODE_ENV === 'production' && new URL(base).pathname === '/' && process.env.SHORT_INVOICE_LINKS !== '1';
+  return `${base}${whole ? '/api/v1' : ''}/invoice`;
+};
+
 /** The invoice link to send to the customer, for the orders that have an invoice; only for the front desk */
 const invoiceLinks = async (req, bookings) => {
   if (!FRONT.includes(req.user.role) || !bookings.length) return new Map();
   const invoices = await Invoice.findAll({ where: { bookingId: bookings.map(b => b.id), status: 'issued' }, attributes: ['bookingId'], raw: true });
   const has = new Set(invoices.map(i => i.bookingId));
-  return new Map(bookings.filter(b => has.has(b.id)).map(b => [b.id, `${baseUrl(req)}/api/v1/invoice/${encodeURIComponent(b.orderNumber)}-${invoiceKey(b.id)}`]));
+  return new Map(bookings.filter(b => has.has(b.id)).map(b => [b.id, `${invoiceAddress(req)}/${encodeURIComponent(b.orderNumber)}-${invoiceKey(b.id)}`]));
 };
 
 /** Issue an order's invoice after its transaction commits; a failure is logged, never fails the order */

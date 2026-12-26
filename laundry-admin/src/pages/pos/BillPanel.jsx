@@ -10,7 +10,7 @@ import PaymentPicker from './PaymentPicker';
 import ReadyBy from './ReadyBy';
 import SavedPanel from './SavedPanel';
 import { heldText } from './HeldBills';
-import { MAX_GARMENTS, cleanAmount, discountLabel, gstLabel, kgText, money, paise, shortMoney } from './billMath';
+import { MAX_GARMENTS, cleanAmount, discountLabel, gstLabel, money, paise, shortMoney, weightText } from './billMath';
 import { ConfirmDialog, FOCUS, INPUT, Kbd, countOf } from './billParts';
 import { isElsewhere } from './useBill';
 
@@ -195,7 +195,7 @@ const BillPanel = forwardRef(function BillPanel({
   const mixed = useMemo(() => new Set(garments.map(g => g.serviceId)).size > 1, [garments]);
   /** "Dry Cleaning · Blue · L · stain on collar"; the service only when it isn't the obvious one */
   const noteOf = (g) => [
-    g.kg > 0 && (g.kgRate === null ? kgText(g.kg) : `${kgText(g.kg)} × ${shortMoney(paise(g.kgRate))}`),
+    g.kg > 0 && (g.kgRate === null ? weightText(g) : `${weightText(g)} × ${shortMoney(paise(g.kgRate))}`),
     (mixed || g.serviceId !== defaultService) && named(services.find(s => s.id === g.serviceId)?.name), tServer(g.color), g.size, g.remarks,
   ].filter(Boolean).join(' · ');
 
@@ -368,7 +368,7 @@ const BillPanel = forwardRef(function BillPanel({
       </fieldset>
 
       {dialog?.type === 'details' && target && <GarmentDialog garment={target} focus={dialog.focus} onSave={(changes) => actions.updateGarment(target.key, changes)} onClose={closeDialog} />}
-      {dialog?.type === 'weight' && target && <WeightDialog name={target.name} kg={target.kg} rate={target.kgRate ?? target.price} onSave={(w) => actions.setWeight(target.key, w)} onClose={closeDialog} />}
+      {dialog?.type === 'weight' && target && <WeightDialog name={target.name} kg={target.kg} pieces={target.pieces} rate={target.kgRate ?? target.price} onSave={(w) => actions.setWeight(target.key, w)} onClose={closeDialog} />}
       {dialog?.type === 'several' && target && (
         <AddSeveralDialog garment={target} room={MAX_GARMENTS - count} onAdd={(n) => { if (actions.copy(target.key, n)) onSay(`Added ${n} more ${named(target.name)}`); }} onClose={closeDialog} />
       )}

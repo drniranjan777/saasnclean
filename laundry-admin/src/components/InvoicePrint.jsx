@@ -44,7 +44,7 @@ export default function InvoicePrint({ order, gstSettings }) {
     <div ref={boxRef} className="print-only" aria-hidden="true">
       <style>{CSS}{pageCss(height)}</style>
       {/* Receipt */}
-      <div className="receipt-container" style={{ fontFamily: 'Consolas, "Courier New", monospace', fontSize: '12px', padding: '3mm 0' }}>
+      <div className="receipt-container" style={{ fontFamily: '"Segoe UI", Roboto, Arial, "Noto Sans Arabic", Tahoma, sans-serif', fontSize: '12px', padding: '3mm 0' }}>
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: '8px', borderBottom: '1px dashed #000', paddingBottom: '8px' }}>
           <h1 style={{ fontSize: '16px', fontWeight: 'bold', margin: '0' }}>{gstSettings?.businessName || businessName()}</h1>
@@ -86,6 +86,7 @@ export default function InvoicePrint({ order, gstSettings }) {
               <tr key={i}>
                 <td style={{ padding: '2px 0', overflowWrap: 'anywhere' }}>
                   {item.name}{arabicName(item.name) && <> / <bdi>{arabicName(item.name)}</bdi></>}
+                  {Number(item.kg) > 0 && item.pieces ? <span> ({item.pieces} clothes)</span> : null}
                   {item.garmentColor && <span style={{ fontSize: '9px' }}> ({item.garmentColor})</span>}
                 </td>
                 <td style={{ textAlign: 'center', padding: '2px' }}>{Number(item.kg) > 0 ? `${Number(item.kg)} kg` : item.quantity}</td>

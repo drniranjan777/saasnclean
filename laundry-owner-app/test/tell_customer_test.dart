@@ -114,7 +114,7 @@ void main() {
   });
 
   test("the message has the invoice's link once there is one", () {
-    const url = 'https://nclean.example/api/v1/invoice/0012-0123456789abcdef01234567';
+    const url = 'https://nclean.example/invoice/0012-k7m2p9xq';
     String m(String s, [Map<String, dynamic> more = const {}]) => customerMessage(_order(s, {'invoiceUrl': url, ...more}), 'Main Store');
     const letter = 'Dear Asha Rao,\n\nThanks for your recent order (0012). Please click on the link to download your invoice:\n$url\n\n'
         'We will inform you in case the order is updated after store inspection.\n\nThanks\nNClean';

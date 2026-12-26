@@ -21,6 +21,8 @@ const DEFAULTS = Object.freeze({
   logoUrl: '',
   signatureUrl: '',
   sealUrl: '',
+  paymentQrUrl: '', // the store's own payment QR code, printed on invoices with something left to pay
+  paymentId: '', // its UPI ID, printed under the code
   invoiceTitle: 'Tax Invoice',
   dateFormat: 'DD MMM YYYY', // DD MMM YYYY | DD/MM/YYYY | YYYY-MM-DD
   financialYearStartMonth: TAX.split ? 4 : 1, // April (Indian financial year); January with VAT
@@ -49,7 +51,7 @@ const DEFAULTS = Object.freeze({
     discount: true,
     paymentHistory: true,
     balance: true,
-    barcode: true,
+    paymentQr: true,
     signature: false,
     seal: false,
     terms: true,
@@ -110,6 +112,8 @@ const sanitize = (input = {}) => {
     logoUrl: str(input.logoUrl, 255),
     signatureUrl: str(input.signatureUrl, 255),
     sealUrl: str(input.sealUrl, 255),
+    paymentQrUrl: str(input.paymentQrUrl, 255),
+    paymentId: str(input.paymentId, 80),
     invoiceTitle: str(input.invoiceTitle, 60),
     dateFormat: ['DD MMM YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD'].includes(input.dateFormat) ? input.dateFormat : undefined,
     financialYearStartMonth: int(input.financialYearStartMonth, 1, 12),

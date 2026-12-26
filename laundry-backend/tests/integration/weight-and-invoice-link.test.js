@@ -60,8 +60,8 @@ afterAll(async () => {
 
 test('a weight times the price of 1 kg, to the nearest cent', () => {
   const fail = (m) => new Error(m);
-  expect(byWeight({ kg: 1.2, kgRate: 60 }, 'x', fail)).toEqual({ kg: 1.2, kgRate: 60, price: 72 });
-  expect(byWeight({ kg: '2.5', kgRate: '4.75' }, 'x', fail)).toEqual({ kg: 2.5, kgRate: 4.75, price: 11.88 });
+  expect(byWeight({ kg: 1.2, kgRate: 60 }, 'x', fail)).toEqual({ kg: 1.2, kgRate: 60, price: 72, pieces: null });
+  expect(byWeight({ kg: '2.5', kgRate: '4.75' }, 'x', fail)).toEqual({ kg: 2.5, kgRate: 4.75, price: 11.88, pieces: null });
   expect(byWeight({ kg: 0.125, kgRate: 9.99 }, 'x', fail).price).toBe(1.25);
   expect(byWeight({ kgRate: 60 }, 'x', fail)).toBeNull();
   for (const kg of [0, -1, 1001, 'abc', true]) expect(() => byWeight({ kg, kgRate: 60 }, 'x', fail)).toThrow('the weight must be');
@@ -107,11 +107,13 @@ test('a bill on hold keeps the weight', async () => {
 test('changing the weight on the order, and the invoice after it; the customer\'s link follows', async () => {
   const id = (await order([bag()], { paymentMethod: 'wallet', paymentStatus: 'pending' })).body.data.booking.id;
   const { invoiceUrl, orderNumber } = (await call('owner', 'get', `/bookings/${id}`)).body.data;
-  expect(pathOf(invoiceUrl)).toMatch(new RegExp(`^/api/v1/invoice/${orderNumber}-[0-9a-f]{24}$`));
+  expect(pathOf(invoiceUrl)).toMatch(new RegExp(`^/invoice/${orderNumber}-[0-9a-hjkmnp-tv-z]{8}$`));
   const listed = (await call('owner', 'get', `/bookings?search=${orderNumber}`)).body.data.bookings.find(b => b.id === id);
   expect(pathOf(listed.invoiceUrl)).toBe(pathOf(invoiceUrl));
   expect((await call('workshop', 'get', `/bookings/${id}`)).body.data.invoiceUrl ?? null).toBeNull();
 
+  const { oldInvoiceKey } = require('../../src/services/print.service');
+  expect((await request(app).get(`/api/v1/invoice/${orderNumber}-${oldInvoiceKey(id)}`)).status).toBe(200); // sent before
   const first = await request(app).get(pathOf(invoiceUrl)); // no login
   expect(first.status).toBe(200);
   expect(first.text).toContain('2.5 kg');
@@ -134,7 +136,7 @@ test('a link can not be guessed or changed, and a cancelled invoice is not shown
   const id = (await order([bag()])).body.data.booking.id;
   const url = pathOf((await call('owner', 'get', `/bookings/${id}`)).body.data.invoiceUrl);
   const other = (await order([bag()])).body.data.booking;
-  for (const bad of [`${url.slice(0, -1)}${url.endsWith('0') ? '1' : '0'}`, url.replace(/invoice\/.*-/, `invoice/${other.orderNumber}-`), '/api/v1/invoice/x', '/api/v1/invoice/%00-0']) {
+  for (const bad of [`${url.slice(0, -1)}${url.endsWith('0') ? '1' : '0'}`, url.replace(/invoice\/.*-/, `invoice/${other.orderNumber}-`), '/invoice/x', '/invoice/%00-00000000', '/api/v1/invoice/x', '/api/v1/invoice/%00-0']) {
     expect((await request(app).get(bad)).status).toBe(404);
   }
   await Invoice.update({ status: 'cancelled' }, { where: { bookingId: id } });
@@ -155,4 +157,53 @@ test('a pickup billed by weight', async () => {
   expect((await call('owner', 'post', `/admin/bookings/${b.id}/garments/expand`, {})).status).toBeLessThan(300);
   const g = await BookingGarment.findOne({ where: { bookingId: b.id, itemId: wash.id } });
   expect([Number(g.kg), Number(g.kgRate), Number(g.price)]).toEqual([1.2, 60, 72]);
+});
+
+test('how many clothes are in the weight, on the bill, the order and the invoice', async () => {
+  const res = await order([bag({ pieces: 9 }), { itemId: shirt.id, name: shirt.name, price: 40 }], { paymentMethod: 'wallet', paymentStatus: 'pending' });
+  expect(res.status).toBe(201);
+  const { booking, garments, invoiceId } = res.body.data;
+  expect(garments[0].pieces).toBe(9);
+  expect(booking.items.map(i => i.pieces).sort()).toEqual([9, null].sort());
+  const issued = await Invoice.findByPk(invoiceId);
+  expect(issued.lines[0].pieces).toBe(9);
+  expect(issued.totalGarments).toBe(10);
+  const url = pathOf((await call('owner', 'get', `/bookings/${booking.id}`)).body.data.invoiceUrl);
+  expect((await request(app).get(url)).text).toContain('(9 clothes)');
+
+  for (const wrong of [0.5, -1, 1001, 'many', true]) expect((await order([bag({ pieces: wrong })])).status).toBe(422);
+  expect((await order([bag({ pieces: '' })])).status).toBe(201);
+
+  // Changed on the order: only while its pricing is open, and the invoice follows
+  expect((await call('owner', 'patch', `/admin/garments/${garments[0].id}`, { pieces: 8 })).status).toBe(409);
+  expect((await call('owner', 'post', `/admin/bookings/${booking.id}/reopen-pricing`, { reason: 'Counted again' })).status).toBeLessThan(300);
+  expect((await call('owner', 'patch', `/admin/garments/${garments[0].id}`, { kg: 2 })).status).toBe(200);
+  expect((await BookingGarment.findByPk(garments[0].id)).pieces).toBe(9); // another weight keeps the count
+  expect((await call('owner', 'patch', `/admin/garments/${garments[0].id}`, { pieces: 8 })).status).toBe(200);
+  expect((await call('owner', 'post', `/admin/bookings/${booking.id}/finalize-pricing`, {})).status).toBeLessThan(300);
+  expect((await request(app).get(url)).text).toContain('(8 clothes)');
+});
+
+test('the payment QR code is on every invoice that still has something to pay, also those issued before it', async () => {
+  const link = async (body) => pathOf((await call('owner', 'get', `/bookings/${(await order([bag()], body)).body.data.booking.id}`)).body.data.invoiceUrl);
+  const open = await link({ paymentMethod: 'wallet', paymentStatus: 'pending' });
+  const paid = await link();
+  expect((await request(app).get(open)).text).not.toContain('Scan to pay');
+  const before = (await call('owner', 'get', '/admin/invoice-settings')).body.data.global;
+  try {
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const { url, path: file } = (await call('owner', 'post', '/admin/invoice-settings/upload', { kind: 'paymentQr', image: png })).body.data;
+    require('fs').rmSync(require('../../src/services/upload.service').uploadedFilePath(file));
+    expect((await call('owner', 'put', '/admin/invoice-settings', { settings: { paymentQrUrl: url, paymentId: 'shop@examplebank' } })).status).toBe(200);
+    const page = (await request(app).get(open)).text;
+    expect(page).toContain('Scan to pay via UPI');
+    expect(page).toContain('shop@examplebank');
+    expect(page).toContain(url);
+    expect((await request(app).get(paid)).text).not.toContain('Scan to pay');
+    await call('owner', 'put', '/admin/invoice-settings', { settings: { show: { paymentQr: false } } });
+    expect((await request(app).get(open)).text).not.toContain('Scan to pay');
+  } finally {
+    await call('owner', 'put', '/admin/invoice-settings', { reset: true });
+    if (Object.keys(before).length) await call('owner', 'put', '/admin/invoice-settings', { settings: before });
+  }
 });

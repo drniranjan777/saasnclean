@@ -563,8 +563,8 @@ const BILLABLE = ['picked_up', 'in_process', 'ready'];
 
 /**
  * PUT /api/v1/admin/bookings/:id/bill
- * Body: { items: [{ itemId?, serviceId?, name?, quantity, price?, kg? }] } — the counted clothes of a bulk pickup.
- * With kg the price is for 1 kg, and the line is one bag of that weight.
+ * Body: { items: [{ itemId?, serviceId?, name?, quantity, price?, kg?, pieces? }] } — the counted clothes of a bulk pickup.
+ * With kg the price is for 1 kg, and the line is one bag of that weight with so many clothes (pieces) in it.
  * Catalogue items are priced at the store's price; custom lines need a name and price. Pickup & delivery charges
  * come from the store's rule and the customer's plan (free delivery, member discount) at the time of billing.
  * Replaces any earlier bill. Not allowed once the order is paid, handed over or cancelled.
@@ -615,12 +615,12 @@ const billBooking = async (req, res, next) => {
         name = name || item.name;
         price = price ?? storePrice;
       }
-      const weighed = byWeight({ kg: l.kg, kgRate: price }, name || 'Item', (message) => Object.assign(new Error(message), { statusCode: 422 }));
+      const weighed = byWeight({ kg: l.kg, kgRate: price, pieces: l.pieces }, name || 'Item', (message) => Object.assign(new Error(message), { statusCode: 422 }));
       if (weighed) price = weighed.price;
       const lineTotal = money(price * qty);
       subtotal += lineTotal;
       quantity += qty;
-      rows.push({ bookingId: booking.id, itemId: l.itemId || null, ...(l.itemId && l.serviceId && { serviceId: l.serviceId }), name: name.slice(0, 120), quantity: qty, price: money(price), ...(weighed && { kg: weighed.kg, kgRate: weighed.kgRate }), lineTotal, itemNote: text(l.note).slice(0, 255) || null });
+      rows.push({ bookingId: booking.id, itemId: l.itemId || null, ...(l.itemId && l.serviceId && { serviceId: l.serviceId }), name: name.slice(0, 120), quantity: qty, price: money(price), ...(weighed && { kg: weighed.kg, kgRate: weighed.kgRate, pieces: weighed.pieces }), lineTotal, itemNote: text(l.note).slice(0, 255) || null });
     }
     subtotal = money(subtotal);
 

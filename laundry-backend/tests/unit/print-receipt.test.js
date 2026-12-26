@@ -44,3 +44,39 @@ describe('Thermal receipts', () => {
     expect(page).toContain('size: 58mm 297mm');
   });
 });
+
+describe('What an invoice says', () => {
+  const { invoiceKey, oldInvoiceKey, isInvoiceKey, readInvoiceLink } = require('../../src/services/print.service');
+  const page = (line, pay, more) => renderInvoiceHtml({ ...invoice(), ...more, lines: [{ ...invoice().lines[0], ...line }], meta: { show: { garmentDetails: true } } }, { size: 'a4', pay });
+  const words = (html) => html.replace(/<style>[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+
+  test('tag numbers that follow each other are one range', () => {
+    expect(words(page({ tags: ['N-1-008', 'N-1-009', 'N-1-010', 'N-1-012', 'N-1-013', 'M-2-001'] }))).toContain('Tags: N-1-008 to 010, 012 &amp; 013, M-2-001');
+    expect(words(page({ tags: ['N-1-001'] }))).toContain('Tag: N-1-001');
+    expect(words(page({ tags: ['N-9', 'N-10'] }))).toContain('Tags: N-9, 10');
+  });
+
+  test('the clothes in a weight', () => {
+    expect(words(page({ kg: 2.8, kgRate: 89, pieces: 9 }))).toContain('Shirt (9 clothes)');
+    expect(words(page({ kg: 2.8, kgRate: 89 }))).not.toContain('clothes');
+  });
+
+  test('a payment QR code only from a safe address, and only when something is due', () => {
+    const pay = { qrUrl: 'https://x.example/uploads/branding/qr.png', id: 'a<b>@bank' };
+    expect(page({}, pay)).toContain('src="https://x.example/uploads/branding/qr.png"');
+    expect(page({}, pay)).toContain('a&lt;b&gt;@bank');
+    for (const qrUrl of ['', 'javascript:alert(1)', 'https://x.example/"onerror="x']) expect(page({}, { ...pay, qrUrl })).not.toContain('Scan to pay');
+    expect(page({}, pay, { payment: { balanceDue: 0 } })).not.toContain('Scan to pay');
+    expect(page({}, pay, { status: 'cancelled' })).not.toContain('Scan to pay');
+  });
+
+  test('the short key of a link, and the longer one of links sent before', () => {
+    const id = '7b0f4a0e-0000-4000-8000-000000000001';
+    expect(invoiceKey(id)).toMatch(/^[0-9a-hjkmnp-tv-z]{8}$/);
+    expect([invoiceKey(id), oldInvoiceKey(id)].every(k => isInvoiceKey(k, id))).toBe(true);
+    expect(isInvoiceKey(invoiceKey(id), 'another')).toBe(false);
+    expect(readInvoiceLink(`A-0013-${invoiceKey(id).toUpperCase()}`)).toEqual({ orderNumber: 'A-0013', key: invoiceKey(id) });
+    expect(readInvoiceLink(`0013-${oldInvoiceKey(id)}`)).toEqual({ orderNumber: '0013', key: oldInvoiceKey(id) });
+    expect(readInvoiceLink('0013')).toBeNull();
+  });
+});

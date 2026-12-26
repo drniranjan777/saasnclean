@@ -13,7 +13,7 @@ import {
   rupee, errMsg, label, badgeClass, openPrintWindow, invoiceLink, GARMENT_STATUSES, PAPER_SIZES, LABEL_SIZES, loadCatalogue,
 } from '../utils/billing';
 import { can } from '../utils/roles';
-import { cleanAmount, cleanKg, isAmount, isKg } from './pos/billMath';
+import { cleanAmount, cleanKg, isAmount, isKg, piecesOf } from './pos/billMath';
 
 /**
  * Garments & billing for one order: every physical garment is its own record with its own tag and price.
@@ -39,7 +39,7 @@ export default function GarmentBillingPage() {
   const [orderDiscount, setOrderDiscount] = useState('');
   const [paperSize, setPaperSize] = useState('');
   const [labelSize, setLabelSize] = useState('');
-  const [add, setAdd] = useState({ itemId: '', name: '', serviceId: '', price: '', quantity: 1, kg: '' });
+  const [add, setAdd] = useState({ itemId: '', name: '', serviceId: '', price: '', quantity: 1, kg: '', pieces: '' });
   const [pay, setPay] = useState({ amount: '', method: 'cash', reference: '' });
 
   const loadInvoice = async () => {
@@ -126,9 +126,9 @@ export default function GarmentBillingPage() {
     if (add.itemId) body.itemId = add.itemId;
     if (add.name.trim()) body.name = add.name.trim();
     if (add.price !== '') body.price = Number(add.price);
-    if (byKg) Object.assign(body, { quantity: 1, kg: Number(add.kg) });
+    if (byKg) Object.assign(body, { quantity: 1, kg: Number(add.kg), pieces: piecesOf(add.pieces) || undefined });
     const res = await run(() => api.post(`/admin/bookings/${id}/garments`, body));
-    if (res) setAdd({ itemId: '', name: '', serviceId: add.serviceId, price: '', quantity: 1, kg: '' });
+    if (res) setAdd({ itemId: '', name: '', serviceId: add.serviceId, price: '', quantity: 1, kg: '', pieces: '' });
   };
 
   const finalize = () => run(() => api.post(`/admin/bookings/${id}/finalize-pricing`, orderDiscount !== '' ? { orderDiscount: Number(orderDiscount) } : {}), { reloadInvoice: true });
@@ -270,7 +270,8 @@ export default function GarmentBillingPage() {
                   </select>
                 </label>
                 <label className="text-xs text-gray-500">{byKg ? 'Price per kg' : 'Price'}<input type="number" min="0" step="0.01" value={add.price} onChange={(e) => setAdd({ ...add, price: e.target.value })} placeholder={add.itemId ? 'Default' : '0.00'} className="block border rounded-lg px-2 py-1.5 text-sm w-24" /></label>
-                {byKg ? <label className="text-xs text-gray-500">Weight (kg)<input type="number" min="0" step="0.001" value={add.kg} placeholder="2.5" onChange={(e) => setAdd({ ...add, kg: e.target.value })} className="block border rounded-lg px-2 py-1.5 text-sm w-20" /></label>
+                {byKg ? <><label className="text-xs text-gray-500">Weight (kg)<input type="number" min="0" step="0.001" value={add.kg} placeholder="2.5" onChange={(e) => setAdd({ ...add, kg: e.target.value })} className="block border rounded-lg px-2 py-1.5 text-sm w-20" /></label>
+                  <label className="text-xs text-gray-500">Clothes<input inputMode="numeric" value={add.pieces} placeholder="9" onChange={(e) => setAdd({ ...add, pieces: e.target.value.replace(/\D/g, '').slice(0, 4) })} className="block border rounded-lg px-2 py-1.5 text-sm w-16" /></label></>
                   : <label className="text-xs text-gray-500">Qty<input type="number" min="1" max="50" value={add.quantity} onChange={(e) => setAdd({ ...add, quantity: e.target.value })} className="block border rounded-lg px-2 py-1.5 text-sm w-16" /></label>}
                 <button disabled={busy || (byKg && !isKg(add.kg)) || (!add.itemId && (!add.name.trim() || add.price === ''))} onClick={addGarment} className="inline-flex items-center gap-1 px-3 py-2 bg-secondary text-white rounded-lg text-sm font-medium disabled:opacity-50"><HiOutlinePlus className="w-4 h-4" />Add individual garment</button>
               </div>
@@ -414,23 +415,26 @@ function Row({ k, v, bold, warn }) {
   );
 }
 
-/** "2.5 kg × 60" of clothes billed by weight: either one sets the price */
+/** "2.5 kg × 60" of clothes billed by weight: either one sets the price. Below it, how many clothes are in it. */
 function WeightBox({ g, disabled, onPatch }) {
   const usual = g.kgRate ?? g.perKgPrice ?? (Number(g.kg) > 0 ? Math.round((Number(g.price) / Number(g.kg)) * 100) / 100 : '');
   const [kg, setKg] = useState(Number(g.kg) > 0 ? String(Number(g.kg)) : '');
   const [rate, setRate] = useState(usual === '' ? '' : String(Number(usual)));
-  useEffect(() => { setKg(Number(g.kg) > 0 ? String(Number(g.kg)) : ''); setRate(usual === '' ? '' : String(Number(usual))); }, [g.kg, usual]);
+  const [pieces, setPieces] = useState(g.pieces ? String(g.pieces) : '');
+  useEffect(() => { setKg(Number(g.kg) > 0 ? String(Number(g.kg)) : ''); setRate(usual === '' ? '' : String(Number(usual))); setPieces(g.pieces ? String(g.pieces) : ''); }, [g.kg, usual, g.pieces]);
   const save = () => {
     if (Number(kg) === Number(g.kg || 0) && (!kg || Number(rate) === Number(usual))) return;
     if (!isKg(kg)) { toast.error('Enter the weight in kg'); return; }
     if (!isAmount(rate)) { toast.error('Enter an amount'); return; }
-    onPatch({ kg: Number(kg), kgRate: Number(rate) });
+    onPatch({ kg: Number(kg), kgRate: Number(rate), pieces: piecesOf(pieces) || null });
   };
+  const savePieces = () => { if (Number(g.kg) > 0 && piecesOf(pieces) !== (g.pieces || 0)) onPatch({ pieces: piecesOf(pieces) || null }); };
   const box = { disabled, inputMode: 'decimal', onBlur: save, onKeyDown: (e) => { if (e.key === 'Enter') e.currentTarget.blur(); }, className: 'w-14 border rounded px-1 py-0.5 text-right disabled:bg-gray-50' };
   return (
-    <span className="mt-1 flex items-center justify-end gap-1 text-xs text-gray-500 whitespace-nowrap">
+    <span className="mt-1 flex flex-wrap items-center justify-end gap-1 text-xs text-gray-500 whitespace-nowrap">
       <input {...box} value={kg} placeholder="2.5" onChange={(e) => setKg(cleanKg(e.target.value))} aria-label={`Weight of ${g.tagNumber} in kg`} />kg ×
       <input {...box} value={rate} onChange={(e) => setRate(cleanAmount(e.target.value))} aria-label={`Price per kg of ${g.tagNumber}`} />
+      <span className="flex items-center gap-1"><input {...box} inputMode="numeric" value={pieces} placeholder="9" onBlur={savePieces} onChange={(e) => setPieces(e.target.value.replace(/\D/g, '').slice(0, 4))} aria-label={`Number of clothes in ${g.tagNumber}`} />clothes</span>
     </span>
   );
 }

@@ -333,8 +333,8 @@ export function useBill({ storeId, config, services, priceFor, serviceId, onServ
 
   const add = (item, service, price) => addGarments([{ itemId: item.id, name: item.name, serviceId: service || null, price, priceUnsure: !props.current.config }]);
   /** Clothes priced per kg; usual: the store's own price of 1 kg */
-  const addWeighed = (item, service, { kg, kgRate }, usual) => addGarments([{
-    itemId: item.id, name: item.name, serviceId: service || null, ...weighed(kg, kgRate), priceEdited: paise(kgRate) !== paise(usual), priceUnsure: !props.current.config && paise(kgRate) === paise(usual),
+  const addWeighed = (item, service, { kg, kgRate, pieces }, usual) => addGarments([{
+    itemId: item.id, name: item.name, serviceId: service || null, ...weighed(kg, kgRate, pieces), priceEdited: paise(kgRate) !== paise(usual), priceUnsure: !props.current.config && paise(kgRate) === paise(usual),
   }]);
   const addCustom = ({ name, price, quantity }, service) => {
     const count = Math.max(1, Math.min(MAX_COPIES, parseInt(quantity, 10) || 1));
@@ -352,11 +352,11 @@ export function useBill({ storeId, config, services, priceFor, serviceId, onServ
     if (!g || paise(g.price) === paise(price)) return true;
     return edit({ type: 'update', key, changes: { price: Number(price), priceEdited: true, priceUnsure: false } });
   };
-  const setWeight = (key, { kg, kgRate }) => {
+  const setWeight = (key, { kg, kgRate, pieces }) => {
     const g = get().garments.find(x => x.key === key);
     if (!g) return false;
     const same = paise(kgRate) === paise(g.kgRate ?? g.price);
-    return edit({ type: 'update', key, changes: { ...weighed(kg, kgRate), ...(same ? {} : { priceEdited: true, priceUnsure: false }) } });
+    return edit({ type: 'update', key, changes: { ...weighed(kg, kgRate, pieces), ...(same ? {} : { priceEdited: true, priceUnsure: false }) } });
   };
   const updateGarment = (key, changes) => edit({ type: 'update', key, changes });
   /** Another service for a garment: that service's price, unless the price was set by hand */

@@ -8,6 +8,7 @@ const ARABIC_WORDS = {
   GST: 'الضريبة', 'GST included': 'شاملة الضريبة', GSTIN: 'الرقم الضريبي', SAC: 'رمز الخدمة',
   'Invoice no.': 'رقم الفاتورة', 'Invoice date': 'تاريخ الفاتورة', 'Order no.': 'رقم الطلب', 'Order source': 'مصدر الطلب', Payment: 'الدفع',
   Date: 'التاريخ', Order: 'الطلب', Source: 'المصدر', Customer: 'العميل', Phone: 'الهاتف', 'Ph:': 'هاتف:', Delivery: 'التسليم',
+  to: 'إلى', 'Tag:': 'رقم القطعة:', 'Tags:': 'أرقام القطع:', 'Price details': 'تفاصيل السعر', 'Scan to pay': 'امسح الرمز للدفع', 'Payment method': 'طريقة الدفع',
   'Bill to': 'فاتورة إلى', 'Pickup date': 'تاريخ الاستلام', 'Expected delivery': 'التسليم المتوقع', 'Place of supply': 'مكان التوريد',
   Description: 'الوصف', Item: 'القطعة', Qty: 'الكمية', Rate: 'السعر', 'Disc.': 'الخصم', Amount: 'المبلغ', Amt: 'المبلغ',
   Laundry: 'غسيل وكي', 'Dry Cleaning': 'تنظيف جاف', 'Steam Ironing': 'كي بالبخار', Washing: 'غسيل', Ironing: 'كي', 'Wash & Iron': 'غسيل وكي', 'Wash & Fold': 'غسيل وطي',

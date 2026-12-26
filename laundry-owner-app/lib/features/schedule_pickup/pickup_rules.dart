@@ -88,7 +88,7 @@ bool canAssign(Map<String, dynamic> b) => const ['pending', 'confirmed', 'pickup
 
 /// One counted line of a bill: from the catalogue ([itemId]), or a custom one with its own price.
 class BillLine {
-  BillLine({this.itemId, this.serviceId, this.service = '', required this.name, required this.price, this.quantity = 1, this.kg = 0, this.edited = false});
+  BillLine({this.itemId, this.serviceId, this.service = '', required this.name, required this.price, this.quantity = 1, this.kg = 0, this.pieces = 0, this.edited = false});
   final String? itemId;
   final String? serviceId; // the item is priced by it
   final String service; // its name
@@ -96,11 +96,12 @@ class BillLine {
   double price; // of 1 kg when it has a weight
   int quantity;
   double kg; // 0: counted, not weighed
+  int pieces; // clothes in the weight; 0: not counted
   bool edited; // the price of 1 kg was typed
 
   int get paise => kg > 0 ? weightPaise(kg, price) : toPaise(price) * quantity;
   // The server prices catalogue items itself
-  Map<String, dynamic> get json => itemId != null ? {'itemId': itemId, 'serviceId': ?serviceId, 'quantity': quantity, if (kg > 0) 'kg': kg, if (edited) 'price': price} : {'name': name, 'price': price, 'quantity': quantity};
+  Map<String, dynamic> get json => itemId != null ? {'itemId': itemId, 'serviceId': ?serviceId, 'quantity': quantity, if (kg > 0) 'kg': kg, if (kg > 0 && pieces > 0) 'pieces': pieces, if (edited) 'price': price} : {'name': name, 'price': price, 'quantity': quantity};
 }
 
 // ---- Activity log ----

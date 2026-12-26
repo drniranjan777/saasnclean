@@ -154,7 +154,7 @@ describe('The bill', () => {
       expect(arabic).toContain('dir="rtl"');
       expect(arabic).toContain('فاتورة ضريبية');
       expect(arabic).toContain('ضريبة القيمة المضافة 5%');
-      if (size === 'a4') expect(arabic).toMatch(/مكان التوريد<\/span> دبي</);
+      if (size === 'a4') expect(arabic).toMatch(/مكان التوريد<\/td><td>دبي</);
       expect(arabic).toContain('رقم التسجيل الضريبي (TRN)');
       expect(arabic).not.toMatch(/GST|₹|undefined|>(Subtotal|Grand total|Qty|Invoice)</);
     }

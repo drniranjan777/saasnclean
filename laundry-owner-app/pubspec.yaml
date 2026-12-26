@@ -1,7 +1,7 @@
 name: laundry_owner
 description: "NClean POS: store management app for the owner and branch staff"
 publish_to: 'none'
-version: 1.8.0+11
+version: 1.9.0+12
 
 environment:
   sdk: ^3.13.4

@@ -93,13 +93,16 @@ export const linePieces = (i) => Number(i.receivedQuantity ?? i.pickupQuantity ?
 /** Pieces in an order */
 export const pieceCount = (booking) => (booking.items || []).reduce((n, i) => n + linePieces(i), 0);
 
+/** " (9 pcs)" that a weight has in it */
+const piecesNote = (i) => (i.pieces ? ` (${i.pieces} pcs)` : '');
+
 /** "2 × Shirt, 1 × Pant, 1 × Blazer" (same item lines are added up; lines with no pieces are left out) */
 export const itemsSummary = (booking) => {
   const totals = new Map();
   const bags = []; // by weight
   for (const i of booking.items || []) {
     const name = (i.name || 'Item').trim();
-    if (Number(i.kg) > 0) { bags.push(`${Number(i.kg)} kg ${named(name)}`); continue; }
+    if (Number(i.kg) > 0) { bags.push(`${Number(i.kg)} kg ${named(name)}${piecesNote(i)}`); continue; }
     totals.set(name, (totals.get(name) || 0) + linePieces(i));
   }
   return [...bags, ...[...totals].filter(([, qty]) => qty > 0).map(([name, qty]) => `${qty} × ${named(name)}`)].join(', ');
@@ -162,7 +165,7 @@ export const itemsSentence = (booking) => {
   for (const i of booking.items || []) {
     const shown = (i.name || 'item').trim() || 'item';
     const name = named(shown) === shown ? shown.toLowerCase() : named(shown);
-    if (Number(i.kg) > 0) { bags.push(`${Number(i.kg)} kg ${name}`); continue; }
+    if (Number(i.kg) > 0) { bags.push(`${Number(i.kg)} kg ${name}${piecesNote(i)}`); continue; }
     totals.set(name, (totals.get(name) || 0) + linePieces(i));
     if (named(shown) !== shown) arabic.add(name);
   }

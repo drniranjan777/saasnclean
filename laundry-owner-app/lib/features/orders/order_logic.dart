@@ -186,7 +186,7 @@ String itemsText(Order o) {
   for (final i in asList(o['items'])) {
     final name = str(i['name']).trim().isEmpty ? 'Item' : str(i['name']).trim();
     if (toNum(i['kg']) > 0) {
-      weighed.add('${kgText(i['kg'])} $name');
+      weighed.add('${kgText(i['kg'])} $name${piecesText(i['pieces'])}');
       continue;
     }
     totals[name] = (totals[name] ?? 0) + linePieces(i);

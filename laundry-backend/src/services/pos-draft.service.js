@@ -66,7 +66,7 @@ const garmentInput = (g, position) => {
     name,
     serviceId: g.serviceId || null,
     price: fromPaise(toPaise(price)),
-    ...(weighed && { kg: weighed.kg, kgRate: weighed.kgRate }),
+    ...(weighed && { kg: weighed.kg, kgRate: weighed.kgRate, ...(weighed.pieces && { pieces: weighed.pieces }) }),
     discount: fromPaise(toPaise(discount)),
     color: textInput(g.color, 60, `${name}: the colour`),
     size: textInput(g.size, 30, `${name}: the size`),
@@ -203,7 +203,7 @@ const orderLines = async (garments, { locationId, defaultService }, transaction)
     const unitP = toPaise(g.price) - toPaise(g.discount);
     const key = JSON.stringify([itemId, g.name, serviceId, g.size, g.color, toPaise(g.price), toPaise(g.discount), g.kg ? at : null]);
     if (!lines.has(key)) {
-      lines.set(key, { itemId, name: g.name, serviceId, size: g.size || null, color: null, garmentColor: g.color || null, price: fromPaise(unitP), unitP, kg: g.kg ?? null, kgRate: g.kgRate ?? null, garments: [] });
+      lines.set(key, { itemId, name: g.name, serviceId, size: g.size || null, color: null, garmentColor: g.color || null, price: fromPaise(unitP), unitP, kg: g.kg ?? null, kgRate: g.kgRate ?? null, pieces: g.pieces ?? null, garments: [] });
     }
     lines.get(key).garments.push({ ...g, itemId, serviceId, at, defaultPrice: weightPrice(prices.price(itemId, serviceId), g.kg) });
   });

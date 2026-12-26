@@ -52,8 +52,8 @@ const buildLines = (booking, items, garments, services, catalogue) => {
     const serviceAr = serviceArabic.get(row.serviceId);
     return { ...(nameAr && { nameAr }), ...(serviceAr && { serviceAr }), ...(item?.imageUrl && { image: item.imageUrl }) };
   };
-  // Billed by weight: the invoice prints "2.5 kg" at the price of 1 kg (none when the amount was set by hand)
-  const weight = (row) => (row.kg ? { kg: Number(row.kg), kgRate: row.kgRate === null ? null : Number(row.kgRate) } : {});
+  // Billed by weight: the invoice prints "(9 clothes) 2.5 kg" at the price of 1 kg (none when the amount was set by hand)
+  const weight = (row) => (row.kg ? { kg: Number(row.kg), kgRate: row.kgRate === null ? null : Number(row.kgRate), ...(row.pieces && { pieces: row.pieces }) } : {});
   const useGarments = garments.length > 0 && (booking.pricingStatus === 'finalized' || booking.orderType === 'offline');
   if (!useGarments) {
     return items.map((i, idx) => ({
@@ -205,7 +205,7 @@ const linesFor = async (booking, transaction) => {
   return buildLines(booking, items, garments, services, new Map(catalogue.map(i => [i.id, i])));
 };
 
-const lineKey = (lines, service) => JSON.stringify((lines || []).map(l => [l.name, l[service], l.quantity, toPaise(l.unitPrice), toPaise(l.discount), toPaise(l.lineTotal), l.kg || 0]));
+const lineKey = (lines, service) => JSON.stringify((lines || []).map(l => [l.name, l[service], l.quantity, toPaise(l.unitPrice), toPaise(l.discount), toPaise(l.lineTotal), l.kg || 0, l.pieces || 0]));
 
 /**
  * Do the issued lines still say the same? Services are compared by id, so renaming one doesn't replace invoices;
@@ -260,7 +260,7 @@ const issueInvoice = async (bookingId, { actorId = null, transaction = null, rev
       taxTotal: fromPaise(tax.tax),
       roundOff: fromPaise(tax.roundOff),
       total: booking.total,
-      totalGarments: lines.reduce((s, l) => s + (Number(l.quantity) || 0), 0),
+      totalGarments: lines.reduce((s, l) => s + (Number(l.pieces || l.quantity) || 0), 0),
       lines,
       seller,
       customer,

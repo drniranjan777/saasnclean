@@ -49,8 +49,13 @@ export const cleanKg = (text) => {
   const [whole, ...rest] = String(text ?? '').replace(/[^\d.]/g, '').split('.');
   return rest.length ? `${whole}.${rest.join('').slice(0, 3)}` : whole;
 };
+export const MAX_PIECES = 1000;
+/** How many clothes are in a weight, as typed: a whole number, or 0 when they weren't counted */
+export const piecesOf = (text) => Math.min(MAX_PIECES, parseInt(text, 10) || 0);
+/** "2.5 kg · 9 pcs" */
+export const weightText = (g) => `${kgText(g.kg)}${Number(g.pieces) > 0 ? ` · ${Number(g.pieces)} pcs` : ''}`;
 /** What changes on a garment when it is weighed: its price is for the whole weight */
-export const weighed = (kg, kgRate) => ({ kg, kgRate, price: inRupees(weightP(kg, kgRate)) });
+export const weighed = (kg, kgRate, pieces) => ({ kg, kgRate, pieces: pieces || 0, price: inRupees(weightP(kg, kgRate)) });
 
 const inr = (p, decimals) => `₹${(Math.abs(p) / 100).toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: 2 })}`;
 /** Totals: always 2 decimals, "₹1,177.00" (the mark before a minus keeps it in front in Arabic) */
@@ -136,7 +141,7 @@ export const draftBill = (bill, { ready, serviceId = null } = {}) => {
       color: text(g.color, 60),
       size: text(g.size, 30),
       remarks: text(g.remarks, 255),
-      ...(g.kg ? { kg: g.kg, kgRate: g.kgRate } : {}),
+      ...(g.kg ? { kg: g.kg, kgRate: g.kgRate, ...(g.pieces ? { pieces: g.pieces } : {}) } : {}),
       ...(g.priceEdited ? { priceEdited: true } : {}), // set by hand: another service must not change it
     })),
     customer: { name: text(bill.customer.name, 120), phone: bill.customer.phone || '', userId: bill.customer.userId || null },
@@ -169,6 +174,7 @@ export const billFromDraft = (draft) => {
     size: g.size || '',
     remarks: g.remarks || '',
     kg: Number(g.kg) || 0,
+    pieces: Number(g.pieces) || 0,
     kgRate: g.kgRate === null || g.kgRate === undefined ? null : Number(g.kgRate),
     priceEdited: g.priceEdited === true,
     printedSeq: printedTags.includes(Number(g.seq)) ? Number(g.seq) : null,
@@ -214,7 +220,7 @@ export const orderPayload = (bill, { locationId, totals, ready }) => {
       color: text(g.color, 60) || undefined,
       size: text(g.size, 30) || undefined,
       remarks: text(g.remarks, 255) || undefined,
-      ...(g.kg ? { kg: g.kg, kgRate: g.kgRate ?? undefined } : {}),
+      ...(g.kg ? { kg: g.kg, kgRate: g.kgRate ?? undefined, pieces: g.pieces || undefined } : {}),
       sequence: seqs[i],
     })),
     discount: inRupees(totals.discount),

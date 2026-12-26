@@ -1,4 +1,4 @@
-import { ltr, tServer } from '../i18n';
+import { country, ltr, tServer } from '../i18n';
 import { ask } from '../components/AskDialog';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -43,7 +43,7 @@ const SHOW = [
   ['logo', 'Logo'], ['customerAddress', 'Customer address'], ['customerPhone', 'Customer mobile'], ['orderSource', 'Order source'],
   ['pickupDate', 'Pickup date'], ['deliveryDate', 'Delivery date'], ['garmentDetails', 'Garment details (colour, brand, remarks)'],
   ['itemPictures', 'Item pictures'], ['serviceType', 'Service type'], ['discount', 'Discount line'], ['paymentHistory', 'Payment history'], ['balance', 'Balance due'],
-  ['barcode', 'Invoice barcode'], ['signature', 'Signature'], ['seal', 'Seal / stamp'], ['terms', 'Terms & conditions'], ['thankYou', 'Thank-you note'],
+  ['paymentQr', 'Payment QR code'], ['signature', 'Signature'], ['seal', 'Seal / stamp'], ['terms', 'Terms & conditions'], ['thankYou', 'Thank-you note'],
 ];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -106,6 +106,15 @@ export default function InvoiceSettingsPage() {
   const [previewKind, setPreviewKind] = useState('invoice');
   const [previewHtml, setPreviewHtml] = useState('');
   const frame = useRef(null);
+  const box = useRef(null);
+  const [room, setRoom] = useState(0); // how wide the preview's place is
+  const loaded = !!form;
+  useEffect(() => {
+    if (!box.current) return undefined;
+    const watch = new ResizeObserver(([e]) => setRoom(e.contentRect.width));
+    watch.observe(box.current);
+    return () => watch.disconnect();
+  }, [loaded]);
 
   const locationParam = isManager ? undefined : (scope === 'global' ? undefined : scope);
   const load = async () => {
@@ -174,6 +183,9 @@ export default function InvoiceSettingsPage() {
       toast.success('Uploaded. Save to use it.');
     } catch (err) { toast.error(errMsg(err, 'Upload failed')); }
   };
+  // A4 and A5 are shown as the whole page, made smaller to fit: in a narrow frame they would fold as on a phone
+  const pageWidth = previewKind === 'invoice' && ['a4', 'a5'].includes(form.paperSize) ? 800 : 0;
+  const scale = pageWidth && room ? Math.min(1, room / pageWidth) : 1;
   const testPrint = () => {
     const w = frame.current?.contentWindow;
     if (!w) return;
@@ -230,6 +242,25 @@ export default function InvoiceSettingsPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          </Section>
+
+          <Section title="Payment QR code" note="Your own QR code from Google Pay, PhonePe, Paytm or your bank. Customers scan it on the invoice and pay you directly. It is printed while something is left to pay.">
+            <div className="flex flex-wrap items-start gap-4">
+              <div className="border rounded-lg p-3 text-center w-44">
+                {val('paymentQrUrl') ? <img src={mediaUrl(val('paymentQrUrl'))} alt="Payment QR code" className="h-32 mx-auto object-contain mb-2" /> : <div className="h-32 flex items-center justify-center text-xs text-gray-400 mb-2">No QR code yet</div>}
+                <div className="flex justify-center gap-2">
+                  <label className={`inline-flex items-center gap-1 px-2 py-1 border rounded text-xs ${editable('paymentQrUrl') ? 'cursor-pointer' : 'opacity-50'}`}>
+                    <HiOutlineUpload className="w-3.5 h-3.5" />Upload
+                    <input type="file" accept="image/png,image/jpeg,image/webp" disabled={!editable('paymentQrUrl')} className="hidden" onChange={(e) => { upload('paymentQr', e.target.files?.[0]); e.target.value = ''; }} />
+                  </label>
+                  {val('paymentQrUrl') && editable('paymentQrUrl') && <button onClick={() => set('paymentQrUrl', '')} className="px-2 py-1 border rounded text-xs text-red-600">Remove</button>}
+                </div>
+              </div>
+              <div className="flex-1 min-w-[14rem] space-y-3">
+                <Field path="paymentId" title={country.code === 'IN' ? 'UPI ID (printed under the code)' : 'Payment ID or phone (printed under the code)'} placeholder={country.code === 'IN' ? /* i18n-ignore */ 'yourshop@bank' : ''} />
+                <p className="text-xs text-gray-500">Use a square picture of only the code, cut close to its edges, at least 500 × 500 pixels. After saving, scan the preview with your own phone and check the name it shows.</p>
+              </div>
             </div>
           </Section>
 
@@ -295,7 +326,9 @@ export default function InvoiceSettingsPage() {
               <span className="text-xs text-gray-400 mr-auto">Live preview · sample data</span>
               <button onClick={testPrint} className="inline-flex items-center gap-1 px-3 py-1.5 border rounded-lg text-sm"><HiOutlinePrinter className="w-4 h-4" />Test print</button>
             </div>
-            <iframe ref={frame} title="Preview" srcDoc={previewHtml.replace(/src="(\/uploads\/[^"]+)"/g, (_, p) => `src="${mediaUrl(p)}"`)} sandbox="allow-same-origin allow-modals" className="w-full h-[75vh] border rounded-lg bg-gray-100" />
+            <div ref={box} dir="ltr" className="w-full h-[75vh] border rounded-lg bg-gray-100 overflow-hidden">
+            <iframe ref={frame} title="Preview" srcDoc={previewHtml.replace(/src="(\/uploads\/[^"]+)"/g, (_, p) => `src="${mediaUrl(p)}"`)} sandbox="allow-same-origin allow-modals" className="border-0" style={{ width: scale < 1 ? pageWidth : '100%', height: `${100 / scale}%`, transform: scale < 1 ? `scale(${scale})` : undefined, transformOrigin: '0 0' }} />
+            </div>
             <p className="text-[11px] text-gray-400 mt-2">Thermal and label sizes depend on the printer driver. Check alignment with a test print and use the printer offsets if needed.</p>
           </div>
         </div>

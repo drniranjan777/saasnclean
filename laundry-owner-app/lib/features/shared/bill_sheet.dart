@@ -30,7 +30,7 @@ class _BillSheetState extends ConsumerState<_BillSheet> {
     for (final i in asList(widget.booking['items']))
       BillLine(
         itemId: i['itemId'] as String?, serviceId: i['itemId'] == null ? null : i['serviceId'] as String?, service: str(i['serviceName']), name: str(i['name']), //
-        price: toNum(i['kg']) > 0 && i['kgRate'] == null ? fromPaise(toPaise(toNum(i['price']) / toNum(i['kg']))) : toNum(i['kgRate'] ?? i['price']), quantity: toInt(i['quantity']), kg: toNum(i['kg']), edited: toNum(i['kg']) > 0,
+        price: toNum(i['kg']) > 0 && i['kgRate'] == null ? fromPaise(toPaise(toNum(i['price']) / toNum(i['kg']))) : toNum(i['kgRate'] ?? i['price']), quantity: toInt(i['quantity']), kg: toNum(i['kg']), pieces: toInt(i['pieces']), edited: toNum(i['kg']) > 0,
       ),
   ];
   bool _busy = false;
@@ -48,7 +48,7 @@ class _BillSheetState extends ConsumerState<_BillSheet> {
       final rate = service == null ? toNum(i['price']) : priceFor(i, service)!;
       final w = await askWeight(context, name: str(i['name']), rate: rate);
       if (w == null || !mounted) return;
-      return setState(() => _lines.add(BillLine(itemId: str(i['id']), serviceId: service?['id'] as String?, service: str(service?['name']), name: str(i['name']), price: w.rate, kg: w.kg, edited: toPaise(w.rate) != toPaise(rate))));
+      return setState(() => _lines.add(BillLine(itemId: str(i['id']), serviceId: service?['id'] as String?, service: str(service?['name']), name: str(i['name']), price: w.rate, kg: w.kg, pieces: w.pieces, edited: toPaise(w.rate) != toPaise(rate))));
     }
     setState(() {
       final same = _lines.where((l) => l.itemId == i['id'] && (service == null || l.serviceId == service['id'])).firstOrNull;
@@ -164,18 +164,19 @@ class _BillSheetState extends ConsumerState<_BillSheet> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(l.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.text.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
-                  Text('${l.kg > 0 ? weightText(l.kg, l.price) : '${rupees(l.price)} each'}${l.itemId == null ? ' · custom' : (l.service.isEmpty ? '' : ' · ${l.service}')} · ${rupees(fromPaise(l.paise))}', style: context.text.bodySmall?.copyWith(color: AppColors.muted)),
+                  Text('${l.kg > 0 ? weightText(l.kg, l.price, l.pieces) : '${rupees(l.price)} each'}${l.itemId == null ? ' · custom' : (l.service.isEmpty ? '' : ' · ${l.service}')} · ${rupees(fromPaise(l.paise))}', style: context.text.bodySmall?.copyWith(color: AppColors.muted)),
                 ]),
               ),
               if (l.kg > 0)
                 TextButton(
                   onPressed: () async {
-                    final w = await askWeight(context, name: l.name, rate: l.price, kg: l.kg, action: 'Done');
+                    final w = await askWeight(context, name: l.name, rate: l.price, kg: l.kg, pieces: l.pieces, action: 'Done');
                     if (w == null || !mounted) return;
                     setState(() {
                       l.edited = l.edited || toPaise(w.rate) != toPaise(l.price);
                       l.price = w.rate;
                       l.kg = w.kg;
+                      l.pieces = w.pieces;
                     });
                   },
                   child: Text(kgText(l.kg)),

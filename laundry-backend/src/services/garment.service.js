@@ -198,6 +198,7 @@ const createGarments = async (booking, specs, actorId, transaction, { clonedFrom
       ...prices,
       kg: spec.kg ?? null,
       kgRate: spec.kgRate ?? null,
+      pieces: spec.pieces ?? null,
       ...attrFields(spec),
       status: 'received',
       clonedFromId: spec.clonedFromId || clonedFromId,
@@ -244,9 +245,9 @@ const addGarments = async (booking, input, actorId, transaction) => {
   const def = await defaultPrice({ itemId, serviceId, locationId: booking.locationId }, transaction);
   const price = input.price !== undefined && input.price !== '' && input.price !== null ? input.price : def;
   if (price === null || price === undefined) throw garmentError(422, 'Enter a price for this garment');
-  const weighed = byWeight({ kg: input.kg, kgRate: input.kgRate ?? price }, name, (m) => garmentError(422, m), MAX_PRICE);
+  const weighed = byWeight({ kg: input.kg, kgRate: input.kgRate ?? price, pieces: input.pieces }, name, (m) => garmentError(422, m), MAX_PRICE);
   await assertWeighed([{ itemId, kg: weighed?.kg }], transaction);
-  const specs = Array.from({ length: quantity }, () => ({ ...input, itemId, serviceId, name, price, kg: null, kgRate: null, ...weighed, defaultPrice: weightPrice(def, weighed?.kg) }));
+  const specs = Array.from({ length: quantity }, () => ({ ...input, itemId, serviceId, name, price, kg: null, kgRate: null, pieces: null, ...weighed, defaultPrice: weightPrice(def, weighed?.kg) }));
   const created = await createGarments(booking, specs, actorId, transaction);
   await markPricingOpen(booking, transaction);
   return created;
@@ -290,7 +291,7 @@ const expandItems = async (booking, { bookingItemId = null } = {}, actorId, tran
     if (pieces !== item.quantity) repriced = true;
     for (let i = 0; i < missing; i += 1) {
       specs.push({
-        bookingItemId: item.id, itemId: item.itemId, serviceId, name: item.name, price, defaultPrice: weightPrice(def, item.kg), kg: item.kg, kgRate: item.kgRate,
+        bookingItemId: item.id, itemId: item.itemId, serviceId, name: item.name, price, defaultPrice: weightPrice(def, item.kg), kg: item.kg, kgRate: item.kgRate, pieces: item.pieces,
         color: item.garmentColor || item.color, size: item.size, condition: item.receiveCondition, remarks: item.itemNote,
       });
     }
@@ -312,7 +313,7 @@ const cloneGarment = async (garment, booking, { mode = 'clone', count = 1 }, act
   if (!Number.isInteger(n) || n < 1 || n > 50) throw garmentError(422, 'Copies must be from 1 to 50');
   const base = {
     itemId: garment.itemId, serviceId: garment.serviceId, name: garment.name, bookingItemId: null,
-    price: garment.price, discount: garment.discount, extraCharges: garment.extraCharges, defaultPrice: garment.defaultPrice, kg: garment.kg, kgRate: garment.kgRate,
+    price: garment.price, discount: garment.discount, extraCharges: garment.extraCharges, defaultPrice: garment.defaultPrice, kg: garment.kg, kgRate: garment.kgRate, pieces: garment.pieces,
     description: garment.description, clonedFromId: garment.id, eventNote: `${mode === 'clone' ? 'Cloned' : 'Duplicated'} from ${garment.tagNumber}`,
   };
   const spec = mode === 'clone'
@@ -334,11 +335,19 @@ const updateGarment = async (garment, booking, input, actorId, transaction) => {
   }
   // A weight, or another price per kg, sets the price; a price set by hand on weighed clothes keeps only the weight
   const kg = input.kg ?? garment.kg;
+  const pieces = input.pieces === undefined ? garment.pieces : input.pieces;
+  const problem = (m) => garmentError(422, m);
   const weighed = input.kg !== undefined || (input.kgRate !== undefined && kg)
-    ? byWeight({ kg, kgRate: input.kgRate ?? garment.kgRate }, garment.name, (m) => garmentError(422, m), MAX_PRICE) : null;
+    ? byWeight({ kg, kgRate: input.kgRate ?? garment.kgRate, pieces }, garment.name, problem, MAX_PRICE) : null;
+  // The number of clothes is on the invoice too, so it changes like the weight does: while pricing is open
+  const recounted = !weighed && kg && input.pieces !== undefined ? byWeight({ kg, kgRate: 0, pieces }, garment.name, problem) : null;
+  if (recounted) {
+    assertPricingOpen(booking);
+    changes.pieces = recounted.pieces;
+  }
   if (weighed) {
     input = { ...input, price: weighed.price };
-    Object.assign(changes, { kg: weighed.kg, kgRate: weighed.kgRate });
+    Object.assign(changes, { kg: weighed.kg, kgRate: weighed.kgRate, pieces: weighed.pieces });
   } else if (input.price !== undefined && garment.kg && toPaise(input.price) !== toPaise(garment.price)) changes.kgRate = null;
   const touchesPrice = ['price', 'discount', 'extraCharges', 'serviceId'].some(k => input[k] !== undefined);
   if (touchesPrice) {
@@ -360,7 +369,7 @@ const updateGarment = async (garment, booking, input, actorId, transaction) => {
   if (changes.serviceId !== undefined && before.serviceId !== changes.serviceId) {
     await logEvent(garment, 'service_change', { from: before.serviceId, to: changes.serviceId, actorId }, transaction);
   }
-  if (touchesPrice) await markPricingOpen(booking, transaction);
+  if (touchesPrice || recounted) await markPricingOpen(booking, transaction);
   return garment;
 };
 

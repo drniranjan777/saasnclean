@@ -6,6 +6,7 @@ import { TbCheck, TbX } from 'react-icons/tb';
 import api from '../../api/axios';
 import { statusBadge, statusLabel, formatDateTime, boardStatus, timeLabel } from '../../utils/orderStatus';
 import { formatPhone, placeOf, linePieces, dayWord, validDay, FINISHED, METHOD_LABELS } from './helpers';
+import { weightText } from '../pos/billMath';
 import { orderActions } from './OrderCard';
 import { boardAction } from './BoardCard';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
@@ -258,7 +259,7 @@ export default function OrderDetailsModal({
                       {item.itemNote && <p className="text-xs text-orange-500">⚠ {item.itemNote}</p>}
                     </div>
                     <div className="text-right">
-                      <span className="text-xs text-slate-500">{Number(item.kg) > 0 ? `${Number(item.kg)} kg` : `×${linePieces(item)}`}</span>
+                      <span className="text-xs text-slate-500">{Number(item.kg) > 0 ? weightText(item) : `×${linePieces(item)}`}</span>
                       <span className="ml-2 font-medium">₹{item.lineTotal || item.line_total}</span>
                     </div>
                   </div>

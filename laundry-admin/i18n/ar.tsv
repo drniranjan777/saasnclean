@@ -756,7 +756,7 @@ Garment details (colour, brand, remarks)	تفاصيل القطعة (اللون،
 Service type	نوع الخدمة
 Discount line	سطر الخصم
 Payment history	سجل المدفوعات
-Invoice barcode	باركود الفاتورة
+Payment QR code	رمز QR للدفع
 Signature	التوقيع
 Seal / stamp	الختم
 Terms & conditions	الشروط والأحكام
@@ -3675,3 +3675,17 @@ per kg	لكل كغ
 {0} kg	{0} كغ
 {0} kg {1}	{0} كغ {1}
 Total: {0}.	الإجمالي: {0}.
+kg{0}clothes	كغ{0}قطعة
+Number of clothes in {0}	عدد القطع في {0}
+Clothes	القطع
+clothes	قطعة
+({0} pcs)	({0} قطعة)
+· {0} pcs	· {0} قطعة
+Number of clothes (optional)	عدد القطع (اختياري)
+({0} clothes)	({0} قطعة)
+{0}: the number of clothes must be from 1 to {1}	{0}: يجب أن يكون عدد القطع من 1 إلى {1}
+Your own QR code from Google Pay, PhonePe, Paytm or your bank. Customers scan it on the invoice and pay you directly. It is printed while something is left to pay.	رمز QR الخاص بك من تطبيق الدفع أو البنك. يمسحه العملاء من الفاتورة ويدفعون لك مباشرة. يُطبع ما دام هناك مبلغ متبقٍ.
+No QR code yet	لا يوجد رمز QR بعد
+UPI ID (printed under the code)	معرّف UPI (يُطبع تحت الرمز)
+Payment ID or phone (printed under the code)	معرّف الدفع أو الهاتف (يُطبع تحت الرمز)
+Use a square picture of only the code, cut close to its edges, at least 500 × 500 pixels. After saving, scan the preview with your own phone and check the name it shows.	استخدم صورة مربعة للرمز فقط، مقصوصة قرب حوافه، بحجم 500 × 500 بكسل على الأقل. بعد الحفظ، امسح المعاينة بهاتفك وتحقق من الاسم الظاهر.

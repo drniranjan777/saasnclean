@@ -54,8 +54,12 @@ app.get('/health', (req, res) => {
   res.status(200).json({ status: 'OK', timestamp: new Date().toISOString() });
 });
 
+// The invoice link sent to customers
+const { storeCurrency } = require('./middlewares/store-currency.middleware');
+app.get('/invoice/:link', storeCurrency, require('./controllers/print.controller').customerInvoicePage);
+
 // API routes
-app.use('/api/v1', require('./middlewares/store-currency.middleware').storeCurrency, routes);
+app.use('/api/v1', storeCurrency, routes);
 
 // 404 handler
 app.use(notFoundHandler);

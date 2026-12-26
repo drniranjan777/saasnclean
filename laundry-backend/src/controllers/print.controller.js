@@ -38,6 +38,12 @@ const readToken = (req, ...types) => {
   }
 };
 
+/** The store's language and payment QR code for its invoices, as they are set now (an invoice issued before has them too) */
+const nowOf = async (invoice, req) => {
+  const s = await getEffectiveSettings(invoice.locationId);
+  return { lang: req.query.lang || s.language, pay: s.show.paymentQr ? { qrUrl: s.paymentQrUrl, id: s.paymentId } : null };
+};
+
 const passQuery = (req) => new URLSearchParams(Object.fromEntries(Object.entries(req.query).filter(([k]) => k === 'print' || k === 'lang'))).toString();
 
 /** GET /api/v1/print/invoice/:token?size=a4|a5|80mm|58mm&print=1 */
@@ -48,26 +54,27 @@ const invoicePage = async (req, res, next) => {
     const invoice = await Invoice.findByPk(payload.id);
     if (!invoice) return errorPage(res, 404, 'Invoice not found');
     const nonce = crypto.randomBytes(12).toString('base64');
-    const lang = req.query.lang || (await getEffectiveSettings(invoice.locationId)).language; // the store's choice; a link on the page switches
-    const html = print.renderInvoiceHtml(await invoiceView(invoice), { size: req.query.size, autoPrint: req.query.print === '1', query: passQuery(req), nonce, lang });
+    const html = print.renderInvoiceHtml(await invoiceView(invoice), { size: req.query.size, autoPrint: req.query.print === '1', query: passQuery(req), nonce, ...await nowOf(invoice, req) });
     return sendPage(res, 200, html, nonce);
   } catch (error) {
     next(error);
   }
 };
 
-/** GET /api/v1/invoice/<order number>-<key> — an order's invoice, from the link its customer got on WhatsApp */
+/**
+ * GET /invoice/<order number>-<key> — an order's invoice, from the link its customer got on WhatsApp.
+ * Links sent before are /api/v1/invoice/<order number>-<longer key>.
+ */
 const customerInvoicePage = async (req, res, next) => {
   try {
-    const [, orderNumber, key] = /^(.{1,40})-([0-9a-f]{24})$/.exec(req.params.link) || [];
+    const { orderNumber, key } = print.readInvoiceLink(req.params.link) || {};
     const booking = orderNumber && await Booking.findOne({ where: { orderNumber }, attributes: ['id'] });
     if (!booking || !print.isInvoiceKey(key, booking.id)) return errorPage(res, 404, 'Invoice not found');
     const invoice = await Invoice.findOne({ where: { bookingId: booking.id, status: 'issued' } });
     if (!invoice) return errorPage(res, 404, 'This order has no invoice at the moment');
     const nonce = crypto.randomBytes(12).toString('base64');
-    const lang = req.query.lang || (await getEffectiveSettings(invoice.locationId)).language;
     const view = await invoiceView(invoice);
-    const html = print.renderInvoiceHtml({ ...view, meta: { ...view.meta, copies: 1 } }, { size: 'a4', nonce, lang, customer: true }); // one, on a page: it is saved, not printed at the counter
+    const html = print.renderInvoiceHtml({ ...view, meta: { ...view.meta, copies: 1 } }, { size: 'a4', nonce, customer: true, ...await nowOf(invoice, req) }); // one, on a page: it is saved, not printed at the counter
     return sendPage(res, 200, html, nonce);
   } catch (error) {
     next(error);

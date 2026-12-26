@@ -19,11 +19,11 @@ const garmentSizes = ['S', 'M', 'L', 'XL', 'XXL'];
 class Garment {
   const Garment({
     this.key = 0, this.itemId, required this.name, this.imageUrl, this.serviceId, required this.price, this.discount = 0, //
-    this.color = '', this.size = '', this.remarks = '', this.priceEdited = false, this.printedSeq, this.kg = 0, this.kgRate,
+    this.color = '', this.size = '', this.remarks = '', this.priceEdited = false, this.printedSeq, this.kg = 0, this.kgRate, this.pieces = 0,
   });
 
   /// The same clothes at this weight: the price is worked out from the price of 1 kg
-  Garment weighed(double kg, double rate) => copyWith(kg: kg, kgRate: rate, price: fromPaise(weightPaise(kg, rate)));
+  Garment weighed(double kg, double rate, [int pieces = 0]) => copyWith(kg: kg, kgRate: rate, pieces: pieces, price: fromPaise(weightPaise(kg, rate)));
   final int key;
   final String? itemId; // null: a custom garment
   final String name;
@@ -38,8 +38,9 @@ class Garment {
   final int? printedSeq; // the number on its printed tag
   final double kg; // 0: not billed by weight
   final double? kgRate; // the price of 1 kg; [price] is for the whole weight
+  final int pieces; // clothes in the weight; 0: not counted
 
-  Garment copyWith({int? key, String? serviceId, double? price, double? discount, String? color, String? size, String? remarks, bool? priceEdited, double? kg, double? kgRate, int? Function()? printedSeq}) => Garment(
+  Garment copyWith({int? key, String? serviceId, double? price, double? discount, String? color, String? size, String? remarks, bool? priceEdited, double? kg, double? kgRate, int? pieces, int? Function()? printedSeq}) => Garment(
         key: key ?? this.key,
         itemId: itemId,
         name: name,
@@ -54,6 +55,7 @@ class Garment {
         printedSeq: printedSeq == null ? this.printedSeq : printedSeq(),
         kg: kg ?? this.kg,
         kgRate: kgRate ?? this.kgRate,
+        pieces: pieces ?? this.pieces,
       );
 
   int get amount => math.max(0, toPaise(price) - toPaise(discount));
@@ -194,7 +196,7 @@ Map<String, dynamic> draftBill(Bill b) {
           'color': _cut(g.color, 60),
           'size': _cut(g.size, 30),
           'remarks': _cut(g.remarks, 255),
-          if (g.kg > 0) ...{'kg': g.kg, 'kgRate': g.kgRate},
+          if (g.kg > 0) ...{'kg': g.kg, 'kgRate': g.kgRate, if (g.pieces > 0) 'pieces': g.pieces},
           if (g.priceEdited) 'priceEdited': true,
         },
     ],
@@ -232,6 +234,7 @@ Bill billFromDraft(Map<String, dynamic> d, {Map<String, String?> pictures = cons
           size: str(g['size']),
           remarks: str(g['remarks']),
           kg: toNum(g['kg']),
+          pieces: toInt(g['pieces']),
           kgRate: g['kgRate'] == null ? null : toNum(g['kgRate']),
           priceEdited: g['priceEdited'] == true,
           printedSeq: printed.contains(toInt(g['seq'])) ? toInt(g['seq']) : null,
@@ -274,7 +277,7 @@ Map<String, dynamic> orderPayload(Bill b, Totals t) {
           'name': _cut(g.name, 120),
           'serviceId': ?g.serviceId,
           'price': g.price,
-          if (g.kg > 0) ...{'kg': g.kg, 'kgRate': g.kgRate},
+          if (g.kg > 0) ...{'kg': g.kg, 'kgRate': g.kgRate, if (g.pieces > 0) 'pieces': g.pieces},
           if (g.discount > 0) 'discount': g.discount,
           if (g.color.isNotEmpty) 'color': _cut(g.color, 60),
           if (g.size.isNotEmpty) 'size': _cut(g.size, 30),

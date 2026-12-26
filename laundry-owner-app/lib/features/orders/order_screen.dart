@@ -218,7 +218,7 @@ class _Body extends ConsumerWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(toNum(i['kg']) > 0 ? '${kgText(i['kg'])} ${i['name']}' : '${linePieces(i)} × ${i['name']}', style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+                    Text(toNum(i['kg']) > 0 ? '${kgText(i['kg'])} ${i['name']}${piecesText(i['pieces'])}' : '${linePieces(i)} × ${i['name']}', style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
                     if ([i['serviceName'], i['garmentColor'] ?? i['color'], i['size']].map(str).where((s) => s.isNotEmpty).join(' · ') case final d when d.isNotEmpty)
                       Text(d, style: t.bodySmall?.copyWith(color: AppColors.muted)),
                     if (str(i['itemNote']).isNotEmpty) Text(str(i['itemNote']), style: t.bodySmall?.copyWith(color: AppColors.accentDeep, fontWeight: FontWeight.w600)),

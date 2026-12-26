@@ -18,6 +18,7 @@ import BillPickupDialog from '../components/BillPickupDialog';
 import { statusLabel, statusBadge, paymentBadge, formatDateTime, formatDate, CORRECTIONS } from '../utils/orderStatus';
 import { can } from '../utils/roles';
 import { canDoMove } from './orders/helpers';
+import { weightText } from './pos/billMath';
 
 // Processing and handover: the main tabs
 const WORKFLOW_TABS = [
@@ -424,7 +425,7 @@ function OrderCard({ booking, tab, isAdmin, role, store, drivers, assigning, onA
       {booking.items?.length > 0 && (
         <div className="mt-3 pt-3 border-t flex flex-wrap gap-2">
           {booking.items.slice(0, 6).map((item, i) => (
-            <span key={i} className="px-2 py-1 bg-gray-50 rounded text-xs text-gray-600">{named(item.name)} × {Number(item.kg) > 0 ? `${Number(item.kg)} kg` : item.quantity}</span>
+            <span key={i} className="px-2 py-1 bg-gray-50 rounded text-xs text-gray-600">{named(item.name)} × {Number(item.kg) > 0 ? weightText(item) : item.quantity}</span>
           ))}
           {booking.items.length > 6 && <span className="px-2 py-1 text-xs text-gray-400">+{booking.items.length - 6} more</span>}
         </div>

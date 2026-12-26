@@ -26,7 +26,7 @@ const _show = {
   'discount': 'Discount line',
   'paymentHistory': 'Payment history',
   'balance': 'Balance due',
-  'barcode': 'Invoice barcode',
+  'paymentQr': 'Payment QR code',
   'signature': 'Signature',
   'seal': 'Seal / stamp',
   'terms': 'Terms & conditions',
@@ -234,6 +234,13 @@ class _InvoiceSettingsScreenState extends ConsumerState<InvoiceSettingsScreen> {
       SectionCard(title: 'Logo, signature and seal', icon: Icons.image_outlined, subtitle: 'PNG or JPG under 2 MB', children: [
         for (final k in const ['logo', 'signature', 'seal']) _picture(k),
       ]),
+      SectionCard(title: 'Payment QR code', icon: Icons.qr_code_2_rounded, subtitle: 'Your own QR code from Google Pay, PhonePe, Paytm or your bank. Customers scan it on the invoice and pay you directly. It is printed while something is left to pay.', children: [
+        _picture('paymentQr', title: 'QR code', size: 84),
+        const SizedBox(height: 8),
+        _text('paymentId', storeTax.split ? 'UPI ID' : 'Payment ID or phone', max: 80, hint: storeTax.split ? 'yourshop@bank' : null, helper: 'Printed under the code'),
+        const SizedBox(height: 10),
+        Text('Use a square picture of only the code, cut close to its edges. After saving, scan it on a sample invoice and check the name it shows.', style: context.text.bodySmall?.copyWith(color: AppColors.muted)),
+      ]),
       SectionCard(title: 'Invoice format', icon: Icons.description_outlined, children: [
         ..._gaps([
           _text('invoiceTitle', 'Title', max: 60),
@@ -336,7 +343,7 @@ class _InvoiceSettingsScreenState extends ConsumerState<InvoiceSettingsScreen> {
     ]);
   }
 
-  Widget _picture(String kind) {
+  Widget _picture(String kind, {String? title, double size = 56}) {
     final path = '${kind}Url';
     final url = mediaUrl(getPath(_form!, path));
     final can = _can(path) && _uploading == null;
@@ -345,7 +352,7 @@ class _InvoiceSettingsScreenState extends ConsumerState<InvoiceSettingsScreen> {
       child: Row(children: [
         Container(
           width: 84,
-          height: 56,
+          height: size,
           padding: const EdgeInsets.all(5),
           alignment: Alignment.center,
           decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.border)),
@@ -356,10 +363,10 @@ class _InvoiceSettingsScreenState extends ConsumerState<InvoiceSettingsScreen> {
                   : Image.network(url, fit: BoxFit.contain, errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined, color: AppColors.muted)),
         ),
         const SizedBox(width: 12),
-        Expanded(child: Text(_label(path, humanize(kind)), style: context.text.bodyMedium?.copyWith(fontWeight: FontWeight.w700))),
+        Expanded(child: Text(_label(path, title ?? humanize(kind)), style: context.text.bodyMedium?.copyWith(fontWeight: FontWeight.w700))),
         TextButton(onPressed: can ? () => _upload(kind) : null, child: Text(url == null ? 'Upload' : 'Change')),
         if (url != null)
-          IconButton(tooltip: 'Remove the $kind', onPressed: can ? () => _set(path, '') : null, icon: const Icon(Icons.delete_outline_rounded, size: 21), color: AppColors.red),
+          IconButton(tooltip: title == null ? 'Remove the $kind' : 'Remove the QR code', onPressed: can ? () => _set(path, '') : null, icon: const Icon(Icons.delete_outline_rounded, size: 21), color: AppColors.red),
       ]),
     );
   }

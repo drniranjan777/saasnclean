@@ -180,11 +180,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     const SizedBox(height: 8),
                     SizedBox(height: 54, child: BusyButton(label: 'Sign in', next: true, busy: _busy, accent: true, onPressed: _signIn)),
                     const SizedBox(height: 6),
-                    Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                      const Icon(Icons.headset_mic_outlined, size: 21, color: AppColors.accentDeep),
-                      const SizedBox(width: 8),
-                      Text('Need help?', style: context.text.bodyMedium?.copyWith(color: AppColors.muted)),
-                      TextButton(style: _link, onPressed: () => openLink(context, Env.supportUrl), child: const Text('Contact support')),
+                    const SizedBox(height: 8),
+                    Text('Need help? Contact support', textAlign: TextAlign.center, style: context.text.bodyMedium?.copyWith(color: AppColors.muted)),
+                    Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+                      TextButton.icon(style: _link, onPressed: () => openLink(context, 'mailto:${Env.supportEmail}'), icon: const Icon(Icons.mail_outline_rounded, size: 19), label: const Text(Env.supportEmail)),
+                      TextButton.icon(style: _link, onPressed: () => openLink(context, 'tel:${Env.supportPhone.replaceAll(' ', '')}'), icon: const Icon(Icons.call_outlined, size: 19), label: const Text(Env.supportPhone)),
                     ]),
                     const SizedBox(height: 10),
                     Text('Powered by Nexonweb Solution', textAlign: TextAlign.center, style: context.text.bodySmall?.copyWith(color: AppColors.muted)),

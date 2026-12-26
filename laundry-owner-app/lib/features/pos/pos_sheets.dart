@@ -184,7 +184,7 @@ Future<void> editGarments(BuildContext context, WidgetRef ref, Garment g, int al
   // By weight, also an item that became one priced per kg while the bill was on hold
   final weighed = g.kg > 0 || perKg(item);
   final price = TextEditingController(text: typed(weighed ? g.kgRate ?? g.price : g.price));
-  final kg = TextEditingController(text: g.kg > 0 ? kgNumber(g.kg) : '');
+  final kg = TextEditingController(text: g.kg > 0 ? kgNumber(g.kg) : ''), pieces = TextEditingController(text: typedPieces(g.pieces));
   int amount() => weighed ? weightPaise(kg.text, price.text) : toPaise(price.text);
   var discount = typed(g.discount), color = g.color, size = g.size, remarks = g.remarks, service = g.serviceId ?? '', one = false, edited = g.priceEdited;
   final colours = garmentColours.contains(color) || color.isEmpty ? garmentColours : [color, ...garmentColours];
@@ -214,7 +214,7 @@ Future<void> editGarments(BuildContext context, WidgetRef ref, Garment g, int al
             if (p != null) price.text = typed(p);
           }),
         ),
-      if (weighed) WeightFields(kg: kg, rate: price, onChanged: () => set(() => edited = edited || toPaise(price.text) != toPaise(g.kgRate ?? g.price))),
+      if (weighed) WeightFields(kg: kg, rate: price, pieces: pieces, onChanged: () => set(() => edited = edited || toPaise(price.text) != toPaise(g.kgRate ?? g.price))),
       FieldRow([
         if (!weighed) AppField(label: 'Price', controller: price, kind: FieldKind.number, prefix: currencyPrefix, onChanged: (_) => edited = true),
         AppField(label: 'Discount', initial: discount, kind: FieldKind.number, prefix: currencyPrefix, hint: '0', onChanged: (v) => discount = v),
@@ -228,7 +228,7 @@ Future<void> editGarments(BuildContext context, WidgetRef ref, Garment g, int al
             g.kind,
             (x) {
               final y = x.copyWith(serviceId: service.isEmpty ? null : service, price: toNum(price.text), discount: toNum(discount), color: color, size: size, remarks: remarks.trim(), priceEdited: edited);
-              return weighed ? y.weighed(toNum(kg.text), toNum(price.text)) : y;
+              return weighed ? y.weighed(toNum(kg.text), toNum(price.text), toInt(pieces.text)) : y;
             },
             onlyOne: one,
           );

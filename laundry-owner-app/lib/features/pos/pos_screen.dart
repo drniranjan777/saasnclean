@@ -264,7 +264,7 @@ class _ItemsState extends ConsumerState<_Items> {
     await tryPos(context, () async {
       HapticFeedback.selectionClick();
       ref.read(billProvider.notifier).add(widget.storeId, [
-        Garment(itemId: str(i['id']), name: str(i['name']), imageUrl: i['imageUrl'] as String?, serviceId: service, price: 0, priceEdited: toPaise(w.rate) != toPaise(rate)).weighed(w.kg, w.rate),
+        Garment(itemId: str(i['id']), name: str(i['name']), imageUrl: i['imageUrl'] as String?, serviceId: service, price: 0, priceEdited: toPaise(w.rate) != toPaise(rate)).weighed(w.kg, w.rate, w.pieces),
       ]);
     });
   }
@@ -627,7 +627,7 @@ class _GroupRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = group.first;
     final t = context.text;
-    final details = [if (g.kg > 0) weightText(g.kg, g.kgRate), service, g.color, g.size, g.remarks].where((s) => s.isNotEmpty).join(' · ');
+    final details = [if (g.kg > 0) weightText(g.kg, g.kgRate, g.pieces), service, g.color, g.size, g.remarks].where((s) => s.isNotEmpty).join(' · ');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(children: [

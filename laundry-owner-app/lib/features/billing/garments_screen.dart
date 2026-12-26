@@ -142,7 +142,7 @@ class _GarmentsScreenState extends ConsumerState<GarmentsScreen> {
 
   Future<void> _add(Map<String, dynamic> board) async {
     Map<String, dynamic>? item;
-    var name = '', price = '', kg = '', service = '', qty = 1;
+    var name = '', price = '', kg = '', pieces = '', service = '', qty = 1;
     final services = {'': 'Default service', for (final s in asList(board['services'])) str(s['id']): str(s['name'])};
     final store = str(asMap(asMap(board['booking'])['location'])['id']);
     final ok = await showFormSheet(
@@ -162,7 +162,7 @@ class _GarmentsScreenState extends ConsumerState<GarmentsScreen> {
         if (item == null) AppField(label: 'Or a custom garment', hint: 'e.g. Silk saree', maxLength: 120, onChanged: (v) => name = v),
         AppDropdown<String>(label: 'Service', value: service, options: services, onChanged: (v) => set(() => service = v ?? '')),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          if (perKg(item)) ...[Expanded(child: AppField(label: 'Weight (kg)', kind: FieldKind.weight, hint: 'e.g. 2.5', onChanged: (v) => kg = v)), const SizedBox(width: 12)],
+          if (perKg(item)) ...[Expanded(child: AppField(label: 'Weight (kg)', kind: FieldKind.weight, hint: 'e.g. 2.5', onChanged: (v) => kg = v)), const SizedBox(width: 12), Expanded(child: AppField(label: 'Clothes', kind: FieldKind.integer, hint: 'e.g. 9', onChanged: (v) => pieces = v)), const SizedBox(width: 12)],
           Expanded(child: AppField(label: perKg(item) ? 'Price per kg' : 'Price each', kind: FieldKind.number, prefix: currencyPrefix, hint: item == null ? '0' : (item!['servicePricesOnly'] == true ? 'Service price' : 'Store price'), onChanged: (v) => price = v)),
           if (!perKg(item)) ...[const SizedBox(width: 12), Stepper2(value: qty, min: 1, max: 50, onChanged: (v) => set(() => qty = v))],
         ]),
@@ -170,6 +170,7 @@ class _GarmentsScreenState extends ConsumerState<GarmentsScreen> {
       onSave: () async => (await _api.post('$_path/garments', {
         'quantity': perKg(item) ? 1 : qty,
         if (perKg(item)) 'kg': toNum(kg),
+        if (perKg(item) && toInt(pieces) > 0) 'pieces': toInt(pieces),
         if (service.isNotEmpty) 'serviceId': service,
         if (item != null) 'itemId': item!['id'] else 'name': name.trim(),
         if (price.isNotEmpty) 'price': toNum(price),
