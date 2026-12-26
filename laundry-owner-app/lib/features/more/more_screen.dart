@@ -155,7 +155,7 @@ class MoreScreen extends ConsumerWidget {
             if (can(role, Cap.ordersCreate))
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text('Offline bills', style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+                title: Text('Offline Bills', style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
                 subtitle: Text(offline.isEmpty ? 'Bills made without internet' : '${plural(offline.length, 'bill')} not sent yet', style: t.bodySmall?.copyWith(color: offline.isEmpty ? AppColors.muted : AppColors.red)),
                 trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.faint),
                 onTap: () => context.push(Routes.offlineBills),

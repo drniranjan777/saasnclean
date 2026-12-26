@@ -11,7 +11,7 @@ class Env {
   static const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:5002/api/v1');
 
   static const appName = 'NClean POS';
-  static const appVersion = '1.7.1';
+  static const appVersion = '1.7.2';
 }
 
 /// The server in use: the signed-in company's, or the one the app was built for.

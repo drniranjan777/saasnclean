@@ -48,9 +48,9 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
-const SIGN_IN = /\/admin\/(trial-)?login$/;
+const SIGN_IN = /\/admin\/((trial-)?login|password\/(forgot|reset))$/;
 api.interceptors.request.use((config) => {
-  // Signing in: to the server the login page looked up, and with nothing from an earlier session
+  // Signing in, or a forgotten password: to the server the login page looked up, and with nothing from an earlier session
   if (SIGN_IN.test(config.url)) {
     config.baseURL = config.baseURL || apiBase(STORE_COMPANY);
     return config;

@@ -54,6 +54,39 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  Future<void> _forgot() async {
+    FocusScope.of(context).unfocus();
+    var code = _code.text.trim(), email = _email.text.trim();
+    final sent = await showFormSheet(
+      context,
+      title: 'Forgot password?',
+      subtitle: 'We email you a link to choose a new password.',
+      action: 'Send the link',
+      problem: () => Env.usesCompanyCode && code.trim().isEmpty
+          ? 'Enter your Company Code'
+          : !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email.trim())
+              ? 'Enter the email you sign in with'
+              : null,
+      fields: (c, set) => [
+        if (Env.usesCompanyCode) AppField(label: 'Company Code', hint: 'e.g. NCLEAN', initial: code, maxLength: 20, onChanged: (v) => code = v),
+        AppField(label: 'Email', hint: 'you@example.com', initial: email, kind: FieldKind.email, onChanged: (v) => email = v),
+      ],
+      onSave: () async {
+        final company = Env.usesCompanyCode ? await ref.read(companyDirectoryProvider).find(code) : null;
+        await ref.read(sessionProvider.notifier).forgotPassword(email, company: company);
+        return null;
+      },
+    );
+    if (!sent || !mounted) return;
+    if (Env.usesCompanyCode) _code.text = code.trim().toUpperCase();
+    _email.text = email.trim();
+    await showAppSheet<void>(context, title: 'Check your email', builder: (c, _) => [
+      Text('If ${email.trim()} has an account at this store, a link to choose a new password is on its way. It works for 30 minutes.', style: c.text.bodyMedium?.copyWith(height: 1.45)),
+      Text('Nothing there? Look in the spam folder, and check the email and the Company Code.', style: c.text.bodySmall?.copyWith(color: AppColors.muted, height: 1.4)),
+      FilledButton(onPressed: () => Navigator.pop(c), child: const Text('OK')),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final notice = ref.watch(sessionProvider).notice;
@@ -91,7 +124,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 460),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 6, 24, 28),
+                padding: EdgeInsets.fromLTRB(24, 6, 24, 28 + MediaQuery.paddingOf(context).bottom), // clear of the phone's own buttons
                 child: AutofillGroup(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Text('Welcome back', style: context.text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy)),
@@ -145,8 +178,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ),
                     ),
+                    Align(alignment: Alignment.centerRight, child: TextButton(onPressed: _busy ? null : _forgot, child: const Text('Forgot password?'))),
                     if (_error != null) ...[const SizedBox(height: 14), Banner2(_error!, tone: Tone.red, icon: Icons.error_outline_rounded)],
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 14),
                     SizedBox(height: 54, child: BusyButton(label: 'Sign in', busy: _busy, accent: true, onPressed: _signIn)),
                     const SizedBox(height: 20),
                     Row(mainAxisAlignment: MainAxisAlignment.center, children: [

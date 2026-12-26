@@ -336,38 +336,41 @@ class _ItemsState extends ConsumerState<_Items> {
       ),
       const Divider(),
       Expanded(
-        child: offered.isEmpty
-            ? SingleChildScrollView(
-                child: _q.isNotEmpty
-                    ? EmptyState(icon: Icons.search_off_rounded, title: 'No item matches “$_q”', message: 'Add it as a custom item with the + button.')
-                    : _category == 'fav'
-                        ? const EmptyState(icon: Icons.star_outline_rounded, title: 'No favourites yet', message: 'Hold an item for a moment to mark it as a favourite.')
-                        : all.isEmpty
-                            ? const EmptyState(icon: Icons.category_outlined, title: 'No items yet', message: 'The owner adds categories and items under More, Items. Until then, use the + button for a custom item.')
-                            : const EmptyState(icon: Icons.checkroom_rounded, title: 'No items for this service', message: 'Choose another service or category.'),
-              )
-            : LayoutBuilder(
-                builder: (context, box) {
-                  final columns = (box.maxWidth / 125).floor().clamp(2, 8);
-                  final scale = MediaQuery.textScalerOf(context).scale(1);
-                  return GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns < 3 && box.maxWidth >= 320 ? 3 : columns, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: 84 + 56 * scale),
-                    itemCount: offered.length,
-                    itemBuilder: (_, n) {
-                      final (i, p) = offered[n];
-                      return _ItemTile(
-                        item: i,
-                        price: p,
-                        count: inBill[i['id']] ?? 0,
-                        favourite: favourites.contains(i['id']),
-                        onTap: () => p == null ? notSet(i) : _add(i, p),
-                        onHold: () => p == null ? notSet(i) : addSeveral(context, ref, i, price: p, service: str(service?['name']), onAdd: (n) => _add(i, p, n)),
-                      );
-                    },
-                  );
-                },
-              ),
+        child: SafeArea(
+          top: false, // above the phone's own buttons
+          child: offered.isEmpty
+              ? SingleChildScrollView(
+                  child: _q.isNotEmpty
+                      ? EmptyState(icon: Icons.search_off_rounded, title: 'No item matches “$_q”', message: 'Add it as a custom item with the + button.')
+                      : _category == 'fav'
+                          ? const EmptyState(icon: Icons.star_outline_rounded, title: 'No favourites yet', message: 'Hold an item for a moment to mark it as a favourite.')
+                          : all.isEmpty
+                              ? const EmptyState(icon: Icons.category_outlined, title: 'No items yet', message: 'The owner adds categories and items under More, Items. Until then, use the + button for a custom item.')
+                              : const EmptyState(icon: Icons.checkroom_rounded, title: 'No items for this service', message: 'Choose another service or category.'),
+                )
+              : LayoutBuilder(
+                  builder: (context, box) {
+                    final columns = (box.maxWidth / 125).floor().clamp(2, 8);
+                    final scale = MediaQuery.textScalerOf(context).scale(1);
+                    return GridView.builder(
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns < 3 && box.maxWidth >= 320 ? 3 : columns, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: 84 + 56 * scale),
+                      itemCount: offered.length,
+                      itemBuilder: (_, n) {
+                        final (i, p) = offered[n];
+                        return _ItemTile(
+                          item: i,
+                          price: p,
+                          count: inBill[i['id']] ?? 0,
+                          favourite: favourites.contains(i['id']),
+                          onTap: () => p == null ? notSet(i) : _add(i, p),
+                          onHold: () => p == null ? notSet(i) : addSeveral(context, ref, i, price: p, service: str(service?['name']), onAdd: (n) => _add(i, p, n)),
+                        );
+                      },
+                    );
+                  },
+                ),
+        ),
       ),
     ]);
   }
@@ -705,7 +708,7 @@ class _SavedOffline extends ConsumerWidget {
             ]),
           ),
         if (o?.state == OfflineState.refused)
-          Banner2(o!.problem, tone: Tone.red, icon: Icons.error_outline_rounded, action: 'Open offline bills', onAction: () { onNew(); context.pushReplacement(Routes.offlineBills); })
+          Banner2(o!.problem, tone: Tone.red, icon: Icons.error_outline_rounded, action: 'Open Offline Bills', onAction: () { onNew(); context.pushReplacement(Routes.offlineBills); })
         else
           Banner2('No internet. The bill is safe on this phone and is sent by itself when the internet is back.${number.isEmpty ? ' It gets its order number then.' : ''} Tags and the invoice can be printed after that. ${number.isEmpty ? 'Until then, keep the clothes together with a note “${o?.title ?? ''}”.' : ''}'.trim(), icon: Icons.cloud_off_rounded),
         FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: AppColors.accent, minimumSize: const Size(0, 54)), onPressed: onNew, icon: const Icon(Icons.add_rounded), label: const Text('Next bill')),

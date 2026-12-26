@@ -372,7 +372,7 @@ class AsyncBody<T> extends StatelessWidget {
 }
 
 /// A scrolling page of cards with even gaps, never wider than a comfortable column on tablets. Pull-to-refresh works
-/// on it even when it is short.
+/// on it even when it is short. It ends above the phone's own buttons: nothing scrolls behind them.
 class PageList extends StatelessWidget {
   const PageList({super.key, required this.children, this.padding = pagePad, this.gap = 12, this.controller});
   final List<Widget> children;
@@ -381,18 +381,21 @@ class PageList extends StatelessWidget {
   final ScrollController? controller;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        final side = math.max(0.0, (box.maxWidth - 760) / 2);
-        return ListView.separated(
-          controller: controller,
-          physics: const AlwaysScrollableScrollPhysics(),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: padding + EdgeInsets.symmetric(horizontal: side),
-          itemCount: children.length,
-          separatorBuilder: (_, _) => SizedBox(height: gap),
-          itemBuilder: (_, i) => children[i],
-        );
-      });
+  Widget build(BuildContext context) => SafeArea(
+        top: false,
+        child: LayoutBuilder(builder: (context, box) {
+          final side = math.max(0.0, (box.maxWidth - 760) / 2);
+          return ListView.separated(
+            controller: controller,
+            physics: const AlwaysScrollableScrollPhysics(),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: padding + EdgeInsets.symmetric(horizontal: side),
+            itemCount: children.length,
+            separatorBuilder: (_, _) => SizedBox(height: gap),
+            itemBuilder: (_, i) => children[i],
+          );
+        }),
+      );
 }
 
 /// Rounded segmented choice (All / Online / Offline).

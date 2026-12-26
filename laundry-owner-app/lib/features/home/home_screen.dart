@@ -205,7 +205,7 @@ class _Hero extends ConsumerWidget {
                       child: Padding(
                         padding: const EdgeInsets.only(bottom: 5),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(toInt(today['total']) == 1 ? 'order today' : 'orders today', style: t.titleSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
+                          Text("Today's Orders", style: t.titleSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
                           Text(
                             v.hasError && s == null
                                 ? "Couldn't load. Pull down to try again."

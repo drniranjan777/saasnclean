@@ -3610,3 +3610,31 @@ Call the customer first, to make sure that the request is theirs. Their name, nu
 An order is not finished yet. The account can be deleted once it is delivered or cancelled.	هناك طلب لم يكتمل بعد. يمكن حذف الحساب بعد تسليمه أو إلغائه.
 An order is not paid yet. The account can be deleted once it is paid.	هناك طلب لم يُدفع بعد. يمكن حذف الحساب بعد دفعه.
 There is money in the wallet. The account can be deleted once the store has refunded it.	يوجد رصيد في المحفظة. يمكن حذف الحساب بعد أن يعيد المتجر المبلغ إلى العميل.
+# pages/PasswordPages.jsx
+Forgot password?	هل نسيت كلمة المرور؟
+Enter your email	أدخل بريدك الإلكتروني
+The link could not be sent. Please try again.	تعذّر إرسال الرابط. يُرجى المحاولة مرة أخرى.
+Check your email	تحقّق من بريدك الإلكتروني
+If this email has an account at this store, a link to choose a new password is on its way. It works for 30 minutes.	إذا كان لهذا البريد حساب في هذا المتجر، فسيصلك رابط لاختيار كلمة مرور جديدة. يعمل الرابط لمدة 30 دقيقة.
+Nothing there? Look in the spam folder, and check the email and the Company Code.	لم يصلك شيء؟ ابحث في مجلد الرسائل غير المرغوب فيها، وتحقّق من البريد الإلكتروني ورمز الشركة.
+Back to login	العودة إلى تسجيل الدخول
+Try another email	جرّب بريدًا آخر
+Forgot your password?	هل نسيت كلمة مرورك؟
+Enter the email you log in with. We send you a link to choose a new password.	أدخل البريد الذي تسجّل الدخول به، وسنرسل إليك رابطًا لاختيار كلمة مرور جديدة.
+Sending…	جارٍ الإرسال…
+Send the link	إرسال الرابط
+The two passwords are not the same	كلمتا المرور غير متطابقتين
+The password could not be changed. Please try again.	تعذّر تغيير كلمة المرور. يُرجى المحاولة مرة أخرى.
+Password changed	تم تغيير كلمة المرور
+Use your new password in the store panel and in the owner app.	استخدم كلمة المرور الجديدة في لوحة المتجر وفي تطبيق المالك.
+This link is not complete	هذا الرابط غير مكتمل
+Open the link in the email again, or ask for a new one.	افتح الرابط في البريد مرة أخرى، أو اطلب رابطًا جديدًا.
+Send a new link	إرسال رابط جديد
+Choose a new password	اختر كلمة مرور جديدة
+The same password again	كلمة المرور نفسها مرة أخرى
+Save new password	حفظ كلمة المرور الجديدة
+We can’t send emails right now. Please try again later, or contact support.	لا يمكننا إرسال رسائل البريد الآن. يُرجى المحاولة لاحقًا أو التواصل مع الدعم.
+This link has been used or is too old. Please ask for a new one.	هذا الرابط مستخدم أو قديم جدًا. يُرجى طلب رابط جديد.
+The password is too long	كلمة المرور طويلة جدًا
+The demo’s password can’t be changed.	لا يمكن تغيير كلمة مرور العرض التجريبي.
+Too many emails were asked for. Please check your inbox and spam folder, or try again in an hour.	تم طلب رسائل كثيرة جدًا. تحقّق من البريد الوارد ومجلد الرسائل غير المرغوب فيها، أو حاول بعد ساعة.

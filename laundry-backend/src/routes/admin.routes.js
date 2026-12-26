@@ -15,7 +15,7 @@ const receiving = require('../controllers/receiving.controller');
 const settings = require('../controllers/settings.controller');
 const { authenticate } = require('../middlewares/auth.middleware');
 const { authorize } = require('../middlewares/role.middleware');
-const { rateLimit, passwordLimiters } = require('../middlewares/rate-limit.middleware');
+const { rateLimit, passwordLimiters, passwordLinkLimiters } = require('../middlewares/rate-limit.middleware');
 const { body } = require('express-validator');
 const { validate } = require('../middlewares/validation.middleware');
 const { STORE_ROLES, ALL_STORE, FRONT, MGMT } = require('../utils/roles');
@@ -29,6 +29,9 @@ router.post('/login', passwordLimiters, [
   body('email').isEmail().withMessage('Valid email is required'),
   body('password').notEmpty().withMessage('Password is required'),
 ], validate, adminController.adminLogin);
+
+router.post('/password/forgot', passwordLinkLimiters, [body('email').isEmail().withMessage('Valid email is required')], validate, adminController.forgotPassword);
+router.post('/password/reset', rateLimit({ windowMs: 15 * 60 * 1000, max: 30 }), adminController.resetPassword);
 
 router.post('/trial-login', rateLimit({ windowMs: 15 * 60 * 1000, max: 30 }), adminController.trialLogin);
 

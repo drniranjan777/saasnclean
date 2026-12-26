@@ -7,13 +7,14 @@ const { Location } = require('../models/location.model');
 const { generateToken, generateRefreshToken, verifyTrialTicket } = require('../config/jwt');
 const accountDeletion = require('../services/account-deletion.service');
 const { audit } = require('../services/audit.service');
+const panelPassword = require('../services/panel-password.service');
 const { sendSuccess, sendError } = require('../utils/response');
 const { paging } = require('../utils/helpers');
 const { locationFilter } = require('../utils/location-scope');
 const { IN_INDIA } = require('../config/store-country');
 const { searchDigits } = require('../utils/phone');
 const { startOfIndiaDay } = require('../utils/booking-filters');
-const { STORE_ROLES, STAFF_ROLES: BRANCH_STAFF, isBranchRole } = require('../utils/roles');
+const { STAFF_ROLES: BRANCH_STAFF, isBranchRole } = require('../utils/roles');
 const { Op, fn, col, literal, cast, where: sqlWhere } = require('sequelize');
 
 /**
@@ -24,15 +25,8 @@ const adminLogin = async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
-    // The owner and every branch user (manager, counter and workshop staff) share the store panel login. The role is
-    // compared as text so an unknown enum value (a database not migrated yet) finds nobody instead of failing.
-    const findStoreUser = (address) => User.findOne({
-      where: { [Op.and]: [{ email: address }, sqlWhere(cast(col('User.role'), 'text'), { [Op.in]: STORE_ROLES })] },
-      include: [{ model: Location, as: 'location', attributes: ['id', 'name', 'code', 'isActive'] }],
-    });
-    // Staff emails are saved in lowercase (Team page); a phone keyboard often capitalises the first letter
-    let user = await findStoreUser(email);
-    if (!user && typeof email === 'string' && email.toLowerCase() !== email) user = await findStoreUser(email.toLowerCase());
+    // The owner and every branch user (manager, counter and workshop staff) share the store panel login
+    const user = await panelPassword.findStoreUser(email);
     if (!user) {
       return sendError(res, 401, 'Invalid email or password');
     }
@@ -88,6 +82,19 @@ const trialLogin = async (req, res, next) => {
     await user.update({ lastLoginAt: new Date() });
     return sendSuccess(res, 200, 'Login successful', { user: panelUser(user), token: generateToken({ id: user.id, role: user.role, email: user.email }), refreshToken: generateRefreshToken({ id: user.id }) });
   } catch (error) { return next(error); }
+};
+
+/** POST /api/v1/admin/password/forgot { email, language }: a link to choose a new password, by email */
+const forgotPassword = async (req, res, next) => {
+  try {
+    return sendSuccess(res, 200, 'If this email has an account, a link is on its way', await panelPassword.ask(req.body));
+  } catch (error) { return error.statusCode ? sendError(res, error.statusCode, error.message) : next(error); }
+};
+/** POST /api/v1/admin/password/reset { token, password }: the link's page */
+const resetPassword = async (req, res, next) => {
+  try {
+    return sendSuccess(res, 200, 'Password changed', await panelPassword.reset(req.body));
+  } catch (error) { return error.statusCode ? sendError(res, error.statusCode, error.message) : next(error); }
 };
 
 /** The store panel's copy of the signed-in user (the sign-in's user shape) */
@@ -349,4 +356,4 @@ const deleteCustomer = async (req, res, next) => {
   }
 };
 
-module.exports = { deleteCustomer, adminLogin, trialLogin, getMe, getDashboardStats, getAllUsers, getAllDrivers, assignDriver, getUserDetail, toggleBlockUser };
+module.exports = { deleteCustomer, adminLogin, forgotPassword, resetPassword, trialLogin, getMe, getDashboardStats, getAllUsers, getAllDrivers, assignDriver, getUserDetail, toggleBlockUser };

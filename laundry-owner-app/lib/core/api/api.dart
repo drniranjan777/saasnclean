@@ -178,7 +178,7 @@ class _AuthInterceptor extends QueuedInterceptor {
   final void Function(String) onEnded;
   final void Function()? onLocked;
 
-  bool _signIn(RequestOptions o) => o.path.endsWith('/admin/login');
+  bool _signIn(RequestOptions o) => o.path.endsWith('/admin/login') || o.path.endsWith('/admin/password/forgot'); // nobody's session
 
   @override
   Future<void> onRequest(RequestOptions options, RequestInterceptorHandler handler) async {

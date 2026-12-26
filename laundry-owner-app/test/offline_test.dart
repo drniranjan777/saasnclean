@@ -426,11 +426,11 @@ void main() {
     await wait();
     await t.tap(find.textContaining('1 bill waiting to send'));
     await wait();
-    expect(find.text('Offline bills'), findsOneWidget);
+    expect(find.text('Offline Bills'), findsOneWidget);
     expect(find.text('Waiting to send'), findsOneWidget);
     await t.tap(find.textContaining('1 bill waiting to send')); // already open
     await wait();
-    expect(find.text('Offline bills'), findsOneWidget);
+    expect(find.text('Offline Bills'), findsOneWidget);
     api.down = false;
     await t.tap(find.text('Send now'));
     await wait();

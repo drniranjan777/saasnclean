@@ -20,6 +20,7 @@ import 'package:laundry_owner/features/pos/bill_controller.dart';
 import 'package:laundry_owner/features/pos/bill_math.dart';
 import 'package:laundry_owner/features/pos/offline_bills.dart';
 import 'package:laundry_owner/features/pos/pos_screen.dart';
+import 'package:laundry_owner/features/reports/reports_screen.dart';
 import 'package:laundry_owner/features/schedule_pickup/pickup_rules.dart';
 import 'package:laundry_owner/features/shared/bill_sheet.dart';
 import 'package:laundry_owner/features/shared/garment_picture.dart';
@@ -66,6 +67,7 @@ class _FakeApi implements Api {
             {'id': 'v1', 'name': 'Wash & Iron', 'icon': 'washing', 'isDefault': true, 'prices': const {}},
             {'id': 'v2', 'name': 'Dry Cleaning', 'icon': 'dry_clean', 'prices': {'i1': {'price': 90, 'isAvailable': true}, 'i2': {'price': 1, 'isAvailable': false}}},
           ]},
+        '/admin/reports' => {'groups': [{'key': 'g', 'title': 'Orders'}], 'reports': [for (var n = 0; n < 14; n++) {'key': 'r$n', 'group': 'g', 'title': 'Report $n', 'description': 'What was cleaned in the orders placed in the period: services, garments and more'}]},
         '/categories' => categories,
         '/categories/c1/items' => {'items': [{'id': 'i1', 'name': 'Shirt', 'price': '40.00'}, {'id': 'i2', 'name': 'Embroidered silk saree with border', 'price': '12500.00'}, {'id': 'i3', 'name': 'T-Shirt', 'price': '30.50', 'subCategoryId': 'm'}, ...more], 'total': 3},
         '/cart/favorites' => [{'itemId': 'i1'}],
@@ -260,6 +262,32 @@ void main() {
         await _close(t);
       });
     }
+  }
+
+  for (final (name, screen) in <(String, Widget)>[
+    ('reports', const ReportsScreen()),
+    ('more', const MoreScreen()),
+    ('order', const OrderScreen(id: 'o1')),
+    ('new bill', const PosScreen()),
+    ('a sheet', Builder(builder: (c) => TextButton(onPressed: () => showAppSheet<void>(c, title: 'Sheet', builder: (_, _) => [for (var n = 0; n < 40; n++) Text('Line $n')]), child: const Text('go')))),
+  ]) {
+    testWidgets("$name never scrolls behind the phone's own buttons", (t) async {
+      t.view.padding = t.view.viewPadding = const FakeViewPadding(top: 30, bottom: 48);
+      await _show(t, await _container(_FakeApi()), screen);
+      if (name == 'a sheet') {
+        await t.tap(find.text('go'));
+        await t.pump();
+        await t.pump(const Duration(seconds: 1));
+      }
+      final lists = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).evaluate();
+      expect(lists, isNotEmpty);
+      for (final e in lists) {
+        final box = e.renderObject! as RenderBox;
+        expect(box.localToGlobal(Offset(0, box.size.height)).dy, lessThanOrEqualTo(740 - 48));
+      }
+      expect(t.takeException(), isNull);
+      await _close(t);
+    });
   }
 
   testWidgets('an item without a price yet: said so, never billed as 0; a pickup bill asks for its service', (t) async {

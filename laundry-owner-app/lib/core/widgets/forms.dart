@@ -136,11 +136,16 @@ class SheetFrame extends StatelessWidget {
             ]),
           ),
           Flexible(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(20, 6, 20, 18 + (footer == null ? MediaQuery.paddingOf(context).bottom : 0)), // clear of the gesture bar
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 14), children[i]],
-              ]),
+            // Clear of the phone's own buttons, which the footer does itself
+            child: SafeArea(
+              top: false,
+              bottom: footer == null,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 18),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 14), children[i]],
+                ]),
+              ),
             ),
           ),
           if (footer != null)

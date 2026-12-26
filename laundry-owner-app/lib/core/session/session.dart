@@ -90,6 +90,27 @@ class SessionController extends Notifier<Session> {
     state = Session(user: user);
   }
 
+  /// "Forgot password": the server emails this person a link to choose a new one. Asked of the company's own server,
+  /// without signing in or changing the company saved here.
+  Future<void> forgotPassword(String email, {Company? company}) async {
+    final was = Server.apiBaseUrl, name = Server.name;
+    if (company != null && was != company.apiUrl) {
+      useCompany(company);
+      ref.invalidate(apiProvider);
+    }
+    try {
+      await ref.read(apiProvider).post('/admin/password/forgot', {'email': email.trim()});
+    } on ApiException catch (e) {
+      throw e.status == 404 ? ApiException("This store's server can't send the link yet. Please ask NClean support for a new password.") : e;
+    } finally {
+      if (Server.apiBaseUrl != was) {
+        Server.apiBaseUrl = was;
+        Server.name = name;
+        ref.invalidate(apiProvider);
+      }
+    }
+  }
+
   /// Ask the server who this is now (on start and when the app comes back into view, at most once a minute).
   Future<void> check() async {
     final was = state.user;

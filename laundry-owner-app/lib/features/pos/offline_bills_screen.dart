@@ -100,7 +100,7 @@ class _OfflineBillsScreenState extends ConsumerState<OfflineBillsScreen> {
     final others = [for (final b in all) if (b.state != OfflineState.sent && !_bills.mine(b)) b];
     final waiting = open.any((b) => b.state == OfflineState.waiting);
     return Scaffold(
-      appBar: AppBar(title: const Text('Offline bills')),
+      appBar: AppBar(title: const Text('Offline Bills')),
       body: PageList(children: [
         if (open.isEmpty && sent.isEmpty && others.isEmpty)
           const EmptyState(icon: Icons.cloud_done_rounded, title: 'Nothing is waiting', message: 'Bills you save without internet show here until they are sent.'),

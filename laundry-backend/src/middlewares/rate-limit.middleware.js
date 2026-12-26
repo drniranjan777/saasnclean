@@ -51,4 +51,10 @@ const passwordLimiters = [
   }),
 ];
 
-module.exports = { rateLimit, passwordLimiters, otpSendLimiter, otpPhoneLimiter, otpVerifyLimiter };
+// "Forgot password": emails asked for per address, and per account wherever it is asked from
+const passwordLinkLimiters = [
+  rateLimit({ windowMs: 15 * 60 * 1000, max: 10 }),
+  rateLimit({ windowMs: 60 * 60 * 1000, max: 5, keyOf: (req) => String(req.body?.email || '').trim().toLowerCase().slice(0, 254), message: 'Too many emails were asked for. Please check your inbox and spam folder, or try again in an hour.' }),
+];
+
+module.exports = { rateLimit, passwordLimiters, passwordLinkLimiters, otpSendLimiter, otpPhoneLimiter, otpVerifyLimiter };

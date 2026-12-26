@@ -61,10 +61,38 @@ const sendCode = async ({ to, code, purpose, language }) => {
   }
 };
 
+const LINK = {
+  en: { dir: 'ltr', subject: 'Choose a new password', of: (s) => `for the store panel and owner app of ${s}`, any: 'for your store panel and owner app', line: (w) => `You asked to choose a new password ${w}.`, button: 'Choose a new password', copy: 'If the button does not work, open this link:', end: (m) => `The link works once, for ${m} minutes. If you did not ask for it, you can ignore this email: your password stays as it is.` },
+  ar: { dir: 'rtl', subject: 'اختر كلمة مرور جديدة', of: (s) => `للوحة المتجر وتطبيق المالك الخاصين بـ ${s}`, any: 'للوحة المتجر وتطبيق المالك', line: (w) => `لقد طلبت اختيار كلمة مرور جديدة ${w}.`, button: 'اختيار كلمة مرور جديدة', copy: 'إذا لم يعمل الزر، فافتح هذا الرابط:', end: (m) => `يعمل الرابط مرة واحدة ولمدة ${m} دقيقة. إذا لم تطلبه فتجاهل هذه الرسالة، وستبقى كلمة مرورك كما هي.` },
+};
+const escape = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** The link to choose a new password for a store (panel-password.service.js) */
+const sendPasswordLink = async ({ to, link, store, minutes, language }) => {
+  const t = LINK[language] || LINK.en;
+  if (!configured()) {
+    if (env.NODE_ENV === 'production') throw Object.assign(new Error('We can’t send emails right now. Please try again later.'), { statusCode: 503 });
+    if (env.NODE_ENV !== 'test') console.log(`[panel] password link for ${to}: ${link}  (email is not set in .env, so no email was sent)`);
+    return;
+  }
+  const line = t.line(store ? t.of(store) : t.any); const end = t.end(minutes);
+  try {
+    await send({
+      to, subject: store ? `${t.subject} - ${store}` : t.subject, text: `${line}\n\n${link}\n\n${end}`,
+      html: `<div dir="${t.dir}" style="font-family:'Segoe UI',Tahoma,sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;color:#0d2a52;font-size:16px;line-height:1.55"><p style="margin:0 0 24px;font-size:20px;font-weight:600;color:#072c5a">NClean</p><p style="margin:0 0 24px">${escape(line)}</p><p style="margin:0 0 24px"><a href="${escape(link)}" style="display:inline-block;padding:14px 26px;border-radius:12px;background:#00857a;color:#ffffff;font-weight:600;text-decoration:none">${t.button}</a></p><p style="margin:0 0 6px;font-size:14px;color:#48617f">${t.copy}</p><p dir="ltr" style="margin:0 0 20px;font-size:12px;word-break:break-all"><a href="${escape(link)}" style="color:#0b6fb8">${escape(link)}</a></p><p style="margin:0;font-size:14px;color:#48617f">${end}</p></div>`,
+    });
+    emailSent('sent');
+  } catch (error) {
+    emailSent('failed');
+    logger.error(`Password link email failed: ${error.message}`);
+    throw Object.assign(new Error('The email could not be sent. Please try again.'), { statusCode: 502 });
+  }
+};
+
 /** A line to our own support address; nobody waits for it */
 const tellUs = async (to, subject, text) => {
   if (!to || !configured()) return;
   try { await send({ to, subject, text }); } catch (error) { logger.error(`Website notice failed: ${error.message}`); }
 };
 
-module.exports = { configured, send, sendCode, tellUs };
+module.exports = { configured, send, sendCode, sendPasswordLink, tellUs };

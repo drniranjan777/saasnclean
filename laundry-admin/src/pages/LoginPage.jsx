@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import api, { forgetStorePick, SIGNOUT_REASON_KEY } from '../api/axios';
 import toast from 'react-hot-toast';
@@ -148,6 +148,7 @@ export default function LoginPage() {
           >
             {loading ? 'Logging in...' : 'Login'}
           </button>
+          <Link to={`/forgot-password${code.trim() ? `?code=${encodeURIComponent(code.trim())}` : ''}`} reloadDocument className="mt-4 block text-center text-sm font-medium text-primary hover:underline">Forgot password?</Link>
         </form>
         {usesCompanyCode && <p className="mt-5 text-center text-xs text-gray-500">Your Company Code is in the message we sent you with your login details.</p>}
         {usesCompanyCode && websiteAccounts() && <p className="mt-2 text-center text-xs text-gray-500">Signed up for a free trial on our website? <a href={websiteAccounts()} className="text-primary underline">Log in there</a></p>}

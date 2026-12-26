@@ -21,6 +21,7 @@ class _Client {
   final String name;
   late final HttpServer http;
   final seen = <(String path, String? token, String? store)>[];
+  bool old = false; // a server from before "Forgot password"
   bool expired = false; // answer 401 to everything but the sign-in
 
   Company get company => Company(code: name.toUpperCase(), name: '$name Laundry', apiUrl: 'http://127.0.0.1:${http.port}/api/v1');
@@ -34,7 +35,7 @@ class _Client {
       final late = path == '/slow';
       if (late) await Future<void>.delayed(const Duration(milliseconds: 300));
       final no = late || (expired && path != '/admin/login');
-      r.response.statusCode = no ? 401 : 200;
+      r.response.statusCode = no ? 401 : (old && path == '/admin/password/forgot' ? 404 : 200);
       r.response.headers.contentType = ContentType.json;
       r.response.write(jsonEncode(no
           ? {'success': false, 'message': 'Token expired'}
@@ -113,6 +114,20 @@ void main() {
       expect(c.read(sessionProvider).signedIn, true);
       expect(alpha.seen.where((r) => r.$2 == 'Bearer token-beta'), isEmpty);
       expect(alpha.seen.where((r) => r.$1 == '/auth/refresh-token'), isEmpty);
+    });
+
+    test('a forgotten password is asked of the company typed in, and changes nothing here', () async {
+      await session().signIn('a@b.c', 'x', company: alpha.company);
+      await session().signOut();
+      await session().forgotPassword(' a@b.c ', company: beta.company);
+      expect(beta.seen.single, ('/admin/password/forgot', null, null));
+      expect(alpha.seen.where((r) => r.$1 == '/admin/password/forgot'), isEmpty);
+      expect((Server.apiBaseUrl, savedCompany(prefs)?.code), (alpha.company.apiUrl, 'ALPHA'));
+      beta.old = true;
+      await expectLater(session().forgotPassword('a@b.c', company: beta.company), throwsA(isA<ApiException>().having((e) => e.message, 'message', contains('NClean support'))));
+      expect(Server.apiBaseUrl, alpha.company.apiUrl);
+      await session().signIn('a@b.c', 'x', company: beta.company);
+      expect(c.read(sessionProvider).signedIn, true);
     });
 
     test('opens again on the same company, and a sign-in from before Company Codes starts over', () async {
