@@ -1,3 +1,4 @@
+import { named } from '../../i18n';
 import { memo, useEffect, useRef, useState } from 'react';
 import { HiTag } from 'react-icons/hi';
 import {
@@ -46,13 +47,13 @@ function LineMenu({ garment, services, priceOf, onPick }) {
         onClick={toggle}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`More for ${garment.name}${garment.tag ? `, tag ${garment.tag}` : ''}`}
+        aria-label={`More for ${named(garment.name)}${garment.tag ? `, tag ${garment.tag}` : ''}`}
         className={`w-8 h-9 flex items-center justify-center flex-shrink-0 rounded-lg text-secondary hover:bg-slate-100 ${FOCUS}`}
       >
         <TbDotsVertical className="w-5 h-5" strokeWidth={2.5} aria-hidden="true" />
       </button>
       {open && (
-        <div ref={float.panelRef} data-pos-float role="menu" aria-label={garment.name} style={float.style} onKeyDown={onKeyDown} className="fixed z-50 w-60 overflow-y-auto overscroll-contain bg-white rounded-xl shadow-lg border border-slate-200 py-1">
+        <div ref={float.panelRef} data-pos-float role="menu" aria-label={named(garment.name)} style={float.style} onKeyDown={onKeyDown} className="fixed z-50 w-60 overflow-y-auto overscroll-contain bg-white rounded-xl shadow-lg border border-slate-200 py-1">
           {page === 'main' ? (
             <>
               {item('details', 'Colour, size & note…', TbAdjustments)}
@@ -81,7 +82,7 @@ function LineMenu({ garment, services, priceOf, onPick }) {
                 return (
                   <button key={s.id} type="button" role="menuitemradio" aria-checked={current} tabIndex={-1} disabled={!offered} onClick={() => pick('service', s.id)} className={row()}>
                     <TbCheck className={`w-[18px] h-[18px] flex-shrink-0 text-primary ${current ? '' : 'invisible'}`} aria-hidden="true" />
-                    <span className="flex-1 truncate">{s.name}</span>
+                    <span className="flex-1 truncate">{named(s.name)}</span>
                     <span className="text-xs text-slate-600 tabular-nums">{!offered ? 'Not offered' : price !== null && !garment.priceEdited ? shortMoney(paise(price)) : ''}</span>
                   </button>
                 );
@@ -152,7 +153,7 @@ function PriceInput({ price, label, onBad, onSave, onClose }) {
 function BillLine({ garment, item, note, serviceGone, selected, editing, services, priceOf, onSelect, onEdit, onPrice, onBadPrice, onCopy, onMenu }) {
   const key = garment.key;
   const price = shortMoney(paise(garment.price));
-  const named = `${garment.name}${garment.tag ? `, tag ${garment.tag}` : ''}`;
+  const lineName = `${named(garment.name)}${garment.tag ? `, tag ${garment.tag}` : ''}`;
 
   return (
     <li
@@ -167,7 +168,7 @@ function BillLine({ garment, item, note, serviceGone, selected, editing, service
       <GarmentPicture item={item} className="w-10 h-10" />
       {/* As wide as the tag line at least; the name and the note (w-0 min-w-full) are cut to what there is */}
       <div className="flex-1 min-w-min">
-        <p className="w-0 min-w-full font-bold text-secondary text-sm leading-tight truncate" title={garment.name}>{garment.name}</p>
+        <p className="w-0 min-w-full font-bold text-secondary text-sm leading-tight truncate" title={named(garment.name)}>{named(garment.name)}</p>
         <p className="flex items-center gap-1.5 text-[13px] leading-snug text-slate-700 min-w-0">
           {garment.printedSeq
             ? <HiTag className="w-4 h-4 flex-shrink-0 text-primary" aria-hidden="true" />
@@ -186,9 +187,9 @@ function BillLine({ garment, item, note, serviceGone, selected, editing, service
 
       <div className="order-last sm:order-none w-full sm:w-auto pl-[3.125rem] sm:pl-0 flex items-center gap-2 min-[1580px]:gap-3 flex-shrink-0">
         {editing ? (
-          <PriceInput price={garment.price} label={`Price of ${named}`} onBad={(bad) => onBadPrice(key, bad)} onSave={(value) => onPrice(key, value)} onClose={() => onEdit(null)} />
+          <PriceInput price={garment.price} label={`Price of ${lineName}`} onBad={(bad) => onBadPrice(key, bad)} onSave={(value) => onPrice(key, value)} onClose={() => onEdit(null)} />
         ) : (
-          <button type="button" onClick={() => onEdit(key)} aria-label={`Price ${price}. Change the price of ${named}`} title="Change the price (E)" className={`${PRICE_BOX} ${PRICE_MIN_WIDTH} ${selected ? CHOSEN : 'border-[#D9E1EC] hover:border-primary/60'} ${FOCUS}`}>
+          <button type="button" onClick={() => onEdit(key)} aria-label={`Price ${price}. Change the price of ${lineName}`} title="Change the price (E)" className={`${PRICE_BOX} ${PRICE_MIN_WIDTH} ${selected ? CHOSEN : 'border-[#D9E1EC] hover:border-primary/60'} ${FOCUS}`}>
             <span className="flex-1 pl-2.5 pr-2 text-left whitespace-nowrap">{price}</span>
             <span aria-hidden="true" className="h-full px-2 flex items-center border-l border-[#E3E9F1]"><TbPencil className="w-4 h-4" strokeWidth={1.75} /></span>
           </button>
@@ -196,7 +197,7 @@ function BillLine({ garment, item, note, serviceGone, selected, editing, service
         <button
           type="button"
           onClick={() => onCopy(key)}
-          aria-label={`Copy ${named}`}
+          aria-label={`Copy ${lineName}`}
           title="Copy: the same garment again (+)"
           className={`flex items-center justify-center gap-2 h-9 min-w-[2.25rem] px-2 rounded-lg border border-[#D9E1EC] bg-white text-[13px] font-medium text-secondary hover:border-primary/60 hover:bg-slate-50 ${FOCUS}`}
         >

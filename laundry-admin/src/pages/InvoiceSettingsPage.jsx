@@ -41,7 +41,7 @@ const MANAGER_KEYS = ['phone', 'email', 'address', 'header', 'footer', 'terms', 
 const SHOW = [
   ['logo', 'Logo'], ['customerAddress', 'Customer address'], ['customerPhone', 'Customer mobile'], ['orderSource', 'Order source'],
   ['pickupDate', 'Pickup date'], ['deliveryDate', 'Delivery date'], ['garmentDetails', 'Garment details (colour, brand, remarks)'],
-  ['serviceType', 'Service type'], ['discount', 'Discount line'], ['paymentHistory', 'Payment history'], ['balance', 'Balance due'],
+  ['itemPictures', 'Item pictures'], ['serviceType', 'Service type'], ['discount', 'Discount line'], ['paymentHistory', 'Payment history'], ['balance', 'Balance due'],
   ['barcode', 'Invoice barcode'], ['signature', 'Signature'], ['seal', 'Seal / stamp'], ['terms', 'Terms & conditions'], ['thankYou', 'Thank-you note'],
 ];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

@@ -1,4 +1,4 @@
-import { tServer } from '../i18n';
+import { tServer, named } from '../i18n';
 import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import {
@@ -363,7 +363,7 @@ const describeEvent = (e) => {
     case 'discrepancy_approved':
       return { icon: HiOutlineCheckCircle, tone: 'bg-green-50 text-green-600', title: 'Count difference approved' };
     case 'pickup_items': {
-      const lines = (e.details?.lines || []).filter(l => Number(l.pickup) > 0).map(l => `${l.pickup} × ${l.name}`);
+      const lines = (e.details?.lines || []).filter(l => Number(l.pickup) > 0).map(l => `${l.pickup} × ${named(l.name)}`);
       return { icon: HiOutlineCube, tone: 'bg-blue-50 text-blue-600', title: 'Pieces recorded at pickup', detail: lines.join(', ') };
     }
     default: {

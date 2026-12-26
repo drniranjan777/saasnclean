@@ -1,4 +1,4 @@
-import { country, ltr, tServer } from '../../i18n';
+import { country, ltr, tServer, named } from '../../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { TbAlertTriangle, TbCheck, TbPrinter, TbTag } from 'react-icons/tb';
@@ -93,7 +93,7 @@ export default function SavedPanel({ order, busy, paperSize, onPaperSize, labelS
             <ul className="max-h-40 overflow-y-auto divide-y divide-slate-100 px-3 text-sm [scrollbar-width:thin]">
               {order.garments.map(g => (
                 <li key={g.id} className="py-1.5 flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 truncate text-slate-700">{[g.name, tServer(g.color)].filter(Boolean).join(' · ')}</span>
+                  <span className="min-w-0 truncate text-slate-700">{[named(g.name), tServer(g.color)].filter(Boolean).join(' · ')}</span>
                   <span className="flex-shrink-0 font-semibold text-secondary tabular-nums">{g.tagNumber}</span>
                 </li>
               ))}

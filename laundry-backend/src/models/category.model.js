@@ -101,6 +101,9 @@ const Item = sequelize.define('Item', {
     type: DataTypes.STRING,
     allowNull: false,
   },
+  nameAr: { type: DataTypes.STRING(120), allowNull: true, field: 'name_ar' },
+  // No price of its own, only one per service (service_item_prices); `price` is then not used
+  servicePricesOnly: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false, field: 'service_prices_only' },
   brand: {
     type: DataTypes.STRING,
     allowNull: true, // Dorothy Perkins, Topshop, LOST Ink

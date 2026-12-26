@@ -47,21 +47,24 @@ const getUnavailableItemIds = async (locationId) => {
   return rows.map(r => r.itemId);
 };
 
-/** An item's price at a location (number), or null when the item isn't offered there */
+/** An item's price at a location (number), or null when the item isn't offered there, or is priced by the service alone */
 const priceAt = (item, override) => {
-  if (override && !override.isAvailable) return null;
+  if ((override && !override.isAvailable) || item.servicePricesOnly) return null;
   return override && override.price !== null ? parseFloat(override.price) : parseFloat(item.price);
 };
 
 /**
  * Catalogue items with location prices applied, as plain objects. Prices keep the
  * API's "50.00" string format; basePrice is the catalogue price before the override.
+ * servicePriced: keep the items that only have a price per service (the store panel); the customer app can't order them.
  */
-const applyLocationPrices = async (items, locationId) => {
+const applyLocationPrices = async (items, locationId, { servicePriced = false } = {}) => {
   const list = items.map(i => (typeof i.toJSON === 'function' ? i.toJSON() : i));
   const overrides = await getPriceOverrides(locationId, list.map(i => i.id));
   return list.flatMap((item) => {
-    const price = priceAt(item, overrides.get(item.id));
+    const override = overrides.get(item.id);
+    if (servicePriced && item.servicePricesOnly && override?.isAvailable !== false) return [{ ...item, basePrice: parseFloat(item.price).toFixed(2) }];
+    const price = priceAt(item, override);
     if (price === null) return [];
     return [{ ...item, price: price.toFixed(2), basePrice: parseFloat(item.price).toFixed(2) }];
   });

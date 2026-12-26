@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { Link, useLocation } from 'react-router-dom';
 import { HiOutlineExclamation, HiOutlineLockClosed, HiOutlineLogout } from 'react-icons/hi';
 import api, { SUBSCRIPTION_ENDED } from '../api/axios';
-import { learnCountry } from '../i18n';
+import { country, learnCountry, learnNames } from '../i18n';
 import { beforeSignOut } from '../utils/signOutGuard';
 import SubscriptionPage from '../pages/SubscriptionPage';
 import logoWordmark from '../assets/brand/logo_wordmark.png';
@@ -32,6 +32,11 @@ export function SubscriptionProvider({ user, onLogout, children }) {
     last.current = Date.now();
     try { accept((await api.get('/admin/store-subscription')).data); } catch { /* offline, or an older server: the panel works as it is */ } finally { setWaiting(false); }
   }, [accept]);
+
+  // The items' and services' names in Arabic, for a store where the panel can be in Arabic
+  useEffect(() => {
+    if (country.arabic) api.get('/admin/catalogue-names').then((r) => learnNames(r.data, true)).catch(() => { /* an older server: the names stay as they are */ });
+  }, []);
 
   useEffect(() => {
     reload();

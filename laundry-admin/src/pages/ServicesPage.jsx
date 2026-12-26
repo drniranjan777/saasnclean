@@ -1,11 +1,12 @@
-import { tServer } from '../i18n';
+import { tServer, country, named } from '../i18n';
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { HiOutlinePlus, HiOutlinePencil, HiOutlineTrash, HiOutlineCurrencyRupee, HiOutlineStar } from 'react-icons/hi';
+import { mediaUrl } from '../api/company';
 import api from '../api/axios';
 import { errMsg, rupee } from '../utils/billing';
 
-const EMPTY = { name: '', code: '', description: '', sortOrder: 0, isActive: true };
+const EMPTY = { name: '', nameAr: '', code: '', description: '', sortOrder: 0, isActive: true };
 
 /**
  * Service master: Wash & Iron, Wash & Fold, Dry Cleaning, Steam Ironing… The pickup partner picks a service per garment; the
@@ -24,7 +25,7 @@ export default function ServicesPage() {
   const save = async () => {
     setSaving(true);
     try {
-      const body = { name: form.name, code: form.code, description: form.description, sortOrder: Number(form.sortOrder) || 0, isActive: form.isActive };
+      const body = { name: form.name, ...(country.arabic && { nameAr: form.nameAr || '' }), code: form.code, description: form.description, sortOrder: Number(form.sortOrder) || 0, isActive: form.isActive };
       const res = form.id ? await api.put(`/admin/services/${form.id}`, body) : await api.post('/admin/services', body);
       toast.success(res.message);
       setForm(null);
@@ -32,10 +33,10 @@ export default function ServicesPage() {
     } catch (err) { toast.error(errMsg(err)); } finally { setSaving(false); }
   };
   const makeDefault = async (s) => {
-    try { const res = await api.put(`/admin/services/${s.id}`, { isDefault: true }); toast.success(`${s.name} is now the default service`); load(); return res; } catch (err) { toast.error(errMsg(err)); return null; }
+    try { const res = await api.put(`/admin/services/${s.id}`, { isDefault: true }); toast.success(`${named(s.name)} is now the default service`); load(); return res; } catch (err) { toast.error(errMsg(err)); return null; }
   };
   const remove = async (s) => {
-    if (!window.confirm(`Delete ${s.name}? If orders use it, it is turned off instead.`)) return;
+    if (!window.confirm(`Delete ${named(s.name)}? If orders use it, it is turned off instead.`)) return;
     try { const res = await api.delete(`/admin/services/${s.id}`); toast.success(res.message); load(); } catch (err) { toast.error(errMsg(err)); }
   };
   const openPrices = async (s) => {
@@ -66,10 +67,11 @@ export default function ServicesPage() {
         {services.map(s => (
           <div key={s.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
             <div className="flex-1 min-w-[12rem]">
-              <p className="font-medium text-gray-800 flex items-center gap-2">{s.name}
+              <p className="font-medium text-gray-800 flex items-center gap-2">{named(s.name)}
                 <span className="text-xs font-mono text-gray-400">{s.code}</span>
                 {s.isDefault && <span className="text-[11px] px-1.5 py-0.5 rounded bg-primary/15 text-secondary">Default</span>}
                 {!s.isActive && <span className="text-[11px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-500">Off</span>}
+                {s.notSet > 0 && <span className="text-[11px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">{`Prices not set: ${s.notSet}`}</span>}
               </p>
               <p className="text-xs text-gray-500">{s.description || '—'} · {s.pricedItems} item price{s.pricedItems === 1 ? '' : 's'} set</p>
             </div>
@@ -87,6 +89,7 @@ export default function ServicesPage() {
           <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
             <h3 className="font-semibold text-gray-800">{form.id ? 'Edit service' : 'Add service'}</h3>
             <label className="block text-xs text-gray-500">Name<input autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Dry Cleaning" className="mt-1 w-full border rounded-lg px-3 py-2 text-sm" /></label>
+            {country.arabic && <label className="block text-xs text-gray-500">Name in Arabic<input dir="rtl" value={form.nameAr || ''} onChange={(e) => setForm({ ...form, nameAr: e.target.value })} className="mt-1 w-full border rounded-lg px-3 py-2 text-sm" /></label>}
             <label className="block text-xs text-gray-500">Code<input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="DRY_CLEAN" className="mt-1 w-full border rounded-lg px-3 py-2 text-sm font-mono" /></label>
             <label className="block text-xs text-gray-500">Description<input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="mt-1 w-full border rounded-lg px-3 py-2 text-sm" /></label>
             <div className="flex gap-3">
@@ -105,16 +108,22 @@ export default function ServicesPage() {
         <div className="fixed inset-0 z-40 bg-black/40 flex items-center justify-center p-4" onClick={() => setPricing(null)}>
           <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="p-5 border-b">
-              <h3 className="font-semibold text-gray-800">{pricing.service.name}: prices</h3>
-              <p className="text-xs text-gray-500">Leave a price blank to use the store or catalogue price. Untick items this service doesn't offer.</p>
+              <h3 className="font-semibold text-gray-800">{named(pricing.service.name)}: prices</h3>
+              {pricing.items.some(i => !i.servicePricesOnly) && <p className="text-xs text-gray-500">Leave a price blank to use the store or catalogue price. Untick items this service doesn't offer.</p>}
+              {pricing.items.some(i => i.servicePricesOnly) && <p className="text-xs text-gray-500">An item can't be billed until its price is set. A new price is for new invoices only.</p>}
               <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter items" className="mt-2 w-full border rounded-lg px-3 py-1.5 text-sm" />
             </div>
             <div className="overflow-y-auto divide-y">
-              {pricing.items.filter(i => !filter || i.name.toLowerCase().includes(filter.toLowerCase())).map(i => (
+              {pricing.items.filter(i => !filter || `${i.name} ${i.nameAr || ''}`.toLowerCase().includes(filter.trim().toLowerCase())).map(i => (
                 <div key={i.itemId} className="flex items-center gap-3 px-5 py-2 text-sm">
-                  <input type="checkbox" checked={i.isAvailable} onChange={(e) => setPricing(p => ({ ...p, items: p.items.map(x => x.itemId === i.itemId ? { ...x, isAvailable: e.target.checked } : x) }))} aria-label={`${i.name} offered`} />
-                  <span className="flex-1">{i.name}<span className="text-xs text-gray-400"> · {i.category || ''} · catalogue {rupee(i.basePrice)}</span></span>
-                  <input type="number" min="0" step="0.01" value={i.edit} placeholder={String(i.basePrice)} onChange={(e) => setPricing(p => ({ ...p, items: p.items.map(x => x.itemId === i.itemId ? { ...x, edit: e.target.value } : x) }))} className="w-28 border rounded px-2 py-1 text-right" />
+                  <input type="checkbox" checked={i.isAvailable} onChange={(e) => setPricing(p => ({ ...p, items: p.items.map(x => x.itemId === i.itemId ? { ...x, isAvailable: e.target.checked } : x) }))} aria-label={`${named(i.name)} offered`} />
+                  {i.servicePricesOnly ? (
+                    <>
+                      {i.imageUrl && <img src={mediaUrl(i.imageUrl)} alt="" className="w-9 h-9 object-contain" />}
+                      <span className="flex-1">{named(i.name)}{i.isAvailable && i.edit === '' && <span className="ml-2 text-[11px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">Price not set</span>}</span>
+                    </>
+                  ) : <span className="flex-1">{named(i.name)}<span className="text-xs text-gray-400"> · {i.category || ''} · catalogue {rupee(i.basePrice)}</span></span>}
+                  <input type="number" min="0" step="0.01" value={i.edit} placeholder={i.servicePricesOnly ? '—' : String(i.basePrice)} aria-label={`Price of ${named(i.name)}`} onChange={(e) => setPricing(p => ({ ...p, items: p.items.map(x => x.itemId === i.itemId ? { ...x, edit: e.target.value } : x) }))} className="w-28 border rounded px-2 py-1 text-right" />
                 </div>
               ))}
             </div>

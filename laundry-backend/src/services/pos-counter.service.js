@@ -17,20 +17,20 @@ const counterConfig = async (locationId) => {
   const [gst, settings, services] = await Promise.all([
     GstSettings.findOne(),
     getEffectiveSettings(location.id),
-    Service.findAll({ where: { isActive: true }, attributes: ['id', 'name', 'code', 'icon', 'isDefault'], order: [['sortOrder', 'ASC'], ['name', 'ASC']] }),
+    Service.findAll({ where: { isActive: true }, attributes: ['id', 'name', 'nameAr', 'code', 'icon', 'isDefault'], order: [['sortOrder', 'ASC'], ['name', 'ASC']] }),
   ]);
   const rows = services.length
-    ? await ServiceItemPrice.findAll({ where: { serviceId: services.map(s => s.id) }, attributes: ['serviceId', 'itemId', 'price', 'isAvailable'], raw: true })
+    ? await ServiceItemPrice.findAll({ where: { serviceId: services.map(s => s.id) }, attributes: ['serviceId', 'itemId', 'price', 'isAvailable', 'priceSet'], raw: true })
     : [];
   const prices = new Map(services.map(s => [s.id, {}]));
-  for (const r of rows) prices.get(r.serviceId)[r.itemId] = { price: Number(r.price), isAvailable: r.isAvailable };
+  for (const r of rows) prices.get(r.serviceId)[r.itemId] = { price: Number(r.price), isAvailable: r.isAvailable && r.priceSet, ...(r.isAvailable && !r.priceSet && { notSet: true }) }; // an app that doesn't know notSet doesn't offer it
   const { brand, format, labelSize } = settings.tag;
   return {
     location: { id: location.id, name: location.name, code: location.code },
     gst: { enabled: Boolean(gst?.isEnabled), rate: Number(gst?.gstRate) || 0, type: gst?.gstType === 'inclusive' ? 'inclusive' : 'exclusive' },
     roundOff: Boolean(settings.roundOff),
     tag: { brand, format, labelSize },
-    services: services.map(s => ({ id: s.id, name: s.name, code: s.code, icon: s.icon, isDefault: s.isDefault, prices: prices.get(s.id) })),
+    services: services.map(s => ({ id: s.id, name: s.name, ...(s.nameAr && { nameAr: s.nameAr }), code: s.code, icon: s.icon, isDefault: s.isDefault, prices: prices.get(s.id) })),
   };
 };
 

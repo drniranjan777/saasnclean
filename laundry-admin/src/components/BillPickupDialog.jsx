@@ -1,3 +1,4 @@
+import { named } from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { HiOutlineSearch, HiOutlineTrash, HiOutlinePlus } from 'react-icons/hi';
@@ -13,8 +14,10 @@ import { rupees } from '../utils/orderStatus';
 export default function BillPickupDialog({ booking, onClose, onDone }) {
   const [catalogue, setCatalogue] = useState(null);
   const [lines, setLines] = useState(() => (booking.items || []).map(i => ({
-    key: i.id, itemId: i.itemId || null, name: i.name, price: Number(i.price), quantity: Number(i.quantity),
+    key: i.id, itemId: i.itemId || null, name: i.name, price: Number(i.price), quantity: Number(i.quantity), serviceId: i.serviceId || null,
   })));
+  const [services, setServices] = useState([]); // with their own prices
+  const [serviceId, setServiceId] = useState('');
   const [query, setQuery] = useState('');
   const [custom, setCustom] = useState({ name: '', price: '', quantity: '1' });
   const [busy, setBusy] = useState(false);
@@ -27,10 +30,16 @@ export default function BillPickupDialog({ booking, onClose, onDone }) {
         const lists = await Promise.all(cats.map(async (c) => {
           try {
             const r = await api.get(`/categories/${c.id}/items`, { params: { limit: 200, locationId: booking.locationId || undefined } });
-            return (r.data?.items || []).map(i => ({ id: i.id, name: i.name, price: parseFloat(i.price), category: c.name }));
+            return (r.data?.items || []).map(i => ({ id: i.id, name: i.name, price: parseFloat(i.price), category: c.name, nameAr: i.nameAr || '', byService: Boolean(i.servicePricesOnly) }));
           } catch { return []; }
         }));
-        setCatalogue(lists.flat());
+        const all = lists.flat();
+        if (all.some(i => i.byService)) {
+          const list = (await api.get('/admin/pos/config', { params: { locationId: booking.locationId || undefined } })).data?.services || [];
+          setServices(list);
+          setServiceId((list.find(s => s.isDefault) || list[0])?.id || '');
+        }
+        setCatalogue(all);
       } catch {
         setCatalogue([]);
       }
@@ -40,14 +49,25 @@ export default function BillPickupDialog({ booking, onClose, onDone }) {
   const matches = useMemo(() => {
     const s = query.trim().toLowerCase();
     if (!catalogue || !s) return [];
-    return catalogue.filter(i => i.name.toLowerCase().includes(s) || (i.category || '').toLowerCase().includes(s)).slice(0, 8);
+    return catalogue.filter(i => i.name.toLowerCase().includes(s) || i.nameAr.includes(s) || (i.category || '').toLowerCase().includes(s)).slice(0, 8);
   }, [catalogue, query]);
 
+  const serviceOf = (id) => services.find(s => s.id === id);
+  /** Its price, or null while the one for the chosen service isn't set */
+  const priceOf = (item) => {
+    if (!item.byService) return item.price;
+    const own = serviceOf(serviceId)?.prices?.[item.id];
+    return own?.isAvailable ? Number(own.price) : null;
+  };
+
   const addItem = (item) => {
+    const price = priceOf(item);
+    if (price === null) { toast.error(`The price of ${named(item.name)} for ${named(serviceOf(serviceId)?.name) || 'this service'} is not set yet`); return; }
+    const service = item.byService ? serviceId : null;
     setLines(prev => {
-      const at = prev.findIndex(l => l.itemId === item.id);
+      const at = prev.findIndex(l => l.itemId === item.id && (!service || l.serviceId === service));
       if (at >= 0) return prev.map((l, i) => (i === at ? { ...l, quantity: l.quantity + 1 } : l));
-      return [...prev, { key: `${item.id}-${Date.now()}`, itemId: item.id, name: item.name, price: item.price, quantity: 1 }];
+      return [...prev, { key: `${item.id}-${Date.now()}`, itemId: item.id, name: item.name, price, quantity: 1, serviceId: service }];
     });
     setQuery('');
   };
@@ -73,7 +93,7 @@ export default function BillPickupDialog({ booking, onClose, onDone }) {
     setError('');
     try {
       const res = await api.put(`/admin/bookings/${booking.id}/bill`, {
-        items: lines.map(l => (l.itemId ? { itemId: l.itemId, quantity: l.quantity } : { name: l.name, price: l.price, quantity: l.quantity })),
+        items: lines.map(l => (l.itemId ? { itemId: l.itemId, quantity: l.quantity, ...(l.serviceId && { serviceId: l.serviceId }) } : { name: l.name, price: l.price, quantity: l.quantity })),
       });
       const d = res.data;
       toast.success(`Billed ${rupees(d.total)}${d.deliveryFee ? ` (incl. ${rupees(d.deliveryFee)} pickup & delivery)` : ''}`);
@@ -103,6 +123,14 @@ export default function BillPickupDialog({ booking, onClose, onDone }) {
         <span className="text-gray-500">{booking.paymentMethod === 'cod' ? 'Pays cash on delivery' : 'Pays online in the app'}</span>
       </div>
 
+      {services.length > 0 && (
+        <Field label="Service">
+          <select value={serviceId} onChange={(e) => setServiceId(e.target.value)} className={inputClass}>
+            {services.map(s => <option key={s.id} value={s.id}>{named(s.name)}</option>)}
+          </select>
+        </Field>
+      )}
+
       <Field label="Add catalogue item" hint={catalogue === null ? 'Loading the store\'s items…' : 'Priced at this store\'s price list.'}>
         <div className="relative">
           <HiOutlineSearch className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -112,8 +140,8 @@ export default function BillPickupDialog({ booking, onClose, onDone }) {
               {matches.map(i => (
                 <li key={i.id}>
                   <button type="button" onClick={() => addItem(i)} className="w-full flex justify-between px-3 py-2 text-sm hover:bg-primary/10 text-left">
-                    <span>{i.name} <span className="text-xs text-gray-400">· {i.category}</span></span>
-                    <span className="font-medium">{rupees(i.price)}</span>
+                    <span>{named(i.name)} <span className="text-xs text-gray-400">· {i.category}</span></span>
+                    <span className="font-medium">{priceOf(i) === null ? 'Price not set' : rupees(priceOf(i))}</span>
                   </button>
                 </li>
               ))}
@@ -137,11 +165,11 @@ export default function BillPickupDialog({ booking, onClose, onDone }) {
           <p className="p-4 text-center text-sm text-gray-400">No items yet</p>
         ) : lines.map(l => (
           <div key={l.key} className="flex items-center gap-2 px-3 py-2 text-sm">
-            <span className="flex-1 min-w-0 truncate">{l.name}{!l.itemId && <span className="ml-1 text-[11px] text-gray-400">custom</span>}</span>
+            <span className="flex-1 min-w-0 truncate">{named(l.name)}{serviceOf(l.serviceId) && <span className="ml-1 text-xs text-gray-500">{named(serviceOf(l.serviceId).name)}</span>}{!l.itemId && <span className="ml-1 text-[11px] text-gray-400">custom</span>}</span>
             <span className="text-gray-500 w-16 text-right">{rupees(l.price)}</span>
-            <input value={l.quantity} onChange={(e) => setQty(l.key, e.target.value)} inputMode="numeric" className="w-14 px-2 py-1 border rounded text-center" aria-label={`Quantity of ${l.name}`} />
+            <input value={l.quantity} onChange={(e) => setQty(l.key, e.target.value)} inputMode="numeric" className="w-14 px-2 py-1 border rounded text-center" aria-label={`Quantity of ${named(l.name)}`} />
             <span className="w-20 text-right font-medium">{rupees(l.price * l.quantity)}</span>
-            <button type="button" onClick={() => remove(l.key)} className="p-1 text-gray-400 hover:text-red-500" aria-label={`Remove ${l.name}`}><HiOutlineTrash className="w-4 h-4" /></button>
+            <button type="button" onClick={() => remove(l.key)} className="p-1 text-gray-400 hover:text-red-500" aria-label={`Remove ${named(l.name)}`}><HiOutlineTrash className="w-4 h-4" /></button>
           </div>
         ))}
       </div>

@@ -1,3 +1,4 @@
+import { named } from '../i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { HiOutlineBuildingStorefront } from 'react-icons/hi2';
@@ -56,7 +57,7 @@ function StorePicker() {
 function Counter({ storeId }) {
   const { role } = useLocations();
   const catalogue = useCatalogue(storeId);
-  const { services, config, priceFor, reload } = catalogue;
+  const { services, config, priceFor, priceNotSet, reload } = catalogue;
   const [picked, setPicked] = useState(null);
   const service = services.find(s => s.id === picked) || services.find(s => s.isDefault) || services[0] || null;
   const serviceId = service?.id || null;
@@ -93,7 +94,13 @@ function Counter({ storeId }) {
 
   const addItem = (item) => {
     const price = priceFor(item, serviceId);
-    if (price === null) { toast.error(`${item.name} is not offered for ${service?.name || 'this service'}`); return; }
+    if (price === null && priceNotSet(item, serviceId)) {
+      toast.error(can(role, 'catalogue')
+        ? `The price of ${named(item.name)} for ${named(service?.name) || 'this service'} is not set yet. Set it in Services, under Prices.`
+        : `The price of ${named(item.name)} for ${named(service?.name) || 'this service'} is not set yet. Please ask the owner to set it.`);
+      return;
+    }
+    if (price === null) { toast.error(`${named(item.name)} is not offered for ${named(service?.name) || 'this service'}`); return; }
     actions.add(item, serviceId, price);
   };
   const countOnBill = (itemId) => bill.garments.filter(g => g.itemId === itemId && g.serviceId === serviceId).length;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { businessName } from '../api/company';
-import { country } from '../i18n';
+import { country, arabicName } from '../i18n';
 import { formatPhone } from '../utils/phone';
 
 /**
@@ -85,7 +85,7 @@ export default function InvoicePrint({ order, gstSettings }) {
             {items.map((item, i) => (
               <tr key={i}>
                 <td style={{ padding: '2px 0', overflowWrap: 'anywhere' }}>
-                  {item.name}
+                  {item.name}{arabicName(item.name) && <> / <bdi>{arabicName(item.name)}</bdi></>}
                   {item.garmentColor && <span style={{ fontSize: '9px' }}> ({item.garmentColor})</span>}
                 </td>
                 <td style={{ textAlign: 'center', padding: '2px' }}>{item.quantity}</td>

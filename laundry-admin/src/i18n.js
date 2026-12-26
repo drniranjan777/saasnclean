@@ -25,6 +25,20 @@ export const isArabic = !SUPER && read(LANGUAGE_KEY) === 'ar';
 export const ltr = (text) => (isArabic ? `\u2066${text}\u2069` : text);
 /** The store's own words (garments, notes) keep the order of their own language */
 export const own = (text) => (isArabic && text ? `\u2068${text}\u2069` : text);
+/** The store's items and services that have a name in Arabic: { name: Arabic name }, as the server last told them */
+const NAMES_KEY = 'admin_catalogue_names';
+let names = (() => { try { return SUPER ? {} : JSON.parse(read(NAMES_KEY) || '{}') || {}; } catch { return {}; } })();
+export const arabicName = (name) => (typeof name === 'string' && Object.hasOwn(names, name.trim()) ? names[name.trim()] : null);
+/** An item's or service's name to show in the panel's language. Only to show: what is saved or sent keeps the name itself. */
+export const named = (name) => (isArabic && arabicName(name)) || name;
+/** opening: the panel was just opened, so a page already drawn with older names may be loaded again */
+export const learnNames = (list, opening) => {
+  const value = JSON.stringify(Object.fromEntries(Array.isArray(list) ? list : []));
+  if (value === JSON.stringify(names)) return;
+  names = JSON.parse(value);
+  write(NAMES_KEY, value);
+  if (isArabic && opening && read(NAMES_KEY) === value) window.location.reload();
+};
 /** UPI is India's own; other countries' counters don't offer it */
 export const hasUpi = country.code === 'IN';
 export const _tz = country.timeZone;
@@ -96,6 +110,7 @@ export const _tx = (text, values) => {
 /** A message made by the server: a known one, or one that fits a known text with values in it ("Order {0} billed") */
 export const tServer = (said) => {
   if (!words || typeof said !== 'string' || !said) return said;
+  if (arabicName(said)) return arabicName(said); // an item in a message
   const message = asWritten(said);
   if (Object.hasOwn(words, message.trim())) return money(lookup(message));
   if (!patterns) {
@@ -143,6 +158,7 @@ export const tReport = (value, key) => {
     const period = value.match(PERIOD);
     if (period && (period[1] || period[3])) return periodLabel(period);
     if (REPORT_TEXT.has(key) || key === 'notes') return tServer(value);
+    if (!['key', 'id', 'type'].includes(key) && arabicName(value)) return arabicName(value);
     // A cell such as a status or "Walk-in"; codes (lower case) and ids stay
     const written = asWritten(value);
     return /^[A-Z]/.test(value) && Object.hasOwn(words, written) && !['key', 'id', 'type'].includes(key) ? money(lookup(written)) : value;

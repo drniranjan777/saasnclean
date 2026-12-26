@@ -44,6 +44,7 @@ const DEFAULTS = Object.freeze({
     pickupDate: true,
     deliveryDate: true,
     garmentDetails: true,
+    itemPictures: false,
     serviceType: true,
     discount: true,
     paymentHistory: true,

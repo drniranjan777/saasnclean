@@ -1,4 +1,4 @@
-import { tServer } from '../../i18n';
+import { tServer, named } from '../../i18n';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -252,8 +252,8 @@ export default function OrderDetailsModal({
                 {order.items.map((item, i) => (
                   <div key={item.id || i} className="flex items-center justify-between px-3 py-2 bg-slate-50 rounded-lg text-sm">
                     <div>
-                      <span className="font-medium">{item.name}</span>
-                      {item.serviceName && <span className="ml-1 text-xs font-medium text-primary-dark">{item.serviceName}</span>}
+                      <span className="font-medium">{named(item.name)}</span>
+                      {item.serviceName && <span className="ml-1 text-xs font-medium text-primary-dark">{named(item.serviceName)}</span>}
                       {item.garmentColor && <span className="ml-1 text-xs text-slate-400">({tServer(item.garmentColor)})</span>}
                       {item.itemNote && <p className="text-xs text-orange-500">⚠ {item.itemNote}</p>}
                     </div>

@@ -121,6 +121,7 @@ export default function ReportsWorkspace({ client, panel = 'store', storeLabel =
   const to = picked ? toP : def?.openRange ? '' : month.to;
   const groupP = GROUP_PARAMS.includes(get('group')) ? get('group') : '';
   const typeP = TYPE_PARAMS.includes(get('type')) ? get('type') : '';
+  const serviceP = def?.key === 'services' && /^[\da-f-]{36}$/i.test(get('service')) ? get('service') : '';
   const extra = typeof extraParams === 'function' ? extraParams(def) : (extraParams || {});
   const extraKey = JSON.stringify(extra || {});
 
@@ -130,9 +131,10 @@ export default function ReportsWorkspace({ client, panel = 'store', storeLabel =
     if (from && to) { q.from = from; q.to = to; }
     if (def.usesGroup && groupP) q.group = groupP;
     if (def.usesType && typeP) q.type = typeP;
+    if (serviceP) q.service = serviceP;
     Object.entries(JSON.parse(extraKey)).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '') q[k] = v; });
     return q;
-  }, [def, from, to, groupP, typeP, extraKey]);
+  }, [def, from, to, groupP, typeP, serviceP, extraKey]);
 
   // ---- The report (an answer to an older request is ignored) ----
   const [rep, setRep] = useState({ status: 'idle', report: null, error: '' });
@@ -163,7 +165,8 @@ export default function ReportsWorkspace({ client, panel = 'store', storeLabel =
   // ---- Actions ----
   const viewRef = useRef(null);
   const storeText = report?.platform ? 'All stores (platform-wide)' : (report?.filters?.storeName || storeLabel);
-  const periodText = report ? rangeText(report.filters?.from, report.filters?.to) : rangeText(from, to);
+  const serviceText = report?.services?.find(s => s.id === report.serviceId)?.name;
+  const periodText = [report ? rangeText(report.filters?.from, report.filters?.to) : rangeText(from, to), serviceText].filter(Boolean).join(' · ');
   const onCsv = useCallback((table) => {
     if (!exportable) return;
     downloadCsv(csvFilename(exportable, table), toCsv(table.columns, table.rows, table.totals));
@@ -299,6 +302,9 @@ export default function ReportsWorkspace({ client, panel = 'store', storeLabel =
             to={to}
             group={groupP || report?.filters?.group || ''}
             type={typeP}
+            services={report?.services}
+            service={serviceP}
+            onService={(v) => update({ service: v })}
             onRange={onRange}
             onGroup={(v) => update({ group: v })}
             onType={(v) => update({ type: v })}
@@ -317,7 +323,7 @@ export default function ReportsWorkspace({ client, panel = 'store', storeLabel =
 
         {rep.status === 'error' ? (
           <Problem title={`Couldn't load ${def.title}`} message={rep.error} onRetry={loadReport}
-            onReset={picked || groupP ? () => update({ from: '', to: '', group: '' }) : null}
+            onReset={picked || groupP || serviceP ? () => update({ from: '', to: '', group: '', service: '' }) : null}
             resetLabel={def.openRange ? 'Use all dates' : 'Use this month'} />
         ) : report ? (
           <div aria-busy={loading} className={`motion-safe:transition-opacity ${loading ? 'opacity-60' : ''}`}>

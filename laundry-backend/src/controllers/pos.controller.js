@@ -15,7 +15,7 @@ const { IN_INDIA } = require('../config/store-country');
 const { normalisePhone } = require('../utils/phone');
 const drafts = require('../services/pos-draft.service');
 const { BookingGarment, Invoice } = require('../models/billing.model');
-const { createGarments, resolveService } = require('../services/garment.service');
+const { createGarments, assertPriceSet, resolveService } = require('../services/garment.service');
 const { recordPayment, methodFor, paymentSummary } = require('../services/payment-ledger.service');
 const { issueInvoice } = require('../services/invoice.service');
 const { getEffectiveSettings } = require('../services/invoice-settings.service');
@@ -198,6 +198,8 @@ const createOfflineOrder = async (req, res, next) => {
         });
       }
     }
+
+    if (!piecewise) await assertPriceSet(orderItems, t);
 
     // Totals in paise: subtotal, discount, GST (the store's GST setting), round-off when configured
     const subtotalP = orderItems.reduce((s, i) => s + toPaise(i.lineTotal), 0);

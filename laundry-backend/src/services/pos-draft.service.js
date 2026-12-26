@@ -6,7 +6,7 @@ const User = require('../models/user.model');
 const GstSettings = require('../models/gst-settings.model');
 const { Location } = require('../models/location.model');
 const { Service } = require('../models/billing.model');
-const { defaultPriceLookup, recordTagPrint, tagNumberFor } = require('./garment.service');
+const { assertPriceSet, defaultPriceLookup, recordTagPrint, tagNumberFor } = require('./garment.service');
 const { getEffectiveSettings } = require('./invoice-settings.service');
 const { isDay } = require('./pickup-availability.service');
 const { generateOrderNumber } = require('../utils/helpers');
@@ -185,6 +185,7 @@ const orderLines = async (garments, { locationId, defaultService }, transaction)
   const active = new Set((wanted.length ? await Service.findAll({ where: { id: wanted, isActive: true }, attributes: ['id'], transaction }) : []).map(s => s.id));
   const inactive = garments.find(g => g.serviceId && !active.has(g.serviceId));
   if (inactive) throw bad(`${inactive.name}: choose an active service`);
+  await assertPriceSet(garments.map(g => ({ itemId: g.itemId, serviceId: g.serviceId || defaultService })), transaction);
   const prices = await defaultPriceLookup({
     itemIds: distinct(garments.map(g => g.itemId)), serviceIds: distinct([...wanted, defaultService]), locationId,
   }, transaction);

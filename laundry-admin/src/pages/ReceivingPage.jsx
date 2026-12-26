@@ -1,4 +1,4 @@
-import { ltr } from '../i18n';
+import { ltr, named } from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -204,8 +204,8 @@ function ReceivingSheet({ id }) {
               return (
                 <tr key={i.id} className={differs ? 'bg-amber-50/60' : ''}>
                   <td className="px-3 py-2">
-                    <p className="font-medium text-gray-800">{i.name}</p>
-                    <p className="text-xs text-gray-400">{data.services.find(s => s.id === i.serviceId)?.name || ''}{i.itemNote ? ` · ${i.itemNote}` : ''}</p>
+                    <p className="font-medium text-gray-800">{named(i.name)}</p>
+                    <p className="text-xs text-gray-400">{named(data.services.find(s => s.id === i.serviceId)?.name) || ''}{i.itemNote ? ` · ${i.itemNote}` : ''}</p>
                   </td>
                   <td className="px-3 py-2 text-center">{i.quantity}</td>
                   <td className="px-3 py-2 text-center">{i.pickupQuantity ?? '—'}</td>
@@ -243,7 +243,7 @@ function ReceivingSheet({ id }) {
                     setExtra(prev => prev.map((p, i2) => i2 === idx ? { ...p, itemId: it?.id || null, name: it?.name || p.name } : p));
                   }} className="border rounded px-2 py-1 text-sm w-full">
                     <option value="">Extra piece (choose)…</option>
-                    {catalogue.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    {catalogue.map(c => <option key={c.id} value={c.id}>{named(c.name)}</option>)}
                   </select>
                 </td>
                 <td className="px-3 py-2 text-center">0</td>
@@ -279,7 +279,7 @@ function ReceivingSheet({ id }) {
           ))}
           {lastReceived?.details?.lines && (
             <ul className="mt-2 list-disc pl-5">
-              {lastReceived.details.lines.filter(l => l.difference !== 0).map((l, i) => <li key={i}>{l.name}: expected {l.expected}, received {l.received} — {l.reason}</li>)}
+              {lastReceived.details.lines.filter(l => l.difference !== 0).map((l, i) => <li key={i}>{named(l.name)}: expected {l.expected}, received {l.received} — {l.reason}</li>)}
             </ul>
           )}
         </div>

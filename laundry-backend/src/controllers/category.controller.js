@@ -1,8 +1,13 @@
 const { Category, SubCategory, Item } = require('../models/category.model');
 const { sendSuccess, sendError } = require('../utils/response');
+const User = require('../models/user.model');
+const { STORE_ROLES } = require('../utils/roles');
 const { paging } = require('../utils/helpers');
 const { Op } = require('sequelize');
 const { resolveCatalogueLocationId, getUnavailableItemIds, applyLocationPrices } = require('../services/location.service');
+
+/** Someone of the store: the panel also lists the items that only have a price per service */
+const isStaff = async (req) => Boolean(req.user?.id && await User.count({ where: { id: req.user.id, isActive: true, role: STORE_ROLES } }));
 
 /**
  * GET /api/v1/categories
@@ -39,11 +44,13 @@ const getItems = async (req, res, next) => {
     const { page, limit, offset } = paging(req.query);
 
     const locationId = await resolveCatalogueLocationId(req);
-    const where = { categoryId, isActive: true };
+    const staff = await isStaff(req);
+    const where = { categoryId, isActive: true, ...(!staff && { servicePricesOnly: false }) };
     if (subCategoryId) where.subCategoryId = subCategoryId;
     if (search) {
       where[Op.or] = [
         { name: { [Op.iLike]: `%${search}%` } },
+        { nameAr: { [Op.iLike]: `%${search}%` } },
         { brand: { [Op.iLike]: `%${search}%` } },
       ];
     }
@@ -70,7 +77,7 @@ const getItems = async (req, res, next) => {
 
     return sendSuccess(res, 200, 'Items fetched', {
       locationId,
-      items: await applyLocationPrices(rows, locationId),
+      items: await applyLocationPrices(rows, locationId, { servicePriced: staff }),
       total: count,
       page,
       totalPages: Math.ceil(count / limit),
@@ -96,7 +103,7 @@ const getItemById = async (req, res, next) => {
 
     if (!item) return sendError(res, 404, 'Item not found');
 
-    const [priced] = await applyLocationPrices([item], await resolveCatalogueLocationId(req));
+    const [priced] = await applyLocationPrices([item], await resolveCatalogueLocationId(req), { servicePriced: await isStaff(req) });
     if (!priced) return sendError(res, 404, 'This item is not available at your nearest store');
     return sendSuccess(res, 200, 'Item fetched', priced);
   } catch (error) {
@@ -116,10 +123,13 @@ const searchItems = async (req, res, next) => {
     const { page, limit, offset } = paging(req.query);
 
     const locationId = await resolveCatalogueLocationId(req);
+    const staff = await isStaff(req);
     const where = {
       isActive: true,
+      ...(!staff && { servicePricesOnly: false }),
       [Op.or]: [
         { name: { [Op.iLike]: `%${q}%` } },
+        { nameAr: { [Op.iLike]: `%${q}%` } },
         { brand: { [Op.iLike]: `%${q}%` } },
       ],
     };
@@ -139,7 +149,7 @@ const searchItems = async (req, res, next) => {
 
     return sendSuccess(res, 200, 'Search results', {
       locationId,
-      items: await applyLocationPrices(rows, locationId),
+      items: await applyLocationPrices(rows, locationId, { servicePriced: staff }),
       total: count,
       page,
       totalPages: Math.ceil(count / limit),

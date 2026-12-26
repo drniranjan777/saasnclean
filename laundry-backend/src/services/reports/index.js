@@ -11,7 +11,8 @@
  * and this file wraps it with the filters and the store it covers. The same SQL serves both panels: only the store
  * (ctx.locationId, null = all stores) differs.
  */
-const { parseFilters } = require('./range');
+const { parseFilters, badRequest } = require('./range');
+const { isUuid } = require('../../utils/location-scope');
 
 const GROUPS = [
   { key: 'sales', title: 'Sales & GST' },
@@ -67,7 +68,9 @@ const runReport = async (key, {
   if (!def || (def.platform && !platform)) throw notFound();
 
   const { range, group, type } = parseFilters(query, { openRange: def.openRange });
+  if (query.service && !isUuid(query.service)) throw badRequest('Choose a service');
   const ctx = {
+    serviceId: query.service || null, // only the services report uses it
     range, // { from, to, days, fromTs, toTs } or null (all dates, only for openRange reports)
     group, // 'day' | 'month'
     type: def.usesType ? type : null, // 'online' | 'offline' | null
@@ -89,6 +92,7 @@ const runReport = async (key, {
       // so it must not be labelled as all stores
       storeName: def.platform || !ctx.locationId ? 'All stores' : (storeName || 'Unknown store'),
     },
+    ...(out.services && { services: out.services, serviceId: out.serviceId }),
     generatedAt: ctx.now.toISOString(),
     kpis: out.kpis || [],
     charts: out.charts || [],

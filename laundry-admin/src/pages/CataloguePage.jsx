@@ -1,3 +1,4 @@
+import { country, named } from '../i18n';
 import { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import api from '../api/axios';
@@ -8,7 +9,7 @@ import IconPicture from '../components/IconPicture';
 import { clothIcon, iconKeyForName, itemIcon } from '../components/clothIcons';
 
 const EMPTY_FORM = {
-  categoryId: '', subCategoryId: '', name: '', brand: '', price: '', originalPrice: '',
+  categoryId: '', subCategoryId: '', name: '', nameAr: '', brand: '', price: '', originalPrice: '',
   discountPercent: '', colors: '', sizes: '', icon: '', imageUrl: '', isAddOn: false, isLimitedOffer: false,
 };
 
@@ -98,6 +99,7 @@ export default function CataloguePage() {
         categoryId: form.categoryId,
         subCategoryId: form.subCategoryId || null,
         name: form.name,
+        ...(country.arabic && { nameAr: form.nameAr || '' }),
         brand: form.brand || null,
         price: parseFloat(form.price),
         originalPrice: form.originalPrice ? parseFloat(form.originalPrice) : null,
@@ -125,7 +127,7 @@ export default function CataloguePage() {
     setForm({
       categoryId: item.categoryId || item.category_id || filterCat || '',
       subCategoryId: item.subCategoryId || item.sub_category_id || '',
-      name: item.name, brand: item.brand || '', price: item.price,
+      name: item.name, nameAr: item.nameAr || '', servicePricesOnly: Boolean(item.servicePricesOnly), brand: item.brand || '', price: item.price,
       originalPrice: item.originalPrice || '', discountPercent: item.discountPercent || '',
       colors: item.colors ? item.colors.join(', ') : '',
       sizes: item.sizes ? item.sizes.join(', ') : '',
@@ -167,8 +169,9 @@ export default function CataloguePage() {
               {formSubOptions.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
             <input placeholder="Item Name *" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="px-3 py-2 border rounded-lg text-sm" />
+            {country.arabic && <input dir="rtl" placeholder="Name in Arabic" aria-label="Name in Arabic" value={form.nameAr} onChange={(e) => setForm({ ...form, nameAr: e.target.value })} className="px-3 py-2 border rounded-lg text-sm" />}
             <input placeholder="Brand (optional)" value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} className="px-3 py-2 border rounded-lg text-sm" />
-            <input placeholder="Price (₹) *" type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className="px-3 py-2 border rounded-lg text-sm" />
+            {form.servicePricesOnly ? <p className="px-3 py-2 text-sm text-gray-500">Its prices are set in <Link to="/services" className="text-primary font-semibold hover:underline">Services</Link></p> : <input placeholder="Price (₹) *" type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className="px-3 py-2 border rounded-lg text-sm" />}
             <input placeholder="Original Price (₹)" type="number" value={form.originalPrice} onChange={(e) => setForm({ ...form, originalPrice: e.target.value })} className="px-3 py-2 border rounded-lg text-sm" />
             <input placeholder="Discount %" type="number" value={form.discountPercent} onChange={(e) => setForm({ ...form, discountPercent: e.target.value })} className="px-3 py-2 border rounded-lg text-sm" />
             <input placeholder="Colors (comma separated)" value={form.colors} onChange={(e) => setForm({ ...form, colors: e.target.value })} className="px-3 py-2 border rounded-lg text-sm" />
@@ -243,12 +246,12 @@ export default function CataloguePage() {
                     <td className="px-4 py-3 font-medium">
                       <div className="flex items-center gap-2.5">
                         <IconPicture image={item.imageUrl} Icon={Icon} box="w-8 h-8 rounded-lg" glyph="w-5 h-5" />
-                        {item.name}
+                        {named(item.name)}
                       </div>
                     </td>
                     <td className="px-4 py-3 hidden md:table-cell text-gray-500">{item.brand || '—'}</td>
                     <td className="px-4 py-3">
-                      <span className="font-medium">₹{item.price}</span>
+                      {item.servicePricesOnly ? <span className="text-xs text-gray-500">By service</span> : <span className="font-medium">₹{item.price}</span>}
                       {item.originalPrice && <span className="ml-1 line-through text-gray-400 text-xs">₹{item.originalPrice}</span>}
                     </td>
                     <td className="px-4 py-3 hidden md:table-cell">

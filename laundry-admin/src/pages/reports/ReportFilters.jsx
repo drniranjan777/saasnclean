@@ -153,7 +153,7 @@ function ExportUnavailable() {
  *           error, so a CSV or print never carries figures the page isn't showing)
  */
 export default function ReportFilters({
-  def, from, to, group, type, onRange, onGroup, onType, storeControl, report, loading, onRefresh, onPrint, onCsv,
+  def, from, to, group, type, services = null, service = '', onRange, onGroup, onType, onService, storeControl, report, loading, onRefresh, onPrint, onCsv,
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -161,6 +161,12 @@ export default function ReportFilters({
       <DateRangeFilter from={from} to={to} openRange={Boolean(def?.openRange)} onChange={onRange} />
       {def?.usesGroup && <GroupSwitch value={group} onChange={onGroup} />}
       {def?.usesType && <TypeSwitch value={type} onChange={onType} />}
+      {services?.length > 0 && (
+        <select value={service} onChange={(e) => onService(e.target.value)} aria-label="Service" className={PILL}>
+          <option value="">All services</option>
+          {services.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+      )}
       <div className="flex items-center gap-2 ml-auto">
         <button type="button" onClick={onRefresh} disabled={loading} aria-label="Refresh the report" title="Refresh"
           className={`flex items-center justify-center w-10 h-10 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-50 ${FOCUS}`}>

@@ -103,6 +103,8 @@ const addToCart = async (req, res, next) => {
     // Check item exists
     const item = await Item.findByPk(itemId);
     if (!item || !item.isActive) return sendError(res, 404, 'Item not found');
+    // Its price depends on the service, which the cart doesn't have
+    if (item.servicePricesOnly) return sendError(res, 422, `${item.name} can't be ordered here. Book a pickup and the store will price it.`);
 
     // Check if already in cart (same item + color + size)
     const existing = await CartItem.findOne({

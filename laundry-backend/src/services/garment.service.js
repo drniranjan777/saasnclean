@@ -35,7 +35,7 @@ const defaultPrice = async ({ itemId, serviceId, locationId }, transaction) => {
   if (!itemId) return null;
   if (serviceId) {
     const sp = await ServiceItemPrice.findOne({ where: { serviceId, itemId }, transaction });
-    if (sp) return sp.isAvailable ? Number(sp.price) : null;
+    if (sp) return sp.isAvailable && sp.priceSet ? Number(sp.price) : null;
   }
   const item = await Item.findByPk(itemId, { transaction });
   if (!item) return null;
@@ -61,10 +61,33 @@ const defaultPriceLookup = async ({ itemIds, serviceIds, locationId }, transacti
       const item = byId.get(itemId);
       if (!item) return null;
       const own = byService.get(`${serviceId}|${itemId}`);
-      if (own) return own.isAvailable ? Number(own.price) : null;
+      if (own) return own.isAvailable && own.priceSet ? Number(own.price) : null;
       return priceAt(item, overrides.get(itemId));
     },
   };
+};
+
+/**
+ * Refuses items whose price for their service isn't set yet: they can't be billed, whatever price is sent with them.
+ * pairs: [{ itemId, serviceId }]; custom items (no itemId) and items that are gone always pass.
+ */
+const assertPriceSet = async (pairs, transaction) => {
+  const itemIds = [...new Set(pairs.map(p => p.itemId).filter(Boolean))];
+  if (!itemIds.length) return;
+  const [items, rows] = await Promise.all([
+    Item.findAll({ where: { id: itemIds }, attributes: ['id', 'name', 'servicePricesOnly'], transaction }),
+    ServiceItemPrice.findAll({ where: { itemId: itemIds }, transaction }),
+  ]);
+  const byId = new Map(items.map(i => [i.id, i]));
+  const byPair = new Map(rows.map(r => [`${r.serviceId}|${r.itemId}`, r]));
+  const missing = pairs.find(({ itemId, serviceId }) => {
+    const row = byPair.get(`${serviceId}|${itemId}`);
+    return byId.has(itemId) && (row ? !row.priceSet : byId.get(itemId).servicePricesOnly);
+  });
+  if (!missing) return;
+  if (!missing.serviceId) throw garmentError(422, `Choose a service for ${byId.get(missing.itemId).name}: its price depends on it`);
+  const service = await Service.findByPk(missing.serviceId, { attributes: ['name'], transaction });
+  throw garmentError(422, `The price of ${byId.get(missing.itemId).name} for ${service?.name || 'this service'} is not set yet`);
 };
 
 const lineTotalPaise = (price, discount, extra) => toPaise(price) - toPaise(discount) + toPaise(extra);
@@ -201,6 +224,7 @@ const addGarments = async (booking, input, actorId, transaction) => {
     name = name || item.name;
   }
   if (!name) throw garmentError(422, 'Enter the garment name');
+  await assertPriceSet([{ itemId, serviceId }], transaction);
   const def = await defaultPrice({ itemId, serviceId, locationId: booking.locationId }, transaction);
   const price = input.price !== undefined && input.price !== '' && input.price !== null ? input.price : def;
   if (price === null || price === undefined) throw garmentError(422, 'Enter a price for this garment');
@@ -239,6 +263,7 @@ const expandItems = async (booking, { bookingItemId = null } = {}, actorId, tran
     let price = Number(item.price);
     const def = await defaultPrice({ itemId: item.itemId, serviceId, locationId: booking.locationId }, transaction);
     if (!(item.quantity > 0) || !(toPaise(price) > 0)) {
+      await assertPriceSet([{ itemId: item.itemId, serviceId }], transaction);
       price = def ?? price ?? 0;
       repriced = true;
     }
@@ -291,7 +316,10 @@ const updateGarment = async (garment, booking, input, actorId, transaction) => {
   if (touchesPrice) {
     assertPricingOpen(booking);
     Object.assign(changes, priceFields(input, garment));
-    if (input.serviceId !== undefined) changes.serviceId = await resolveService(input.serviceId, transaction);
+    if (input.serviceId !== undefined) {
+      changes.serviceId = await resolveService(input.serviceId, transaction);
+      if (changes.serviceId !== garment.serviceId) await assertPriceSet([{ itemId: garment.itemId, serviceId: changes.serviceId }], transaction);
+    }
   }
   const before = { price: garment.price, discount: garment.discount, extraCharges: garment.extraCharges, serviceId: garment.serviceId };
   Object.assign(garment, changes, { updatedBy: actorId });
@@ -436,7 +464,7 @@ const recordTagPrint = async (garments, actorId, reason, transaction) => {
 };
 
 module.exports = {
-  GARMENT_STATUSES, garmentError, tagNumberFor, defaultPrice, defaultPriceLookup, lockBooking, assertOpen, assertPricingOpen,
+  GARMENT_STATUSES, garmentError, tagNumberFor, defaultPrice, assertPriceSet, defaultPriceLookup, lockBooking, assertOpen, assertPricingOpen,
   createGarments, addGarments, expandItems, cloneGarment, updateGarment, removeGarment, setGarmentStatus,
   computeTotals, finalizePricing, reopenPricing, recordTagPrint, unexpandedLines, resolveService, priceFields,
 };

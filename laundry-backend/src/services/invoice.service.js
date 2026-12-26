@@ -1,6 +1,7 @@
 const { Op } = require('sequelize');
 const { sequelize } = require('../config/db');
 const { Booking, BookingItem } = require('../models/booking.model');
+const { Item } = require('../models/category.model');
 const BookingEvent = require('../models/booking-event.model');
 const { TAX } = require('../config/store-country');
 const Address = require('../models/address.model');
@@ -39,9 +40,18 @@ const describe = (g) => [g.color, g.brand, g.fabric, g.size].filter(Boolean).joi
 
 /**
  * Invoice lines. Garment-priced orders list each garment (identical garments with the same service, price,
- * discount and charges are grouped); other orders list their booking items.
+ * discount and charges are grouped); other orders list their booking items. The names in Arabic and the item's picture
+ * are kept too, as they are now: an invoice doesn't change with the catalogue.
  */
-const buildLines = (booking, items, garments, serviceNames) => {
+const buildLines = (booking, items, garments, services, catalogue) => {
+  const serviceNames = new Map(services.map(s => [s.id, s.name]));
+  const serviceArabic = new Map(services.map(s => [s.id, s.nameAr]));
+  const more = (row) => {
+    const item = catalogue.get(row.itemId);
+    const nameAr = item?.nameAr && item.name === row.name ? item.nameAr : null; // not of one renamed on the order
+    const serviceAr = serviceArabic.get(row.serviceId);
+    return { ...(nameAr && { nameAr }), ...(serviceAr && { serviceAr }), ...(item?.imageUrl && { image: item.imageUrl }) };
+  };
   const useGarments = garments.length > 0 && (booking.pricingStatus === 'finalized' || booking.orderType === 'offline');
   if (!useGarments) {
     return items.map((i, idx) => ({
@@ -56,6 +66,7 @@ const buildLines = (booking, items, garments, serviceNames) => {
       extraCharges: 0,
       lineTotal: fromPaise(toPaise(i.lineTotal)),
       tags: [],
+      ...more(i),
     }));
   }
   const groups = new Map();
@@ -78,6 +89,7 @@ const buildLines = (booking, items, garments, serviceNames) => {
     extraCharges: fromPaise(toPaise(g.extraCharges) * count),
     lineTotal: fromPaise(toPaise(g.lineTotal) * count),
     tags,
+    ...more(g),
   }));
 };
 
@@ -182,9 +194,11 @@ const linesFor = async (booking, transaction) => {
   const [items, garments, services] = await Promise.all([
     BookingItem.findAll({ where: { bookingId: booking.id }, order: [['created_at', 'ASC']], transaction }),
     BookingGarment.findAll({ where: { bookingId: booking.id }, order: [['sequence', 'ASC']], transaction }),
-    Service.findAll({ attributes: ['id', 'name'], transaction }),
+    Service.findAll({ attributes: ['id', 'name', 'nameAr'], transaction }),
   ]);
-  return buildLines(booking, items, garments, new Map(services.map(s => [s.id, s.name])));
+  const ids = [...new Set([...items, ...garments].map(r => r.itemId).filter(Boolean))];
+  const catalogue = ids.length ? await Item.findAll({ where: { id: ids }, attributes: ['id', 'name', 'nameAr', 'imageUrl'], transaction }) : [];
+  return buildLines(booking, items, garments, services, new Map(catalogue.map(i => [i.id, i])));
 };
 
 const lineKey = (lines, service) => JSON.stringify((lines || []).map(l => [l.name, l[service], l.quantity, toPaise(l.unitPrice), toPaise(l.discount), toPaise(l.lineTotal)]));

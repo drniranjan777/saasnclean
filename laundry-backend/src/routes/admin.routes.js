@@ -144,6 +144,7 @@ router.get('/invoices', mgmt, billing.listInvoices); // the Invoices page: every
 // Services (read), invoice & printing settings: the front desk reads them (printing); the owner / manager change
 // them (a manager: their own store's allowed fields)
 router.get('/services', all, settings.listServices);
+router.get('/catalogue-names', all, settings.catalogueNames);
 router.get('/invoice-settings', front, settings.getInvoiceSettings);
 router.put('/invoice-settings', mgmt, settings.saveInvoiceSettings);
 router.post('/invoice-settings/preview', mgmt, settings.previewSettings);

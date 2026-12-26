@@ -41,7 +41,7 @@ const rupeeText = (v) => `₹${Number(v || 0).toLocaleString('en-IN', { maximumF
  * any POS order) is counted from its garments (one piece each); otherwise from its booking items, with pieces =
  * received, else picked-up, else ordered quantity. A missing service is the default service.
  */
-const linesCte = (w) => `
+const linesCte = (w, serviceId = null) => `
   WITH ob AS (
     SELECT b.id,
            (EXISTS (SELECT 1 FROM booking_garments g WHERE g.booking_id = b.id)
@@ -50,7 +50,7 @@ const linesCte = (w) => `
     WHERE b.status <> 'cancelled' AND ${NOT_ABANDONED('b')}${w.sql}
   ),
   def AS (SELECT id FROM services WHERE is_default ORDER BY sort_order, name LIMIT 1),
-  lines AS (
+  every_line AS (
     SELECT g.booking_id, COALESCE(g.service_id, (SELECT id FROM def)) AS service_id, g.item_id, g.name,
            1 AS pieces, COALESCE(g.line_total, 0) AS amount
     FROM booking_garments g
@@ -62,12 +62,17 @@ const linesCte = (w) => `
     FROM booking_items bi
     JOIN ob ON ob.id = bi.booking_id
     WHERE NOT ob.use_garments
-  )`;
+  ),
+  lines AS (SELECT * FROM every_line${serviceId ? ' WHERE service_id = :serviceId' : ''})`;
 
 const runServices = async (ctx) => {
   const w = where(ctx, { alias: 'b', time: 'b.created_at', store: true, type: true });
-  const cte = linesCte(w);
-  const [services, garments, categories, [tot], [def]] = await Promise.all([
+  // A store that prices by the service also gets its items under each service, and can pick one service
+  const [{ on: byService } = {}] = await select('SELECT EXISTS (SELECT 1 FROM items WHERE service_prices_only) AS "on"');
+  const serviceId = byService ? ctx.serviceId : null;
+  if (serviceId) w.params.serviceId = serviceId;
+  const cte = linesCte(w, serviceId);
+  const [services, garments, categories, [tot], [def], serviceItems, choices] = await Promise.all([
     select(`${cte}
       SELECT l.service_id, MIN(s.name) AS service,
              COUNT(DISTINCT l.booking_id)::int AS orders, COALESCE(SUM(l.pieces), 0)::int AS pieces,
@@ -99,6 +104,15 @@ const runServices = async (ctx) => {
              COALESCE(SUM(l.amount), 0) AS amount
       FROM lines l`, w.params),
     select('SELECT name FROM services WHERE is_default ORDER BY sort_order, name LIMIT 1'),
+    byService ? select(`${cte}
+      SELECT MIN(s.name) AS service, COALESCE(MIN(i.name), MIN(TRIM(l.name))) AS garment,
+             COALESCE(SUM(l.pieces), 0)::int AS pieces, COALESCE(SUM(l.amount), 0) AS amount
+      FROM lines l
+      LEFT JOIN services s ON s.id = l.service_id
+      LEFT JOIN items i ON i.id = l.item_id
+      GROUP BY l.service_id, COALESCE(l.item_id::text, 'name:' || lower(TRIM(l.name)))
+      ORDER BY MIN(s.sort_order), service, amount DESC, garment`, w.params) : [],
+    byService ? select('SELECT id, name FROM services WHERE is_active OR id IN (SELECT service_id FROM booking_garments UNION SELECT service_id FROM booking_items) ORDER BY is_active DESC, sort_order, name') : [],
   ]);
 
   const defaultName = def ? def.name : null;
@@ -133,10 +147,15 @@ const runServices = async (ctx) => {
     itemValue: money(r.amount),
   }));
 
+  const serviceItemRows = serviceItems.map((r) => ({
+    service: r.service || 'No service', garment: r.garment || 'Unnamed item', pieces: count(r.pieces), itemValue: money(r.amount),
+  }));
+
   const topService = serviceRows[0] || null;
   const topGarment = garmentRows[0] || null;
 
   return {
+    ...(byService && { services: choices, serviceId }),
     kpis: [
       kpi('pieces', 'Pieces', totalPieces, 'count'),
       kpi('orders', 'Orders', totalOrders, 'count'),
@@ -178,6 +197,16 @@ const runServices = async (ctx) => {
         note: 'An order with more than one service counts once in the total.',
         empty: 'No orders in this period',
       }),
+      ...(byService ? [table('byServiceItem', 'By service and item', [
+        col('service', 'Service', 'text'),
+        col('garment', 'Garment', 'text'),
+        col('pieces', 'Pieces', 'count'),
+        col('itemValue', 'Item value', 'money'),
+      ], serviceItemRows, {
+        capped: capRows(serviceItemRows),
+        totals: serviceItemRows.length ? { service: 'Total', garment: null, pieces: totalPieces, itemValue } : null,
+        empty: 'No orders in this period',
+      })] : []),
       table('byGarment', 'By garment', [
         col('garment', 'Garment', 'text'),
         col('category', 'Category', 'text'),

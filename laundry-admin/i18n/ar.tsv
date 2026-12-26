@@ -3550,3 +3550,18 @@ This file is not a picture that can be used. Use PNG, JPG or WebP.	لا يمكن
 Icon not found	الأيقونة غير موجودة
 This icon is in use. Choose another icon there first.	هذه الأيقونة مستخدمة. اختر أيقونة أخرى مكانها أولاً.
 Choose the picture again	اختر الصورة مرة أخرى
+Price not set	لم يُحدد السعر
+Prices not set: {0}	أسعار غير محددة: {0}
+The price of {0} for {1} is not set yet	لم يُحدد سعر {0} لخدمة {1} بعد
+The price of {0} for {1} is not set yet. Set it in Services, under Prices.	لم يُحدد سعر {0} لخدمة {1} بعد. حدده من صفحة الخدمات، ضمن الأسعار.
+The price of {0} for {1} is not set yet. Please ask the owner to set it.	لم يُحدد سعر {0} لخدمة {1} بعد. يرجى طلب تحديده من المالك.
+Choose a service for {0}: its price depends on it	اختر خدمة لـ {0}: سعره يعتمد عليها
+Item pictures	صور الأصناف
+Name in Arabic	الاسم بالعربية
+An item can't be billed until its price is set. A new price is for new invoices only.	لا يمكن إضافة الصنف إلى الفاتورة قبل تحديد سعره. السعر الجديد للفواتير الجديدة فقط.
+Its prices are set in	تُحدد أسعاره في
+All services	كل الخدمات
+By service and item	حسب الخدمة والصنف
+Choose a service	اختر خدمة
+{0}: prices	أسعار {0}
+{0} pieces	{0} قطعة

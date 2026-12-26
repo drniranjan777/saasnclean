@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CancelButton, Dialog, Field } from '../../components/OrderWorkflow';
 import { MAX_COPIES, cleanAmount, paise, shortMoney } from './billMath';
-import { tServer } from '../../i18n';
+import { tServer, named } from '../../i18n';
 import { FOCUS, GARMENT_COLORS, INPUT, SIZES } from './billParts';
 
 const SaveButton = ({ children, disabled, form }) => (
@@ -25,7 +25,7 @@ export default function GarmentDialog({ garment, focus = 'color', onSave, onClos
 
   return (
     <Dialog
-      title={garment.name}
+      title={named(garment.name)}
       subtitle={garment.tag ? `Tag ${garment.tag}` : undefined}
       onClose={onClose}
       footer={<><CancelButton onClick={onClose} /><SaveButton form="pos-garment" disabled={tooMuch}>Save</SaveButton></>}
@@ -93,7 +93,7 @@ export function AddSeveralDialog({ garment, room, onAdd, onClose }) {
   const ok = Number.isInteger(n) && n >= 1 && n <= most;
   return (
     <Dialog
-      title={`Add several more: ${garment.name}`}
+      title={`Add several more: ${named(garment.name)}`}
       subtitle="Same price, service, colour, size and note. Each one gets its own tag."
       onClose={onClose}
       footer={<><CancelButton onClick={onClose} /><SaveButton form="pos-several" disabled={!ok}>{ok ? `Add ${n} more` : 'Add'}</SaveButton></>}

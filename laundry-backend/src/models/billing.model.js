@@ -9,6 +9,7 @@ const money = (field, extra = {}) => ({ type: DataTypes.DECIMAL(10, 2), allowNul
 const Service = sequelize.define('Service', {
   id,
   name: { type: DataTypes.STRING(80), allowNull: false },
+  nameAr: { type: DataTypes.STRING(80), allowNull: true, field: 'name_ar' },
   code: { type: DataTypes.STRING(30), allowNull: false, unique: true },
   description: { type: DataTypes.TEXT, allowNull: true },
   icon: { type: DataTypes.STRING(40), allowNull: true },
@@ -24,6 +25,7 @@ const ServiceItemPrice = sequelize.define('ServiceItemPrice', {
   itemId: uuid('item_id', false),
   price: { type: DataTypes.DECIMAL(10, 2), allowNull: false },
   isAvailable: { type: DataTypes.BOOLEAN, defaultValue: true, field: 'is_available' },
+  priceSet: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true, field: 'price_set' }, // false: still waiting for the owner's price
 }, { tableName: 'service_item_prices' });
 
 // One physical garment of an order, with its own price and tag

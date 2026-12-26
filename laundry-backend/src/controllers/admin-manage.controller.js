@@ -130,6 +130,8 @@ const removeIcon = wrap(async (req, res) => { await icons.removeOwn(req.params.i
 const ICON_KEY = /^[a-z0-9_-]{1,40}$/;
 const isIconValue = (icon) => icon === undefined || icon === null || icon === '' || (typeof icon === 'string' && ICON_KEY.test(icon));
 
+const arabicName = (v) => (v === undefined ? undefined : String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, 120) || null);
+
 const createItem = async (req, res, next) => {
   try {
     const { categoryId, subCategoryId, name, brand, description, imageUrl, icon, price, originalPrice, discountPercent, colors, sizes, isAddOn, isLimitedOffer } = req.body;
@@ -140,7 +142,7 @@ const createItem = async (req, res, next) => {
     if (!category) return sendError(res, 404, 'Category not found');
 
     const item = await Item.create({
-      categoryId, subCategoryId: subCategoryId || null, name, brand, description, imageUrl: icons.pictureValue(imageUrl),
+      categoryId, subCategoryId: subCategoryId || null, name, nameAr: arabicName(req.body.nameAr), brand, description, imageUrl: icons.pictureValue(imageUrl),
       icon: icon || null,
       price: parseFloat(price),
       originalPrice: originalPrice ? parseFloat(originalPrice) : null,
@@ -165,7 +167,7 @@ const updateItem = async (req, res, next) => {
     const { name, brand, description, icon, price, originalPrice, discountPercent, colors, sizes, isAddOn, isLimitedOffer, isActive, subCategoryId } = req.body;
     if (!isIconValue(icon)) return sendError(res, 422, 'Icon must be a key from the icon library');
     await item.update({
-      name, brand, description, imageUrl: icons.pictureFor(req.body, item), subCategoryId,
+      name, nameAr: arabicName(req.body.nameAr), brand, description, imageUrl: icons.pictureFor(req.body, item), subCategoryId,
       icon: icon === undefined ? undefined : (icon || null), // left out = keep the current icon
 
       price: price ? parseFloat(price) : item.price,

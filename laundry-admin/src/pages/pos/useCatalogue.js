@@ -23,6 +23,8 @@ async function loadItems(category, storeId) {
     return {
       id: i.id,
       name: i.name,
+      nameAr: i.nameAr || null,
+      servicePricesOnly: Boolean(i.servicePricesOnly), // its price depends on the service: it has none of its own
       price: Number(i.price) || 0,
       icon: i.icon || null,
       imageUrl: i.imageUrl || null,
@@ -67,9 +69,9 @@ export function findItems(items, query) {
   const q = squash(query);
   if (!q) return items;
   const typed = words(query);
-  const rank = (item) => {
-    const name = squash(item.name);
-    const nameWords = words(item.name);
+  const rankOf = (item, shown) => {
+    const name = squash(shown);
+    const nameWords = words(shown);
     if (name === q) return 0;
     if (name === `${q}s` || `${name}s` === q) return 0.5; // Shirt / Shirts
     if (name.startsWith(q)) return 1;
@@ -79,6 +81,11 @@ export function findItems(items, query) {
     const sub = squash(item.subCategory);
     if (sub && typed.some(t => name.includes(t)) && typed.every(t => name.includes(t) || sub.startsWith(t))) return 5;
     return -1;
+  };
+  // By either name, whatever the panel's language
+  const rank = (item) => {
+    const ranks = [item.name, item.nameAr].filter(Boolean).map(n => rankOf(item, n)).filter(r => r >= 0);
+    return ranks.length ? Math.min(...ranks) : -1;
   };
   return items.map((item, at) => ({ item, at, rank: rank(item) }))
     .filter(r => r.rank >= 0)
@@ -211,14 +218,20 @@ export function useCatalogue(storeId) {
 
   const itemById = useMemo(() => new Map(items.map(i => [i.id, i])), [items]);
 
-  /** Price of an item (or its id) for a service: the service's own price, else the store's. null: not offered. */
+  /** Price of an item (or its id) for a service: the service's own price, else the store's. null: not offered, or not set yet. */
   const priceFor = useCallback((item, serviceId) => {
     const it = item && typeof item === 'object' ? item : itemById.get(item);
     if (!it) return null;
     const own = services.find(s => s.id === serviceId)?.prices?.[it.id];
     if (own) return own.isAvailable === false ? null : Number(own.price);
-    return Number(it.price);
+    return it.servicePricesOnly ? null : Number(it.price);
   }, [itemById, services]);
+
+  /** The store sells this item with this service, but nobody has set the price yet: it can't be billed */
+  const priceNotSet = useCallback((item, serviceId) => {
+    const own = services.find(s => s.id === serviceId)?.prices?.[item.id];
+    return own ? Boolean(own.notSet) : Boolean(item.servicePricesOnly);
+  }, [services]);
 
   /** Owner only: adds a category and returns it. Throws an error with a message to show. */
   const addCategory = useCallback(async ({ name, icon, imageUrl }) => {
@@ -241,7 +254,7 @@ export function useCatalogue(storeId) {
 
   return {
     loading: Boolean(storeId) && !ready,
-    error, reload, categories, items, config, services, priceFor, favourites, toggleFavourite, itemById, addCategory,
+    error, reload, categories, items, config, services, priceFor, priceNotSet, favourites, toggleFavourite, itemById, addCategory,
   };
 }
 

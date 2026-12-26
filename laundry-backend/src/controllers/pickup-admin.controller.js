@@ -11,6 +11,7 @@ const { isUuid, canAccessLocation, scopedLocationId } = require('../utils/locati
 const { getSettings, isDay, dayIn } = require('../services/pickup-availability.service');
 const { ruleFor, chargesFor, summarise, money } = require('../services/delivery-charge.service');
 const { getPriceOverrides, priceAt } = require('../services/location.service');
+const { assertPriceSet, defaultPriceLookup, resolveService } = require('../services/garment.service');
 const { memberBenefits, memberDiscountOn } = require('../services/subscription.service');
 const { audit } = require('../services/audit.service');
 const { isBranchRole } = require('../utils/roles');
@@ -561,7 +562,7 @@ const BILLABLE = ['picked_up', 'in_process', 'ready'];
 
 /**
  * PUT /api/v1/admin/bookings/:id/bill
- * Body: { items: [{ itemId?, name?, quantity, price? }] } — the counted clothes of a bulk pickup.
+ * Body: { items: [{ itemId?, serviceId?, name?, quantity, price? }] } — the counted clothes of a bulk pickup.
  * Catalogue items are priced at the store's price; custom lines need a name and price. Pickup & delivery charges
  * come from the store's rule and the customer's plan (free delivery, member discount) at the time of billing.
  * Replaces any earlier bill. Not allowed once the order is paid, handed over or cancelled.
@@ -573,6 +574,7 @@ const billBooking = async (req, res, next) => {
   for (const l of lines) {
     if (!l || !Number.isInteger(Number(l.quantity)) || Number(l.quantity) < 1 || Number(l.quantity) > 1000) return sendError(res, 422, 'Each item needs a quantity from 1 to 1000');
     if (l.itemId && !isUuid(l.itemId)) return sendError(res, 422, 'Invalid item');
+    if (l.serviceId && !isUuid(l.serviceId)) return sendError(res, 422, 'Choose an active service');
     if (!l.itemId && (!text(l.name) || !(Number(l.price) >= 0))) return sendError(res, 422, 'Custom items need a name and a price');
     if (l.price !== undefined && l.price !== null && l.price !== '' && !(Number(l.price) >= 0 && Number(l.price) <= 100000)) return sendError(res, 422, 'Prices must be from 0 to 100000');
   }
@@ -589,6 +591,11 @@ const billBooking = async (req, res, next) => {
     const itemIds = lines.filter(l => l.itemId).map(l => l.itemId);
     const items = itemIds.length ? await Item.findAll({ where: { id: itemIds }, transaction: t }) : [];
     const overrides = await getPriceOverrides(booking.locationId, itemIds, t);
+    // A line with a service gets that service's price
+    const serviced = lines.filter(l => l.itemId && l.serviceId);
+    for (const id of new Set(serviced.map(l => l.serviceId))) await resolveService(id, t);
+    await assertPriceSet(lines.filter(l => l.itemId).map(l => ({ itemId: l.itemId, serviceId: l.serviceId || null })), t);
+    const byService = serviced.length ? await defaultPriceLookup({ itemIds, serviceIds: [...new Set(serviced.map(l => l.serviceId))], locationId: booking.locationId }, t) : null;
     let subtotal = 0;
     let quantity = 0;
     const rows = [];
@@ -599,7 +606,7 @@ const billBooking = async (req, res, next) => {
       if (l.itemId) {
         const item = items.find(i => i.id === l.itemId);
         if (!item) return fail(404, 'An item in the bill was not found');
-        const storePrice = priceAt(item, overrides.get(item.id));
+        const storePrice = l.serviceId ? byService.price(item.id, l.serviceId) : priceAt(item, overrides.get(item.id));
         if (storePrice === null && price === null) return fail(400, `${item.name} isn't offered at this store; enter a price for it`);
         name = name || item.name;
         price = price ?? storePrice;
@@ -607,7 +614,7 @@ const billBooking = async (req, res, next) => {
       const lineTotal = money(price * qty);
       subtotal += lineTotal;
       quantity += qty;
-      rows.push({ bookingId: booking.id, itemId: l.itemId || null, name: name.slice(0, 120), quantity: qty, price: money(price), lineTotal, itemNote: text(l.note).slice(0, 255) || null });
+      rows.push({ bookingId: booking.id, itemId: l.itemId || null, ...(l.itemId && l.serviceId && { serviceId: l.serviceId }), name: name.slice(0, 120), quantity: qty, price: money(price), lineTotal, itemNote: text(l.note).slice(0, 255) || null });
     }
     subtotal = money(subtotal);
 

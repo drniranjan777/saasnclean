@@ -1,4 +1,4 @@
-import { country, tServer } from '../../i18n';
+import { country, tServer, named } from '../../i18n';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { TbAlertTriangle, TbHanger, TbNote, TbPencil, TbPlayerPause, TbPrinter, TbTag, TbX } from 'react-icons/tb';
@@ -143,11 +143,11 @@ const BillPanel = forwardRef(function BillPanel({
     const g = find(key);
     if (!g) return;
     if (g.printedSeq) { setDialog({ type: 'remove', key }); return; } // the tag is on the garment: ask first
-    if (latest.current.actions.remove(key)) onSay(`Removed ${g.name}`);
+    if (latest.current.actions.remove(key)) onSay(`Removed ${named(g.name)}`);
   }, [onSay]);
   const copy = useCallback((key) => {
     const g = find(key);
-    if (g && latest.current.actions.copy(key)) onSay(`Added another ${g.name}`);
+    if (g && latest.current.actions.copy(key)) onSay(`Added another ${named(g.name)}`);
   }, [onSay]);
   const onMenu = useCallback((key, action, value) => {
     const { actions: act } = latest.current;
@@ -186,7 +186,7 @@ const BillPanel = forwardRef(function BillPanel({
   const mixed = useMemo(() => new Set(garments.map(g => g.serviceId)).size > 1, [garments]);
   /** "Dry Cleaning · Blue · L · stain on collar"; the service only when it isn't the obvious one */
   const noteOf = (g) => [
-    (mixed || g.serviceId !== defaultService) && services.find(s => s.id === g.serviceId)?.name, tServer(g.color), g.size, g.remarks,
+    (mixed || g.serviceId !== defaultService) && named(services.find(s => s.id === g.serviceId)?.name), tServer(g.color), g.size, g.remarks,
   ].filter(Boolean).join(' · ');
 
   const card = `flex flex-col min-w-0 lg:min-h-0 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 [@media(max-height:800px)]:pt-3 ${className}`;
@@ -359,10 +359,10 @@ const BillPanel = forwardRef(function BillPanel({
 
       {dialog?.type === 'details' && target && <GarmentDialog garment={target} focus={dialog.focus} onSave={(changes) => actions.updateGarment(target.key, changes)} onClose={closeDialog} />}
       {dialog?.type === 'several' && target && (
-        <AddSeveralDialog garment={target} room={MAX_GARMENTS - count} onAdd={(n) => { if (actions.copy(target.key, n)) onSay(`Added ${n} more ${target.name}`); }} onClose={closeDialog} />
+        <AddSeveralDialog garment={target} room={MAX_GARMENTS - count} onAdd={(n) => { if (actions.copy(target.key, n)) onSay(`Added ${n} more ${named(target.name)}`); }} onClose={closeDialog} />
       )}
       {dialog?.type === 'remove' && target && (
-        <ConfirmDialog title={`Remove ${target.name}?`} confirmLabel="Remove" onClose={closeDialog} onConfirm={() => { if (actions.remove(target.key)) onSay(`Removed ${target.name}`); }}>
+        <ConfirmDialog title={`Remove ${named(target.name)}?`} confirmLabel="Remove" onClose={closeDialog} onConfirm={() => { if (actions.remove(target.key)) onSay(`Removed ${named(target.name)}`); }}>
           <p>Tag {target.tag || 'of this garment'} is already printed. Remove it from the garment too.</p>
         </ConfirmDialog>
       )}

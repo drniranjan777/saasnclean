@@ -1,4 +1,4 @@
-import { countOf as pieces, isArabic } from '../../i18n';
+import { countOf as pieces, isArabic, named } from '../../i18n';
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import {
   TbAlertTriangle, TbChevronLeft, TbChevronRight, TbHanger, TbIroning2, TbKeyboard, TbNeedleThread,
@@ -117,14 +117,14 @@ function ServiceCards({ services, activeId, onChange }) {
         type="button"
         aria-pressed={on}
         data-active={on}
-        title={s.name}
+        title={named(s.name)}
         onClick={() => onChange(s.id)}
         className={`min-w-0 h-16 sm:h-11 px-1.5 sm:px-3 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 rounded-xl border font-semibold text-[13px] sm:text-sm leading-tight transition-colors ${focusRing} ${
           many ? 'flex-[0_0_44%] sm:flex-[0_0_calc((100%-40px)/4.3)]' : ''
         } ${on ? 'bg-secondary border-secondary text-white' : 'bg-white border-[#D9E1EC] text-slate-900 hover:border-primary/60 hover:bg-slate-50'}`}
       >
         <Icon className="w-6 h-6 flex-shrink-0" strokeWidth={1.75} aria-hidden="true" />
-        <span className="min-w-0 max-w-full line-clamp-2 text-center sm:text-left break-words">{s.name}</span>
+        <span className="min-w-0 max-w-full line-clamp-2 text-center sm:text-left break-words">{named(s.name)}</span>
       </button>
     );
   });
@@ -192,7 +192,7 @@ function CustomForm({ form, setForm, onSubmit, onCancel, catalogueLink, onOpenCa
 const CataloguePanel = forwardRef(function CataloguePanel({
   catalogue, serviceId, onServiceChange, countOf, onAdd, onCustom, onOpenShortcuts, onScanTag, canAddCategory = false, className = '',
 }, ref) {
-  const { loading, error, reload, categories, items, config, services, priceFor, favourites, toggleFavourite, addCategory } = catalogue;
+  const { loading, error, reload, categories, items, config, services, priceFor, priceNotSet, favourites, toggleFavourite, addCategory } = catalogue;
   const uid = useId();
   const [tab, setTab] = useState(ALL);
   const [sub, setSub] = useState(ALL);
@@ -219,7 +219,8 @@ const CataloguePanel = forwardRef(function CataloguePanel({
 
   // Only what the store offers for the chosen service
   const prices = useMemo(() => new Map(items.map(i => [i.id, priceFor(i, service?.id)])), [items, priceFor, service?.id]);
-  const offered = useMemo(() => items.filter(i => prices.get(i.id) !== null), [items, prices]);
+  const notSet = useMemo(() => new Set(items.filter(i => prices.get(i.id) === null && priceNotSet(i, service?.id)).map(i => i.id)), [items, prices, priceNotSet, service?.id]);
+  const offered = useMemo(() => items.filter(i => prices.get(i.id) !== null || notSet.has(i.id)), [items, prices, notSet]); // one without a price yet is shown, but can't be added
   const subTabs = useMemo(() => (category?.subCategories || []).filter(s => offered.some(i => i.subCategoryId === s.id)), [category, offered]);
   const openSub = subTabs.some(s => s.id === sub) ? sub : ALL;
 
@@ -252,11 +253,12 @@ const CataloguePanel = forwardRef(function CataloguePanel({
 
   // ===== Adding =====
   const latest = useRef({});
-  latest.current = { onAdd };
+  latest.current = { onAdd, notSet };
   const say = useCallback((message) => setSaid(was => ({ n: was.n + 1, text: message })), []);
   const add = useCallback((item) => {
     latest.current.onAdd(item);
-    say(`Added ${item.name}`);
+    if (latest.current.notSet.has(item.id)) return; // the page said why
+    say(`Added ${named(item.name)}`);
     setFlash(item.id);
     clearTimeout(flashTimer.current);
     flashTimer.current = setTimeout(() => setFlash(null), 200);
@@ -284,7 +286,7 @@ const CataloguePanel = forwardRef(function CataloguePanel({
     const at = services.findIndex(s => s.id === service?.id);
     const next = services[(at + delta + services.length) % services.length];
     onServiceChange(next.id);
-    say(next.name);
+    say(named(next.name));
   };
   const stopScanning = () => { setScanning(false); setText(''); };
 
@@ -435,11 +437,11 @@ const CataloguePanel = forwardRef(function CataloguePanel({
   let empty = null;
   if (!loading && !failed && !visible.length && !(query && custom)) {
     if (query && hidden.length) {
-      empty = { title: `Not offered for ${service?.name || 'this service'}: ${hidden.slice(0, 3).map(i => i.name).join(', ')}${hidden.length > 3 ? '…' : ''}`, text: 'Choose another service, or press Enter to add it as a custom item.' };
+      empty = { title: `Not offered for ${named(service?.name) || 'this service'}: ${hidden.slice(0, 3).map(i => named(i.name)).join(', ')}${hidden.length > 3 ? '…' : ''}`, text: 'Choose another service, or press Enter to add it as a custom item.' };
     } else if (query) {
       empty = { title: `No items match “${query}”`, text: 'Press Enter to add it as a custom item.' };
     } else if (hidden.length) {
-      empty = { title: `Nothing in ${placeName} is offered for ${service?.name || 'this service'}`, text: 'Choose another service above.' };
+      empty = { title: `Nothing in ${placeName} is offered for ${named(service?.name) || 'this service'}`, text: 'Choose another service above.' };
     } else if (openTab === FAVOURITES) {
       empty = { title: 'No favourites yet', text: 'Use the star on an item to keep it here. Only you see your favourites.' };
     } else if (!categories.length) {
@@ -655,6 +657,7 @@ const CataloguePanel = forwardRef(function CataloguePanel({
                 key={item.id}
                 item={item}
                 price={prices.get(item.id)}
+                notSet={notSet.has(item.id)}
                 count={countOf(item.id)}
                 note={noteOf(item)}
                 hint={keys ? (i < 9 ? String(i + 1) : '') : query && i === 0 ? 'Enter' : ''}

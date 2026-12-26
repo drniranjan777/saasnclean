@@ -1,4 +1,4 @@
-import { tServer, hasUpi } from '../i18n';
+import { tServer, hasUpi, named } from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -200,7 +200,7 @@ export default function GarmentBillingPage() {
       {board.unexpanded.length > 0 && canBill && (
         <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 mb-4 flex flex-wrap items-center gap-3">
           <HiOutlineViewList className="w-5 h-5 text-blue-600" />
-          <p className="text-sm text-blue-900 flex-1">Not listed individually yet: {board.unexpanded.map(u => `${u.name} (${u.missing})`).join(', ')}. Split the order lines into one record per garment to tag and price each piece.</p>
+          <p className="text-sm text-blue-900 flex-1">Not listed individually yet: {board.unexpanded.map(u => `${named(u.name)} (${u.missing})`).join(', ')}. Split the order lines into one record per garment to tag and price each piece.</p>
           <button disabled={busy || closed} onClick={() => run(() => api.post(`/admin/bookings/${id}/garments/expand`))} className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm font-medium disabled:opacity-50">Split into garments</button>
         </div>
       )}
@@ -253,14 +253,14 @@ export default function GarmentBillingPage() {
                 <label className="text-xs text-gray-500">Garment
                   <select value={add.itemId} onChange={(e) => setAdd({ ...add, itemId: e.target.value, name: '' })} className="block border rounded-lg px-2 py-1.5 text-sm min-w-[10rem]">
                     <option value="">Custom…</option>
-                    {catalogue.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    {catalogue.map(c => <option key={c.id} value={c.id}>{named(c.name)}</option>)}
                   </select>
                 </label>
                 {!add.itemId && <label className="text-xs text-gray-500">Name<input value={add.name} onChange={(e) => setAdd({ ...add, name: e.target.value })} placeholder="e.g. Silk saree" className="block border rounded-lg px-2 py-1.5 text-sm w-36" /></label>}
                 <label className="text-xs text-gray-500">Service
                   <select value={add.serviceId} onChange={(e) => setAdd({ ...add, serviceId: e.target.value })} className="block border rounded-lg px-2 py-1.5 text-sm">
                     <option value="">Default</option>
-                    {services.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    {services.map(s => <option key={s.id} value={s.id}>{named(s.name)}</option>)}
                   </select>
                 </label>
                 <label className="text-xs text-gray-500">Price<input type="number" min="0" step="0.01" value={add.price} onChange={(e) => setAdd({ ...add, price: e.target.value })} placeholder={add.itemId ? 'Default' : '0.00'} className="block border rounded-lg px-2 py-1.5 text-sm w-24" /></label>
@@ -426,14 +426,14 @@ function GarmentRow({ g, services, stages, locked, canEdit, busy, selected, onTo
         <td className="px-2 py-2 text-center"><input type="checkbox" checked={selected} onChange={onToggle} aria-label={`Select ${g.tagNumber}`} /></td>
         <td className="px-2 py-2">
           <button onClick={() => setOpen(!open)} className="text-left">
-            <p className="font-medium text-gray-800">{g.name}</p>
+            <p className="font-medium text-gray-800">{named(g.name)}</p>
             <p className="text-xs font-mono text-gray-500">{g.tagNumber}{g.tagPrintCount > 0 ? ` · printed ${g.tagPrintCount}×` : ''}</p>
             {details && <p className="text-xs text-gray-400 truncate max-w-[14rem]">{details}</p>}
           </button>
         </td>
         <td className="px-2 py-2">
           <select disabled={locked || busy} value={g.serviceId || ''} onChange={(e) => onPatch({ serviceId: e.target.value })} className="border rounded px-1.5 py-1 text-sm disabled:bg-gray-50">
-            {services.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+            {services.map(s => <option key={s.id} value={s.id}>{named(s.name)}</option>)}
           </select>
         </td>
         <td className="px-2 py-2">{money('price')}</td>
@@ -487,7 +487,7 @@ function GarmentHistory({ tag, onClose }) {
         <div className="flex justify-between items-start mb-3">
           <div>
             <p className="font-mono font-semibold">{tag}</p>
-            {data && <p className="text-sm text-gray-500">{data.garment.name} · {data.garment.serviceName || ''} · {label(data.garment.status)}</p>}
+            {data && <p className="text-sm text-gray-500">{named(data.garment.name)} · {named(data.garment.serviceName) || ''} · {label(data.garment.status)}</p>}
           </div>
           <button onClick={onClose} aria-label="Close"><HiOutlineX className="w-5 h-5" /></button>
         </div>

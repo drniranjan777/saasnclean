@@ -118,7 +118,7 @@ const printCsp = (nonce) => `default-src 'none'; img-src 'self' data: https:; st
 
 const BASE_CSS = `
 * { box-sizing: border-box; }
-body { font-family: "Segoe UI", Roboto, Arial, sans-serif; font-size: var(--fs); color: #111; margin: 0; background: #f3f4f6; }
+body { font-family: "Segoe UI", Roboto, Arial, "Noto Sans Arabic", "Geeza Pro", Tahoma, sans-serif; font-size: var(--fs); color: #111; margin: 0; background: #f3f4f6; }
 .sheet { background: #fff; margin: 0 auto; padding: 8mm; position: relative; }
 .toolbar { position: sticky; top: 0; display: flex; gap: 6px; align-items: center; justify-content: center; padding: 8px; background: #1F4E5A; color: #fff; font-size: 13px; z-index: 5; flex-wrap: wrap; }
 .toolbar a, .toolbar button { color: #fff; border: 1px solid rgba(255,255,255,.5); border-radius: 6px; padding: 4px 10px; background: transparent; text-decoration: none; cursor: pointer; font-size: 13px; }
@@ -159,13 +159,28 @@ const summaryRows = (inv, show, t) => {
   return rows;
 };
 
+/** Both names, the page's own language first: Kandura · كندورة */
+const both = (name, nameAr, t) => {
+  if (!nameAr || nameAr === name) return esc(name);
+  const [first, second] = isArabic(t) ? [nameAr, name] : [name, nameAr];
+  return `<bdi>${esc(first)}</bdi> / <bdi>${esc(second)}</bdi>`;
+};
+const serviceText = (l, t) => (l.serviceAr ? both(l.service, l.serviceAr, t) : esc(t(l.service)));
+/** The item's picture, kept on the invoice. Only our own uploads or an https address. */
+const linePicture = (l, show, size) => {
+  if (!show.itemPictures || typeof l.image !== 'string' || !/^(\/uploads\/[\w./-]+|https:\/\/[^\s"'<>\\]+)$/.test(l.image)) return '';
+  const src = l.image.startsWith('/') ? `${(process.env.PUBLIC_BASE_URL || '').replace(/\/$/, '')}${l.image}` : l.image;
+  return `<img class="pic" src="${esc(src)}" alt="" style="width:${size}mm;height:${size}mm">`;
+};
+
 const lineDesc = (l, show, t) => {
-  const bits = [esc(l.name)];
-  if (show.serviceType && l.service) bits.push(`<span class="muted"> · ${esc(t(l.service))}</span>`);
+  const bits = [both(l.name, l.nameAr, t)];
+  if (show.serviceType && l.service) bits.push(l.serviceAr ? `<div class="muted">${serviceText(l, t)}</div>` : `<span class="muted"> · ${serviceText(l, t)}</span>`);
   let out = bits.join('');
   if (show.garmentDetails && l.description) out += `<div class="muted small">${esc(l.description)}</div>`;
   if (show.garmentDetails && l.tags?.length && l.tags.length <= 6) out += `<div class="muted small mono">${l.tags.map(esc).join(', ')}</div>`;
-  return out;
+  const picture = linePicture(l, show, 11);
+  return picture ? `<div class="with-pic">${picture}<div>${out}</div></div>` : out;
 };
 
 /** A phone number: read left to right in an Arabic invoice too */
@@ -288,7 +303,7 @@ const receiptInvoice = (inv, t) => {
   <div class="rule"></div>
   <table class="small lines">
     <tr class="b"><td>${t('Item')}</td><td class="right">${t('Qty')}</td><td class="right">${t('Amt')}</td></tr>
-    ${(inv.lines || []).map(l => `<tr><td>${esc(l.name)}${show.serviceType && l.service ? ` <span class="muted">(${esc(t(l.service))})</span>` : ''}<div class="muted">@ ${money(l.unitPrice)}${Number(l.discount) > 0 && show.discount ? ` − ${money(l.discount)}` : ''}</div></td><td class="right">${l.quantity}</td><td class="right">${money(l.lineTotal)}</td></tr>`).join('')}
+    ${(inv.lines || []).map(l => `<tr><td>${linePicture(l, show, 7)}${both(l.name, l.nameAr, t)}${show.serviceType && l.service ? ` <span class="muted">(${serviceText(l, t)})</span>` : ''}<div class="muted">@ ${money(l.unitPrice)}${Number(l.discount) > 0 && show.discount ? ` − ${money(l.discount)}` : ''}</div></td><td class="right">${l.quantity}</td><td class="right">${money(l.lineTotal)}</td></tr>`).join('')}
   </table>
   <div class="rule"></div>
   <table class="small sum">${summaryRows(inv, show, t).map(([k, v, cls]) => `<tr class="${cls}"><td>${esc(k)}</td><td class="right">${esc(v)}</td></tr>`).join('')}</table>
@@ -314,7 +329,8 @@ const INVOICE_CSS = `
 .pay td { padding: .8mm 0; font-size: .85em; border-bottom: 1px dashed #e5e7eb; }
 .terms { margin-top: 5mm; font-size: .8em; color: #333; white-space: pre-line; }
 .sign { margin-top: 8mm; } .sign td { vertical-align: bottom; }
-.receipt { font-family: Consolas, "Courier New", monospace; } .receipt td { padding: .6mm 0; vertical-align: top; }
+.with-pic { display: flex; gap: 2mm; align-items: center; } .pic { object-fit: contain; flex: none; } .receipt .pic { float: inline-start; margin-inline-end: 1.5mm; }
+.receipt { font-family: Consolas, "Courier New", "Segoe UI", "Noto Sans Arabic", "Geeza Pro", Tahoma, monospace; } .receipt td { padding: .6mm 0; vertical-align: top; }
 .receipt .rule { border-top: 1px dashed #000; margin: 2mm 0; }
 .receipt .text { white-space: pre-line; overflow-wrap: anywhere; }
 .receipt .kv td:first-child { padding-left: 0; white-space: nowrap; } .receipt .kv td:last-child { overflow-wrap: anywhere; }

@@ -1,3 +1,4 @@
+const { Op } = require('sequelize');
 const { sequelize } = require('../config/db');
 const { Item, Category } = require('../models/category.model');
 const { BookingItem } = require('../models/booking.model');
@@ -37,7 +38,26 @@ const listServices = async (req, res, next) => {
     const services = await Service.findAll({ order: [['sortOrder', 'ASC'], ['name', 'ASC']] });
     const counts = await ServiceItemPrice.findAll({ attributes: ['serviceId', [sequelize.fn('COUNT', sequelize.col('id')), 'count']], group: ['serviceId'], raw: true });
     const byId = new Map(counts.map(c => [c.serviceId, Number(c.count)]));
-    return sendSuccess(res, 200, 'Services fetched', services.map(s => ({ ...s.toJSON(), pricedItems: byId.get(s.id) || 0 })));
+    const [items, set] = await Promise.all([
+      Item.findAll({ where: { isActive: true, servicePricesOnly: true }, attributes: ['id'], raw: true }),
+      ServiceItemPrice.findAll({ where: { priceSet: true }, attributes: ['serviceId', 'itemId'], raw: true }),
+    ]);
+    const has = new Set(set.map(p => `${p.serviceId}|${p.itemId}`));
+    return sendSuccess(res, 200, 'Services fetched', services.map((s) => {
+      const notSet = s.isActive ? items.filter(i => !has.has(`${s.id}|${i.id}`)).length : 0;
+      return { ...s.toJSON(), pricedItems: Math.max(0, (byId.get(s.id) || 0) - notSet), notSet };
+    }));
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** GET /admin/catalogue-names — [[name, Arabic name]] of the items and services that have one, for the panel in Arabic */
+const catalogueNames = async (req, res, next) => {
+  try {
+    const query = { where: { nameAr: { [Op.ne]: null } }, attributes: ['name', 'nameAr'], order: [['isActive', 'ASC']], raw: true };
+    const rows = [...await Item.findAll(query), ...await Service.findAll(query)];
+    return sendSuccess(res, 200, 'Names', [...new Map(rows.map(r => [r.name, r.nameAr]))]);
   } catch (error) {
     next(error);
   }
@@ -49,6 +69,7 @@ const serviceInput = (body, partial = false) => {
     out.name = clean(body.name, 80);
     if (out.name.length < 2) return { error: 'Enter the service name' };
   }
+  if (body.nameAr !== undefined) out.nameAr = clean(body.nameAr, 80) || null;
   if (!partial || body.code !== undefined) {
     out.code = clean(body.code || body.name, 30).toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '');
     if (out.code.length < 2) return { error: 'Enter a short code (letters and numbers)' };
@@ -124,22 +145,23 @@ const deleteService = async (req, res, next) => {
   }
 };
 
-/** GET /admin/services/:id/prices — every catalogue item with its price for this service (null = catalogue price) */
+/** GET /admin/services/:id/prices — every catalogue item with its price for this service (null = catalogue price, or not set yet when the item is priced by the service alone) */
 const getServicePrices = async (req, res, next) => {
   if (!isUuid(req.params.id)) return fail(res, 404, 'Service not found');
   try {
     const service = await Service.findByPk(req.params.id);
     if (!service) return fail(res, 404, 'Service not found');
     const [items, prices] = await Promise.all([
-      Item.findAll({ where: { isActive: true }, include: [{ model: Category, as: 'category', attributes: ['name'] }], order: [['name', 'ASC']] }),
+      Item.findAll({ where: { isActive: true }, include: [{ model: Category, as: 'category', attributes: ['name'] }], order: [['servicePricesOnly', 'DESC'], ['sortOrder', 'ASC'], ['name', 'ASC']] }),
       ServiceItemPrice.findAll({ where: { serviceId: service.id } }),
     ]);
     const byItem = new Map(prices.map(p => [p.itemId, p]));
     return sendSuccess(res, 200, 'Service prices', {
       service,
       items: items.map(i => ({
-        itemId: i.id, name: i.name, category: i.category?.name || null, basePrice: Number(i.price),
-        price: byItem.has(i.id) ? Number(byItem.get(i.id).price) : null, isAvailable: byItem.has(i.id) ? byItem.get(i.id).isAvailable : true,
+        itemId: i.id, name: i.name, nameAr: i.nameAr, imageUrl: i.imageUrl, category: i.category?.name || null, basePrice: Number(i.price),
+        servicePricesOnly: i.servicePricesOnly,
+        price: byItem.get(i.id)?.priceSet ? Number(byItem.get(i.id).price) : null, isAvailable: byItem.has(i.id) ? byItem.get(i.id).isAvailable : true,
       })),
     });
   } catch (error) {
@@ -164,14 +186,16 @@ const updateServicePrices = async (req, res, next) => {
     for (const r of rows) {
       const hasPrice = r.price !== null && r.price !== undefined && r.price !== '';
       const available = r.isAvailable !== false;
-      if (!hasPrice && available) {
+      const item = await Item.findByPk(r.itemId, { attributes: ['id', 'price', 'servicePricesOnly'], transaction: t });
+      if (!item) continue;
+      if (!hasPrice && available && !item.servicePricesOnly) {
         saved += await ServiceItemPrice.destroy({ where: { serviceId: service.id, itemId: r.itemId }, transaction: t });
         continue;
       }
-      const item = await Item.findByPk(r.itemId, { attributes: ['id', 'price'], transaction: t });
-      if (!item) continue;
       const [row] = await ServiceItemPrice.findOrCreate({ where: { serviceId: service.id, itemId: r.itemId }, defaults: { price: hasPrice ? fromPaise(toPaise(r.price)) : item.price }, transaction: t });
-      await row.update({ price: hasPrice ? fromPaise(toPaise(r.price)) : row.price, isAvailable: available }, { transaction: t });
+      // Emptied, for an item without a price of its own: not set again, so it can't be billed
+      const emptied = !hasPrice && item.servicePricesOnly;
+      await row.update({ price: hasPrice ? fromPaise(toPaise(r.price)) : emptied ? 0 : row.price, isAvailable: available, priceSet: !emptied }, { transaction: t });
       saved += 1;
     }
     await audit(req, { action: 'service.prices', entity: 'service', entityId: service.id, after: { rows: rows.length } }, t);
@@ -679,6 +703,7 @@ const saveWebhookAddress = async (req, res, next) => {
 };
 
 module.exports = {
+  catalogueNames,
   saveWebhookAddress,
   listServices, createService, updateService, deleteService, getServicePrices, updateServicePrices,
   getInvoiceSettings, saveInvoiceSettings, previewSettings, uploadBrandImage,

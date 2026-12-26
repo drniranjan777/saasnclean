@@ -1,3 +1,4 @@
+import { named } from '../../i18n';
 // Shared pieces of the Orders page: status tabs, date ranges (India time), and how a card shows a customer.
 import { formatPhone, mobileDigits, waNumber } from '../../utils/phone';
 import { rupees, timeLabel } from '../../utils/orderStatus';
@@ -99,7 +100,7 @@ export const itemsSummary = (booking) => {
     const name = (i.name || 'Item').trim();
     totals.set(name, (totals.get(name) || 0) + linePieces(i));
   }
-  return [...totals].filter(([, qty]) => qty > 0).map(([name, qty]) => `${qty} × ${name}`).join(', ');
+  return [...totals].filter(([, qty]) => qty > 0).map(([name, qty]) => `${qty} × ${named(name)}`).join(', ');
 };
 
 // ---- Item names fitted to their count ("1 blazer", "2 dresses", "2 knitwear") ----
@@ -153,14 +154,17 @@ export const countNoun = (name, qty) => {
 
 /** "3 shirts, 2 kurtas, 1 blazer" for the board card: pieces added up by item name (any case), each fitted to its count */
 export const itemsSentence = (booking) => {
+  const arabic = new Set(); // these aren't fitted to their count
   const totals = new Map();
   for (const i of booking.items || []) {
-    const name = (i.name || 'item').trim().toLowerCase() || 'item';
+    const shown = (i.name || 'item').trim() || 'item';
+    const name = named(shown) === shown ? shown.toLowerCase() : named(shown);
     totals.set(name, (totals.get(name) || 0) + linePieces(i));
+    if (named(shown) !== shown) arabic.add(name);
   }
   return [...totals]
     .filter(([, qty]) => qty > 0)
-    .map(([name, qty]) => countNoun(name, qty))
+    .map(([name, qty]) => (arabic.has(name) ? `${qty} × ${name}` : countNoun(name, qty)))
     .join(', ');
 };
 
@@ -172,7 +176,7 @@ export const itemsSentence = (booking) => {
 export const serviceTitle = (booking) => {
   const services = Array.isArray(booking.services) ? booking.services.filter(Boolean) : null;
   if (services && services.length > 2) return 'Mixed services';
-  if (services && services.length) return services.map(s => s.name).filter(Boolean).join(' + ');
+  if (services && services.length) return services.map(s => named(s.name)).filter(Boolean).join(' + ');
   if (booking.bookingType === 'bulk_pickup' && !(booking.items || []).length) return 'Bulk pickup';
   return '';
 };

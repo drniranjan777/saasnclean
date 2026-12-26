@@ -1,3 +1,4 @@
+import { named } from '../i18n';
 import { Link } from 'react-router-dom';
 import { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
@@ -423,7 +424,7 @@ function OrderCard({ booking, tab, isAdmin, role, store, drivers, assigning, onA
       {booking.items?.length > 0 && (
         <div className="mt-3 pt-3 border-t flex flex-wrap gap-2">
           {booking.items.slice(0, 6).map((item, i) => (
-            <span key={i} className="px-2 py-1 bg-gray-50 rounded text-xs text-gray-600">{item.name} × {item.quantity}</span>
+            <span key={i} className="px-2 py-1 bg-gray-50 rounded text-xs text-gray-600">{named(item.name)} × {item.quantity}</span>
           ))}
           {booking.items.length > 6 && <span className="px-2 py-1 text-xs text-gray-400">+{booking.items.length - 6} more</span>}
         </div>
