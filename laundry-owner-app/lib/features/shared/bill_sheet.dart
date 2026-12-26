@@ -6,6 +6,8 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/forms.dart';
 import '../../core/widgets/kit.dart';
+import '../pos/bill_controller.dart' show loadPosConfig;
+import '../pos/bill_math.dart' show byService, priceFor;
 import '../schedule_pickup/pickup_rules.dart';
 import 'garment_picture.dart';
 import 'store_catalogue.dart';
@@ -24,7 +26,7 @@ class _BillSheet extends ConsumerStatefulWidget {
 
 class _BillSheetState extends ConsumerState<_BillSheet> {
   late final _lines = [
-    for (final i in asList(widget.booking['items'])) BillLine(itemId: i['itemId'] as String?, name: str(i['name']), price: toNum(i['price']), quantity: toInt(i['quantity'])),
+    for (final i in asList(widget.booking['items'])) BillLine(itemId: i['itemId'] as String?, serviceId: i['itemId'] == null ? null : i['serviceId'] as String?, service: str(i['serviceName']), name: str(i['name']), price: toNum(i['price']), quantity: toInt(i['quantity'])),
   ];
   bool _busy = false;
   String? _error;
@@ -32,10 +34,44 @@ class _BillSheetState extends ConsumerState<_BillSheet> {
   Future<void> _addItem() async {
     final i = await pickCatalogueItem(context, storeId: str(widget.booking['locationId']), title: 'Add an item');
     if (i == null || !mounted) return;
+    Map<String, dynamic>? service;
+    if (byService(i)) {
+      service = await _chooseService(i);
+      if (service == null || !mounted) return;
+    }
     setState(() {
-      final same = _lines.where((l) => l.itemId == i['id']).firstOrNull;
-      same == null ? _lines.add(BillLine(itemId: str(i['id']), name: str(i['name']), price: toNum(i['price']))) : same.quantity++;
+      final same = _lines.where((l) => l.itemId == i['id'] && (service == null || l.serviceId == service['id'])).firstOrNull;
+      same == null
+          ? _lines.add(BillLine(itemId: str(i['id']), serviceId: service?['id'] as String?, service: str(service?['name']), name: str(i['name']), price: service == null ? toNum(i['price']) : priceFor(i, service)!))
+          : same.quantity++;
     });
+  }
+
+  /// The item costs something else with each service: which one is it for? Only those with a price.
+  Future<Map<String, dynamic>?> _chooseService(Map<String, dynamic> i) async {
+    try {
+      final config = await loadPosConfig(ref.read(apiProvider), str(widget.booking['locationId']));
+      if (!mounted) return null;
+      final priced = [for (final s in asList(config['services'])) if (priceFor(i, s) != null) s];
+      if (priced.isEmpty) {
+        setState(() => _error = 'The price of ${i['name']} is not set yet. The owner sets it under More, Services.');
+        return null;
+      }
+      setState(() => _error = null);
+      return await showAppSheet<Map<String, dynamic>>(context, title: '${i['name']}: which service?', builder: (c, _) => [
+        for (final s in priced)
+          AppCard(
+            onTap: () => Navigator.pop(c, s),
+            child: Row(children: [
+              Expanded(child: Text(str(s['name']), style: c.text.bodyMedium?.copyWith(fontWeight: FontWeight.w700))),
+              Text(rupees(priceFor(i, s)), style: c.text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy)),
+            ]),
+          ),
+      ]);
+    } catch (e) {
+      if (mounted) setState(() => _error = ApiException.from(e).message);
+      return null;
+    }
   }
 
   Future<void> _addCustom() async {
@@ -117,7 +153,7 @@ class _BillSheetState extends ConsumerState<_BillSheet> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(l.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.text.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
-                  Text('${rupees(l.price)} each${l.itemId == null ? ' · custom' : ''} · ${rupees(fromPaise(l.paise))}', style: context.text.bodySmall?.copyWith(color: AppColors.muted)),
+                  Text('${rupees(l.price)} each${l.itemId == null ? ' · custom' : (l.service.isEmpty ? '' : ' · ${l.service}')} · ${rupees(fromPaise(l.paise))}', style: context.text.bodySmall?.copyWith(color: AppColors.muted)),
                 ]),
               ),
               Stepper2(value: l.quantity, min: 1, max: 1000, onChanged: (v) => setState(() => l.quantity = v)),

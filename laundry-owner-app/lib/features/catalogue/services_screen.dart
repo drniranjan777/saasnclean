@@ -96,7 +96,7 @@ class ServicesScreen extends ConsumerWidget {
     final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
       builder: (_) => PriceListPage(
         title: '${s['name']} prices',
-        help: 'Leave a price blank to use the store or catalogue price. Switch off items this service doesn\'t offer.',
+        help: 'Leave a price blank to use the store or catalogue price. An item without one can\'t be billed until its price is set. Switch off items this service doesn\'t offer.',
         load: () async => asList((await api.get('/admin/services/${s['id']}/prices')).map['items']),
         save: (prices) async => (await api.put('/admin/services/${s['id']}/prices', {'prices': prices})).message,
       ),

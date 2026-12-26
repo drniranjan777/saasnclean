@@ -277,7 +277,12 @@ class _ItemsState extends ConsumerState<_Items> {
       for (final s in asList(widget.catalogue.categories.where((c) => c['id'] == _category).firstOrNull?['subCategories']))
         if (all.any((i) => i['subCategoryId'] == s['id'])) s,
     ];
-    final offered = [for (final i in shown) if (priceFor(i, service) case final p?) (i, p)];
+    // One without a price yet is shown, so that nobody looks for it, but can't be added
+    final offered = [
+      for (final i in shown)
+        if (priceFor(i, service) case final p) if (p != null || priceNotSet(i, service)) (i, p),
+    ];
+    void notSet(Map<String, dynamic> i) => toast(context, 'The price of ${i['name']} for ${service?['name'] ?? 'this service'} is not set yet. The owner sets it under More, Services.', error: true);
 
     return Column(children: [
       Container(
@@ -356,8 +361,8 @@ class _ItemsState extends ConsumerState<_Items> {
                         price: p,
                         count: inBill[i['id']] ?? 0,
                         favourite: favourites.contains(i['id']),
-                        onTap: () => _add(i, p),
-                        onHold: () => addSeveral(context, ref, i, price: p, service: str(service?['name']), onAdd: (n) => _add(i, p, n)),
+                        onTap: () => p == null ? notSet(i) : _add(i, p),
+                        onHold: () => p == null ? notSet(i) : addSeveral(context, ref, i, price: p, service: str(service?['name']), onAdd: (n) => _add(i, p, n)),
                       );
                     },
                   );
@@ -403,7 +408,7 @@ class _ServiceChip extends StatelessWidget {
 class _ItemTile extends StatelessWidget {
   const _ItemTile({required this.item, required this.price, required this.count, required this.favourite, required this.onTap, required this.onHold});
   final Map<String, dynamic> item;
-  final double price;
+  final double? price; // null: not set yet
   final int count;
   final bool favourite;
   final VoidCallback onTap;
@@ -432,7 +437,10 @@ class _ItemTile extends StatelessWidget {
                         textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.text.bodySmall?.copyWith(fontWeight: FontWeight.w600, height: 1.2, fontSize: 12)),
                   ),
                 ),
-                Text(rupees(price), style: context.text.bodyMedium?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy)),
+                if (price case final p?)
+                  Text(rupees(p), style: context.text.bodyMedium?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy))
+                else
+                  FittedBox(child: Text('Price not set', style: context.text.bodySmall?.copyWith(fontWeight: FontWeight.w700, color: Tone.amber.color))),
               ]),
             ),
           ),

@@ -87,15 +87,17 @@ bool canAssign(Map<String, dynamic> b) => const ['pending', 'confirmed', 'pickup
 
 /// One counted line of a bill: from the catalogue ([itemId]), or a custom one with its own price.
 class BillLine {
-  BillLine({this.itemId, required this.name, required this.price, this.quantity = 1});
+  BillLine({this.itemId, this.serviceId, this.service = '', required this.name, required this.price, this.quantity = 1});
   final String? itemId;
+  final String? serviceId; // the item is priced by it
+  final String service; // its name
   final String name;
   final double price;
   int quantity;
 
   int get paise => toPaise(price) * quantity;
   // The server prices catalogue items itself
-  Map<String, dynamic> get json => itemId != null ? {'itemId': itemId, 'quantity': quantity} : {'name': name, 'price': price, 'quantity': quantity};
+  Map<String, dynamic> get json => itemId != null ? {'itemId': itemId, 'serviceId': ?serviceId, 'quantity': quantity} : {'name': name, 'price': price, 'quantity': quantity};
 }
 
 // ---- Activity log ----

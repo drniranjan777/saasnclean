@@ -145,7 +145,10 @@ class _ItemCard extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(rupees(item['price']), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy)),
+          if (item['servicePricesOnly'] == true)
+            Text(own.isEmpty ? 'Price not set' : 'By service', style: t.bodySmall?.copyWith(fontWeight: FontWeight.w700, color: own.isEmpty ? Tone.amber.color : AppColors.muted))
+          else
+            Text(rupees(item['price']), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy)),
           if (old != null) Text(rupees(old), style: t.bodySmall?.copyWith(color: AppColors.muted, decoration: TextDecoration.lineThrough)),
         ]),
         PopupMenuButton<String>(

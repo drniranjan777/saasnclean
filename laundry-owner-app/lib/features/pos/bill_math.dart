@@ -294,11 +294,21 @@ Map<String, dynamic> orderPayload(Bill b, Totals t) {
   return null;
 }
 
-/// An item's price for a service: the service's own price, else the item's. null: this service isn't offered for it.
+/// The item has no price of its own: each service has one for it
+bool byService(Map<String, dynamic> item) => item['servicePricesOnly'] == true;
+
+/// An item's price for a service: the service's own price, else the item's. null: this service isn't offered for it, or
+/// its price isn't set yet ([priceNotSet]).
 double? priceFor(Map<String, dynamic> item, Map<String, dynamic>? service) {
   final own = asMap(asMap(service?['prices'])[item['id']]);
-  if (own.isEmpty) return toNum(item['price']);
+  if (own.isEmpty) return byService(item) ? null : toNum(item['price']);
   return own['isAvailable'] == false ? null : toNum(own['price']);
+}
+
+/// The store does this item with this service, but nobody has set the price: the server refuses to bill it
+bool priceNotSet(Map<String, dynamic> item, Map<String, dynamic>? service) {
+  final own = asMap(asMap(service?['prices'])[item['id']]);
+  return own.isEmpty ? byService(item) : own['notSet'] == true;
 }
 
 /// Items matching what was typed, best first: exact, starts with, a word starts with, contains, initials, category

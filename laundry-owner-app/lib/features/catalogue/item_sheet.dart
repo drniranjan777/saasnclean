@@ -17,7 +17,9 @@ Future<bool> showItemSheet(BuildContext context, WidgetRef ref, {required List<M
   var sub = str(item?['subCategoryId']);
   var name = str(item?['name']), brand = str(item?['brand']), icon = str(item?['icon']), image = str(item?['imageUrl']);
   var price = item == null ? '' : plainPrice(item['basePrice'] ?? item['price']);
-  final old = item == null ? null : wasPrice(item);
+  final byService = item?['servicePricesOnly'] == true; // no price of its own
+  if (byService) price = '';
+  final old = item == null || byService ? null : wasPrice(item);
   var oldPrice = old == null ? '' : plainPrice(old);
   var discount = toInt(item?['discountPercent']) == 0 ? '' : '${toInt(item?['discountPercent'])}';
   String join(Object? v) => v is List ? v.join(', ') : '';
@@ -54,11 +56,11 @@ Future<bool> showItemSheet(BuildContext context, WidgetRef ref, {required List<M
             options: {'': 'None', for (final x in subs) str(x['id']): str(x['name'])},
             onChanged: (v) => set(() => sub = v ?? ''),
           ),
-        FieldRow([
+        if (!byService) FieldRow([
           AppField(label: 'Price', prefix: currencyPrefix, kind: FieldKind.number, initial: price, onChanged: (v) => set(() => price = v)),
           AppField(label: 'Old price', hint: 'Optional', prefix: currencyPrefix, kind: FieldKind.number, initial: oldPrice, helper: 'Shown crossed out', onChanged: (v) => oldPrice = v),
         ]),
-        _ServicePrices(itemId: id, usual: price, edits: edits, onChanged: () => set(() {})),
+        _ServicePrices(itemId: id, usual: byService ? null : price, edits: edits, onChanged: () => set(() {})),
         IconField(value: icon, image: image, auto: auto, autoLabel: 'Automatic: ${auto.label}', onChanged: (v) => set(() => (icon: icon, image: image) = v)),
         FieldRow([
           AppField(label: 'Brand', hint: 'Optional', initial: brand, onChanged: (v) => brand = v),
@@ -73,7 +75,7 @@ Future<bool> showItemSheet(BuildContext context, WidgetRef ref, {required List<M
     problem: () {
       if (name.trim().isEmpty) return 'Enter the item name';
       if (cat.isEmpty) return 'Choose a category';
-      if (toPaise(price) <= 0) return 'Enter the price';
+      if (!byService && toPaise(price) <= 0) return 'Enter the price';
       if (oldPrice.isNotEmpty && toPaise(oldPrice) <= toPaise(price)) return 'The old price must be more than the price';
       if (toInt(discount) > 100) return 'The discount can be 100% at most';
       return null;
@@ -111,7 +113,7 @@ Future<bool> showItemSheet(BuildContext context, WidgetRef ref, {required List<M
 class _ServicePrices extends ConsumerWidget {
   const _ServicePrices({required this.itemId, required this.usual, required this.edits, required this.onChanged});
   final String itemId;
-  final String usual;
+  final String? usual; // null: the item has no price of its own
   final Map<String, PriceEdit> edits;
   final VoidCallback onChanged;
 
@@ -124,7 +126,7 @@ class _ServicePrices extends ConsumerWidget {
       decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('Price by service', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy)),
-        Text('Blank uses the store or item price. Switch off what you don\'t offer.', style: t.bodySmall?.copyWith(color: AppColors.muted)),
+        Text(usual == null ? 'It can\'t be billed with a service until its price is set. Switch off what you don\'t offer.' : 'Blank uses the store or item price. Switch off what you don\'t offer.', style: t.bodySmall?.copyWith(color: AppColors.muted)),
         const SizedBox(height: 6),
         ...value.when(
           loading: () => const [Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))],

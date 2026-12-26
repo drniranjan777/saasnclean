@@ -18,6 +18,7 @@ class PriceEdit {
   bool available;
 
   bool get changed => available != (row['isAvailable'] != false) || !samePrice(price, row['price']);
+  bool get byService => row['servicePricesOnly'] == true; // blank means not set, not the catalogue's price
   Map<String, dynamic> get payload => {'itemId': row['itemId'], 'price': price.isEmpty ? null : toNum(price), 'isAvailable': available};
 }
 
@@ -159,13 +160,13 @@ class _PriceListPageState extends State<PriceListPage> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(name, style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w700, color: r.available ? AppColors.text : AppColors.muted)),
             Text(
-              [if (!r.available) 'Not offered', '${rupees(r.row['basePrice'])} in catalogue', if (r.row['isActive'] == false) 'hidden in the catalogue'].join(' · '),
+              [if (!r.available) 'Not offered' else if (r.byService && r.price.isEmpty) 'Price not set', if (!r.byService) '${rupees(r.row['basePrice'])} in catalogue' else if (str(r.row['category']).isNotEmpty) str(r.row['category']), if (r.row['isActive'] == false) 'hidden in the catalogue'].join(' · '),
               style: t.bodySmall?.copyWith(color: AppColors.muted),
             ),
           ]),
         ),
         const SizedBox(width: 8),
-        PriceBox(label: 'Price of $name', initial: r.price, usual: r.row['basePrice'], enabled: r.available, onChanged: (v) => setState(() => r.price = v == '.' ? '' : v)),
+        PriceBox(label: 'Price of $name', initial: r.price, usual: r.byService ? null : r.row['basePrice'], enabled: r.available, onChanged: (v) => setState(() => r.price = v == '.' ? '' : v)),
         Semantics(label: '$name offered', child: Switch(value: r.available, onChanged: (v) => setState(() => r.available = v))),
       ]),
     );

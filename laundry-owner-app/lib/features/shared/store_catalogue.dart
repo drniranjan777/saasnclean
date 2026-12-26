@@ -71,7 +71,7 @@ class _ItemPickerState extends ConsumerState<_ItemPicker> {
                         Text(str(found[i]['categoryName']), style: context.text.bodySmall?.copyWith(color: AppColors.muted)),
                       ]),
                     ),
-                    if (widget.showPrice) Text(rupees(found[i]['price']), style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy)),
+                    if (widget.showPrice) Text(found[i]['servicePricesOnly'] == true ? 'By service' : rupees(found[i]['price']), style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy)),
                   ]),
                 ),
               ),

@@ -156,12 +156,12 @@ class _GarmentsScreenState extends ConsumerState<GarmentsScreen> {
             if (i != null && c.mounted) set(() => item = i);
           },
           icon: const Icon(Icons.search_rounded),
-          label: Text(item == null ? 'Choose from the catalogue' : '${item!['name']} · ${rupees(item!['price'])}'),
+          label: Text(item == null ? 'Choose from the catalogue' : '${item!['name']} · ${item!['servicePricesOnly'] == true ? 'price by service' : rupees(item!['price'])}'),
         ),
         if (item == null) AppField(label: 'Or a custom garment', hint: 'e.g. Silk saree', maxLength: 120, onChanged: (v) => name = v),
         AppDropdown<String>(label: 'Service', value: service, options: services, onChanged: (v) => set(() => service = v ?? '')),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(child: AppField(label: 'Price each', kind: FieldKind.number, prefix: currencyPrefix, hint: item == null ? '0' : 'Store price', onChanged: (v) => price = v)),
+          Expanded(child: AppField(label: 'Price each', kind: FieldKind.number, prefix: currencyPrefix, hint: item == null ? '0' : (item!['servicePricesOnly'] == true ? 'Service price' : 'Store price'), onChanged: (v) => price = v)),
           const SizedBox(width: 12),
           Stepper2(value: qty, min: 1, max: 50, onChanged: (v) => set(() => qty = v)),
         ]),

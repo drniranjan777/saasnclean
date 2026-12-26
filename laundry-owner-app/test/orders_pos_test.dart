@@ -20,6 +20,8 @@ import 'package:laundry_owner/features/pos/bill_controller.dart';
 import 'package:laundry_owner/features/pos/bill_math.dart';
 import 'package:laundry_owner/features/pos/offline_bills.dart';
 import 'package:laundry_owner/features/pos/pos_screen.dart';
+import 'package:laundry_owner/features/schedule_pickup/pickup_rules.dart';
+import 'package:laundry_owner/features/shared/bill_sheet.dart';
 import 'package:laundry_owner/features/shared/garment_picture.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -39,6 +41,7 @@ final _garments = [
 ];
 
 class _FakeApi implements Api {
+  final more = <Map<String, dynamic>>[]; // items
   List<Map<String, dynamic>> categories = [{'id': 'c1', 'name': 'Garment'}];
   final sent = <(String, Map<String, dynamic>)>[];
   int failOrders = 0; // how many create-order requests get no answer
@@ -64,7 +67,7 @@ class _FakeApi implements Api {
             {'id': 'v2', 'name': 'Dry Cleaning', 'icon': 'dry_clean', 'prices': {'i1': {'price': 90, 'isAvailable': true}, 'i2': {'price': 1, 'isAvailable': false}}},
           ]},
         '/categories' => categories,
-        '/categories/c1/items' => {'items': [{'id': 'i1', 'name': 'Shirt', 'price': '40.00'}, {'id': 'i2', 'name': 'Embroidered silk saree with border', 'price': '12500.00'}, {'id': 'i3', 'name': 'T-Shirt', 'price': '30.50', 'subCategoryId': 'm'}], 'total': 3},
+        '/categories/c1/items' => {'items': [{'id': 'i1', 'name': 'Shirt', 'price': '40.00'}, {'id': 'i2', 'name': 'Embroidered silk saree with border', 'price': '12500.00'}, {'id': 'i3', 'name': 'T-Shirt', 'price': '30.50', 'subCategoryId': 'm'}, ...more], 'total': 3},
         '/cart/favorites' => [{'itemId': 'i1'}],
         _ => const [],
       }, '');
@@ -154,6 +157,12 @@ void main() {
     expect(priceFor(item, {'prices': {'i': {'price': '90', 'isAvailable': true}}}), 90);
     expect(priceFor(item, {'prices': {'i': {'price': '90', 'isAvailable': false}}}), isNull);
     expect(priceFor(item, {'prices': const {}}), 40);
+    // Priced by service only: never 0
+    final own = {...item, 'price': '0.00', 'servicePricesOnly': true};
+    expect((priceFor(own, {'prices': const {}}), priceNotSet(own, {'prices': const {}})), (null, true));
+    expect((priceFor(own, {'prices': {'i': {'price': 0, 'isAvailable': false, 'notSet': true}}}), priceNotSet(own, {'prices': {'i': {'price': 0, 'isAvailable': false, 'notSet': true}}})), (null, true));
+    expect((priceFor(own, {'prices': {'i': {'price': 0, 'isAvailable': false}}}), priceNotSet(own, {'prices': {'i': {'price': 0, 'isAvailable': false}}})), (null, false));
+    expect((priceFor(own, {'prices': {'i': {'price': 4, 'isAvailable': true}}}), priceNotSet(own, {'prices': {'i': {'price': 4, 'isAvailable': true}}})), (4.0, false));
     expect(findItems([{'name': 'T-Shirt'}, {'name': 'Shirt'}, {'name': 'Bed'}], 'shirt').map((i) => i['name']), ['Shirt', 'T-Shirt']);
     expect([garmentPictureFor('T-Shirt'), garmentPictureFor('Pillow cover'), garmentPictureFor('Bedsheet')], ['tshirt', null, 'bedsheet']);
   });
@@ -252,6 +261,46 @@ void main() {
       });
     }
   }
+
+  testWidgets('an item without a price yet: said so, never billed as 0; a pickup bill asks for its service', (t) async {
+    final api = _FakeApi()..more.addAll([{'id': 'k', 'name': 'Kandura', 'price': '0.00', 'servicePricesOnly': true}]);
+    final c = await _container(api);
+    await _show(t, c, const PosScreen());
+    await t.enterText(find.byType(TextField).first, 'Kandura');
+    for (var i = 0; i < 6; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Price not set'), findsOneWidget);
+    await t.tap(find.text('Price not set'));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.textContaining('is not set yet'), findsOneWidget);
+    expect(c.read(billProvider).isEmpty, isTrue);
+    expect(t.takeException(), isNull);
+    await _close(t);
+
+    final d = await _container(_FakeApi()..more.addAll([{'id': 'i2', 'name': 'Blanket', 'price': '0.00', 'servicePricesOnly': true}, {'id': 'i1', 'name': 'Kandura', 'price': '0.00', 'servicePricesOnly': true}]));
+    await _show(t, d, Builder(builder: (x) => TextButton(onPressed: () => billPickup(x, {..._order, 'items': const [], 'paymentMethod': 'cod'}), child: const Text('go'))));
+    Future<void> tap(Finder f) async {
+      await t.tap(f);
+      for (var i = 0; i < 8; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tap(find.text('go'));
+    await tap(find.text('Item'));
+    await tap(find.text('Kandura'));
+    expect(find.text('Kandura: which service?'), findsOneWidget);
+    expect(find.text('Wash & Iron'), findsNothing); // no price with it
+    await tap(find.text('Dry Cleaning'));
+    expect(find.textContaining('₹90 each · Dry Cleaning'), findsOneWidget);
+    await tap(find.text('Item'));
+    await tap(find.text('Blanket'));
+    expect(find.textContaining('The price of Blanket is not set yet'), findsOneWidget);
+    expect(BillLine(itemId: 'i', serviceId: 'v2', name: 'K', price: 90).json, {'itemId': 'i', 'serviceId': 'v2', 'quantity': 1});
+    expect(t.takeException(), isNull);
+    await _close(t);
+  });
 
   testWidgets('categories with and without sub-categories, and a new store without any', (t) async {
     final api = _FakeApi()..categories = [{'id': 'c1', 'name': 'Garment', 'subCategories': [{'id': 'm', 'name': 'Man'}, {'id': 'w', 'name': 'Woman'}]}];
