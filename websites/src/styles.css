@@ -107,6 +107,10 @@ summary { list-style: none; cursor: pointer; } summary::-webkit-details-marker {
 .image-text { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 36px 64px; align-items: center; } .image-text > img { width: 100%; border-radius: 24px; } .image-text.start > img { order: -1; } .picture { margin-bottom: 0; } .picture img { display: block; width: 100%; border-radius: 24px; } .picture figcaption { margin-top: 10px; font-size: 15px; color: var(--soft); }
 .missing { padding-block: 96px; text-align: center; } .missing h1 { margin-top: 20px; font-size: 38px; color: var(--navy); } .missing p { margin-top: 10px; } .missing .buttons { justify-content: center; }
 
+/* Ask for an account to be deleted */
+.delete-intro { margin-top: 20px; } .delete-card { margin-top: 32px; padding: clamp(24px, 5vw, 40px); border-radius: 24px; background: var(--ice); } .delete-card h2 { margin-bottom: 18px; font-size: 24px; color: var(--navy); outline: 0; }
+.nc textarea { display: block; width: 100%; min-height: 96px; padding: 12px 16px; border: 1px solid var(--field); border-radius: 12px; background: #fff; color: var(--text); font: inherit; resize: vertical; }
+
 /* Footer */
 .footer { background: var(--ice); } main + .footer { margin-top: 0; } .footer-main { display: flex; flex-wrap: wrap; gap: 44px 64px; padding-block: 64px 56px; } .footer-about { flex: 1 1 300px; min-width: 0; max-width: 360px; } .footer-about img { display: block; width: 280px; height: auto; } .footer-about p { margin-top: 20px; } .footer-contact { font-size: 16px; } .footer-contact > span { display: block; } .footer-contact > span > span { color: var(--soft); }
 .footer-columns { flex: 2 1 480px; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 32px 28px; } .footer-columns h2 { margin-bottom: 8px; font-size: 17px; color: var(--navy); } .footer-columns a { display: flex; align-items: center; min-height: 38px; font-size: 16px; text-decoration: none; }

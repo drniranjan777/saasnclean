@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { HiOutlineChartBar, HiOutlineChatAlt2, HiOutlineCreditCard, HiOutlineGlobeAlt, HiOutlineKey, HiOutlineLogout, HiOutlineMenu, HiOutlineLink, HiOutlineNewspaper, HiOutlineOfficeBuilding, HiOutlinePhone, HiOutlinePhotograph, HiOutlineShieldCheck, HiOutlineUserAdd, HiOutlineX } from 'react-icons/hi';
+import { HiOutlineChartBar, HiOutlineChatAlt2, HiOutlineCreditCard, HiOutlineGlobeAlt, HiOutlineKey, HiOutlineLogout, HiOutlineMenu, HiOutlineLink, HiOutlineNewspaper, HiOutlineOfficeBuilding, HiOutlinePhone, HiOutlinePhotograph, HiOutlineShieldCheck, HiOutlineUserAdd, HiOutlineUserRemove, HiOutlineX } from 'react-icons/hi';
 import superApi, { goHome, readHome } from '../api/superadmin';
 import { learnCountry } from '../i18n';
 import { useSuperAuth } from '../hooks/useSuperAuth';
@@ -30,6 +30,7 @@ const WEBSITE = { title: 'Website', items: [
   { path: '/superadmin/website/pages', label: 'Pages', icon: HiOutlineGlobeAlt },
   { path: '/superadmin/website/blog', label: 'Blog', icon: HiOutlineNewspaper },
   { path: '/superadmin/website/settings', label: 'Menus and contact', icon: HiOutlineLink },
+  { path: '/superadmin/website/deletions', label: 'Account deletion', icon: HiOutlineUserRemove },
   { path: '/superadmin/website/accounts', label: 'Trial sign-ups', icon: HiOutlineUserAdd },
 ] };
 

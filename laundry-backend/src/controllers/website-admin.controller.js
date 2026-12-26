@@ -3,6 +3,7 @@ const path = require('path');
 const website = require('../services/website.service');
 const accounts = require('../services/website-account.service');
 const demos = require('../services/website-demo.service');
+const deletions = require('../services/website-deletion.service');
 const trials = require('../services/trial-stores.service');
 const storeSms = require('../services/store-sms.service');
 const clientStores = require('../services/client-stores.service');
@@ -61,6 +62,10 @@ const listDemos = wrap(async (req, res) => sendSuccess(res, 200, 'Demo requests'
 const updateDemo = wrap(async (req, res) => sendSuccess(res, 200, 'Saved', await demos.update(req.params.id, req.body)));
 const removeDemo = wrap(async (req, res) => { await demos.remove(req.params.id); sendSuccess(res, 200, 'Deleted'); });
 
+const listDeletions = wrap(async (req, res) => sendSuccess(res, 200, 'Account deletion requests', await deletions.list(req.query)));
+const updateDeletion = wrap(async (req, res) => sendSuccess(res, 200, 'Saved', await deletions.update(req.params.id, req.body)));
+const removeDeletion = wrap(async (req, res) => { await deletions.remove(req.params.id); sendSuccess(res, 200, 'Removed'); });
+
 /** The store we show in a demo: where it is and how to sign in. `ready: false`: not set up on this server. */
 const demoStore = wrap(async (req, res) => sendSuccess(res, 200, 'Demo store', trials.enabled() ? { ready: true, ...(await trials.demo('state')) } : { ready: false }));
 const resetDemoStore = wrap(async (req, res) => {
@@ -84,4 +89,4 @@ const saveSmsPrices = wrap(async (req, res) => sendSuccess(res, 200, 'Prices sav
 const changeAccount = wrap(async (req, res) => { await clientStores.changeAccount(req.params.code, req.body); sendSuccess(res, 200, 'Saved'); });
 const storePassword = wrap(async (req, res) => sendSuccess(res, 200, 'New password made', await clientStores.resetPassword(req.params.code)));
 
-module.exports = { listIcons, addIcon, renameIcon, removeIcon, storesUsage, storesPayments, saveSmsPrices, changeAccount, listStores, createStore, switchStore, openStore, storePassword, listDemos, updateDemo, removeDemo, demoStore, resetDemoStore, openDemoStore, onlyOurs, overview, pages, page, create, save, remove, step, settings, images, addImage, accounts: listAccounts, updateAccount };
+module.exports = { listDeletions, updateDeletion, removeDeletion, listIcons, addIcon, renameIcon, removeIcon, storesUsage, storesPayments, saveSmsPrices, changeAccount, listStores, createStore, switchStore, openStore, storePassword, listDemos, updateDemo, removeDemo, demoStore, resetDemoStore, openDemoStore, onlyOurs, overview, pages, page, create, save, remove, step, settings, images, addImage, accounts: listAccounts, updateAccount };

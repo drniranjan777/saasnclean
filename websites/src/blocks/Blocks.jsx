@@ -4,6 +4,7 @@ import { T } from '../lib/text.js';
 import { Check, Chevron, Cover } from '../components/Icons.jsx';
 import { Dashboard, Features, Hero } from './Live.jsx';
 import { Journey } from './Journey.jsx';
+import { DeleteAccount } from './DeleteAccount.jsx';
 
 export const sectionId = (heading, i) => String(heading).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || `part-${i + 1}`;
 const Buttons = ({ b, main = 'btn-green', second = 'btn-line' }) => ((b.primaryLabel && b.primaryHref) || (b.secondaryLabel && b.secondaryHref) ? (
@@ -127,7 +128,7 @@ const Sections = ({ b, H, inside }) => {
   );
 };
 
-const TYPES = { hero: Hero, products: Products, features: Features, dashboard: Dashboard, journey: Journey, trial: Trial, pricing: Pricing, blogTeasers: BlogTeasers, blogList: BlogList, faq: Faq, cta: Cta, richText: Text, imageText: ImageText, image: Picture, sections: Sections };
+const TYPES = { hero: Hero, products: Products, features: Features, dashboard: Dashboard, journey: Journey, trial: Trial, pricing: Pricing, blogTeasers: BlogTeasers, blogList: BlogList, faq: Faq, cta: Cta, richText: Text, imageText: ImageText, image: Picture, sections: Sections, deleteAccount: DeleteAccount };
 
 /** The blocks of a page, in order. The first heading is the page's only H1. */
 export const Blocks = ({ blocks, inside }) => {

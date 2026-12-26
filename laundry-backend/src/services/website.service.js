@@ -222,6 +222,14 @@ const addMissing = async () => {
       });
       if (isNew) added.push(p.path);
     }
+    // A page that came later gets its link in the footers of a website that is already there, once
+    if (!made && added.includes('/delete-account')) {
+      const settings = await WebsiteSettings.findByPk(1, { transaction: t, lock: t.LOCK.UPDATE });
+      const data = cleanSettings(settings.data);
+      const first = Object.keys(SITES).filter((site) => data[site].legal.length < 6 && !data[site].legal.some((l) => l.href === '/delete-account'));
+      first.forEach((site) => data[site].legal.push(SETTINGS[site].legal.find((l) => l.href === '/delete-account')));
+      if (first.length) { settings.data = data; await settings.save({ transaction: t }); added.push('link in the footer'); }
+    }
   });
   return added;
 };

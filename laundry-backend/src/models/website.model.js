@@ -85,4 +85,21 @@ const WebsiteDemo = sequelize.define('WebsiteDemo', {
   note: { type: DataTypes.TEXT, allowNull: true },
 }, { tableName: 'website_demos' });
 
-module.exports = { WebsiteDemo, WebsitePage, WebsiteSettings, WebsiteAccount, WebsitePending, WebsiteSession };
+/** Someone who asked for their account to be deleted. See services/website-deletion.service.js */
+const WebsiteDeletion = sequelize.define('WebsiteDeletion', {
+  id,
+  app: { type: DataTypes.STRING(80), allowNull: false },
+  what: { type: DataTypes.STRING(10), allowNull: false },
+  name: { type: DataTypes.STRING(100), allowNull: false },
+  laundry: { type: DataTypes.STRING(120), allowNull: false },
+  country: { type: DataTypes.STRING(2), allowNull: false },
+  phone: { type: DataTypes.STRING(20), allowNull: false },
+  email: { type: DataTypes.STRING(254), allowNull: true },
+  details: { type: DataTypes.TEXT, allowNull: true },
+  language: { type: DataTypes.STRING(2), allowNull: false, defaultValue: 'en' },
+  status: { type: DataTypes.STRING(10), allowNull: false, defaultValue: 'new' },
+  statusAt: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW, field: 'status_at' },
+  note: { type: DataTypes.TEXT, allowNull: true },
+}, { tableName: 'website_deletions' });
+
+module.exports = { WebsiteDeletion, WebsiteDemo, WebsitePage, WebsiteSettings, WebsiteAccount, WebsitePending, WebsiteSession };

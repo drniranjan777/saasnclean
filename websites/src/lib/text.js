@@ -11,6 +11,7 @@ export const T = {
     forgotTitle: 'Forgot your password?', forgotText: 'Enter your work email. If it has an account, we will send it a code.', sendCode: 'Send code', choosePassword: 'New password', resetTitle: 'Choose a new password', resetSent: 'If this email has an account, a 6-digit code is on its way:', savePassword: 'Save and log in', backLogin: 'Back to log in',
     loginEmail: 'Email', newHere: 'New to NClean?', storeTitle: 'Have a Company Code?', storeOpen: 'Log in to your store',
     notFound: 'This page isn’t here', notFoundText: 'It may have moved, or the address has a typing mistake.', goHome: 'Go to the home page', seeBlog: 'Read the blog', perMonth: 'a month', perYear: 'a year', plusTax: (n, p) => `+ ${p}% ${n}`, noTax: 'All taxes included', updated: 'Updated',
+    del: { app: 'Which app?', shop: 'Your laundry’s name', email: 'Email (optional)', mobile: 'Account mobile number', what: 'What should we delete?', account: 'My account and all its data', data: 'Only some data, and keep my account', which: 'Which data?', more: 'Anything we should know? (optional)', send: 'Ask to delete', use: ['We use these details only for your request. See our ', 'Privacy policy', '.'] },
     demo: {
       book: 'See the demo', shop: 'Laundry or store name', email: 'Email', city: 'City', mobile: 'Mobile number (WhatsApp)', stores: 'How many stores?', orders: 'Orders in a day', starts: 'When do you want to start?', choose: 'Choose one', send: 'Send my code', verify: 'Open the demo', opening: 'Opening the demo', openingText: 'This can take up to a minute. Please keep this page open.', again: 'Open the demo again',
       choices: {
@@ -31,6 +32,7 @@ export const T = {
     forgotTitle: 'نسيت كلمة المرور؟', forgotText: 'أدخل بريد العمل. إذا كان له حساب فسنرسل إليه رمزًا.', sendCode: 'إرسال الرمز', choosePassword: 'كلمة المرور الجديدة', resetTitle: 'اختر كلمة مرور جديدة', resetSent: 'إذا كان لهذا البريد حساب فالرمز في الطريق إليه:', savePassword: 'حفظ وتسجيل الدخول', backLogin: 'العودة إلى تسجيل الدخول',
     loginEmail: 'البريد الإلكتروني', newHere: 'جديد على NClean؟', storeTitle: 'لديك رمز الشركة؟', storeOpen: 'سجّل الدخول إلى متجرك',
     notFound: 'هذه الصفحة غير موجودة', notFoundText: 'ربما نُقلت أو أن العنوان غير صحيح.', goHome: 'الصفحة الرئيسية', seeBlog: 'اقرأ المدونة', perMonth: 'شهريًا', perYear: 'سنويًا', plusTax: (n, p) => `+ ${p}% ${n === 'VAT' ? 'ضريبة القيمة المضافة' : n}`, noTax: 'شامل جميع الضرائب', updated: 'آخر تحديث',
+    del: { app: 'أي تطبيق؟', shop: 'اسم المغسلة', email: 'البريد الإلكتروني (اختياري)', mobile: 'رقم الهاتف المتحرك للحساب', what: 'ماذا نحذف؟', account: 'حسابي وكل بياناته', data: 'بعض البيانات فقط مع إبقاء حسابي', which: 'أي بيانات؟', more: 'هل تود إضافة شيء؟ (اختياري)', send: 'اطلب الحذف', use: ['نستخدم هذه البيانات لطلبك فقط. اطّلع على ', 'سياسة الخصوصية', '.'] },
     demo: {
       book: 'شاهد العرض التوضيحي', shop: 'اسم المغسلة أو المتجر', email: 'البريد الإلكتروني', city: 'المدينة', mobile: 'رقم الهاتف المتحرك (واتساب)', stores: 'كم عدد متاجرك؟', orders: 'عدد الطلبات في اليوم', starts: 'متى تريد أن تبدأ؟', choose: 'اختر', send: 'أرسل الرمز', verify: 'افتح العرض', opening: 'جارٍ فتح العرض', openingText: 'قد يستغرق ذلك دقيقة. أبقِ هذه الصفحة مفتوحة.', again: 'افتح العرض مرة أخرى',
       choices: {
@@ -45,6 +47,7 @@ export const EMIRATES_AR = { Dubai: 'دبي', 'Abu Dhabi': 'أبوظبي', Sharj
 
 /** What the server answers in English, for the Arabic site */
 const SERVER_AR = {
+  'Choose what we should delete': 'اختر ما تريد حذفه', 'Tell us which data to delete': 'أخبرنا بالبيانات التي تريد حذفها', 'Enter the app you use': 'اختر التطبيق', 'Choose your country': 'اختر دولتك',
   'Please fill in the form again to open the demo.': 'يرجى ملء النموذج مرة أخرى لفتح العرض.',
   'Choose how many stores you have': 'اختر عدد متاجرك', 'Choose how many orders you get in a day': 'اختر عدد الطلبات في اليوم', 'Choose when you want to start': 'اختر متى تريد أن تبدأ', 'Choose your Emirate': 'اختر الإمارة', 'Enter your city': 'أدخل المدينة',
   'Your store could not be opened. Please try again in a minute.': 'تعذر فتح متجرك. حاول مرة أخرى بعد دقيقة.',

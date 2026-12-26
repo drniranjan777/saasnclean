@@ -90,6 +90,16 @@ const terms = [
 ];
 const legal = (heading, intro, items) => [{ type: 'sections', heading, intro, dateLabel: 'Last updated:', tocTitle: 'On this page', items: items.map(([h, body]) => ({ heading: h, body })) }];
 
+// Google Play asks for this address: which app, how to ask, what is deleted, what is kept and for how long
+const deleteAccount = [
+  { type: 'deleteAccount', heading: 'Delete your NClean account', formTitle: 'Send your request', apps: ['NClean (customer app)', 'NClean POS (owner and staff app)', 'NClean delivery partner app'],
+    body: 'This page is for everyone with an account in an NClean app. NClean is a product of Nexonweb Solution. You can ask us to delete your account and its data here, also when the app is no longer on your phone.\n\n### How it works\n\n- Fill in the form with the mobile number of your account.\n- We contact you on that number to make sure that the request is yours.\n- We delete your account and its data within 30 days of your request, and tell you when it is done.',
+    doneTitle: 'We have your request', doneText: 'We will contact you on the mobile number you gave, to make sure that the request is yours. Your data is deleted within 30 days.' },
+  { type: 'richText', heading: 'What we delete', body: '- Your account and its login\n- Your name, mobile number and email\n- Your saved addresses\n- Your photo and app settings, and the link to your phone for notifications\n\nIf you only want some of this deleted and want to keep your account, choose “Only some data” in the form.' },
+  { type: 'richText', heading: 'What we keep, and for how long', body: 'Invoices and payment records are kept for as long as tax law asks, usually 5 to 8 years depending on the country. An invoice keeps the name, number and address it was issued with. They are used for nothing else, and are deleted after that. Your past orders stay in the laundry’s books without your name.\n\nAn order that is not finished, or an amount still to be paid or refunded, is settled first.' },
+  { type: 'richText', heading: 'Before you ask', body: 'A deleted account can’t be brought back. Wallet money, packages and offers in it end with it, so use them or ask your laundry for a refund first.\n\nQuestions? Write to {{email}}.\n\nRead more in our [Privacy policy](/privacy-policy).' },
+];
+
 const PAGES = [
   page('/', 'global', 'home', 'Home, Global', seo('Laundry management software | NClean', 'NClean is laundry management software with a customer app, delivery partner app and admin dashboard. See the free demo.', 'laundry management software, laundry software, laundry POS, laundry app, pickup and delivery software, dry cleaning software'), english(T.global, 'global')),
   page('/uae', 'uae', 'home', 'Home, UAE in English', seo('Laundry software in Dubai and UAE | NClean', 'Laundry management software for Dubai and the UAE, in English and Arabic. Online orders, riders and billing. See the free demo.', 'laundry software Dubai, laundry software UAE, laundry POS Dubai, laundry management system UAE, laundry app Abu Dhabi'), english(T.uae, 'uae')),
@@ -104,6 +114,7 @@ const PAGES = [
   page('/uae/ar/blog', 'uae-ar', 'blog', 'Blog in Arabic', seo('مدونة أصحاب المغاسل | NClean الإمارات', 'أدلة عملية لأصحاب المغاسل عن الطلب عبر الإنترنت، والاستلام والتوصيل، وإدارة أكثر من متجر في الإمارات.', 'إدارة مغسلة, نصائح المغاسل, توصيل الملابس'), [{ type: 'blogList', heading: 'مدونة أصحاب المغاسل', text: 'أدلة عملية عن الطلب عبر الإنترنت والاستلام والتوصيل وإدارة المغسلة.', allLabel: 'الكل', readLabel: 'اقرأ الدليل' }]),
   page('/privacy-policy', 'global', '', 'Privacy policy', seo('Privacy policy | NClean', 'How NClean collects, uses and protects your data and your customers’ data, and what choices you have.', ''), legal('Privacy policy', 'This policy explains what data NClean collects, why we need it and what choices you have.\n\nNClean is run by {{companyName}}.', privacy)),
   page('/terms', 'global', '', 'Terms and conditions', seo('Terms and conditions | NClean', 'The terms for using NClean: your account, trials, paid plans, fair use and your data.', ''), legal('Terms and conditions', 'These terms apply when you use NClean, including a trial. By using an account you agree to them.', terms)),
+  page('/delete-account', 'global', '', 'Delete account', seo('Delete your account and data | NClean', 'Ask us to delete your NClean account and its data: how to ask, what is deleted, and what is kept and for how long.', ''), deleteAccount),
 ];
 
 const enSite = (site) => {
@@ -122,7 +133,7 @@ const enSite = (site) => {
       { title: 'Features', links: [link('Customer app', at('features')), link('Delivery partner app', at('features')), link('Admin dashboard', at('stores')), link('Multi-store login', at('stores'))] },
       { title: 'Learn', links: [link('Blog', '/blog'), link('How it works', at('how')), link('FAQ', at('faq'))] },
     ],
-    companyTitle: 'Company', productOf: 'A product of', legal: [link('Privacy policy', '/privacy-policy'), link('Terms and conditions', '/terms')],
+    companyTitle: 'Company', productOf: 'A product of', legal: [link('Privacy policy', '/privacy-policy'), link('Terms and conditions', '/terms'), link('Delete account', '/delete-account')],
     home,
   };
 };
@@ -142,7 +153,7 @@ const SETTINGS = {
       { title: 'الميزات', links: [ar('تطبيق العملاء', '/uae/ar#features'), ar('تطبيق المندوب', '/uae/ar#features'), ar('لوحة التحكم', '/uae/ar#stores'), ar('إدارة عدة متاجر', '/uae/ar#stores')] },
       { title: 'تعرّف أكثر', links: [ar('المدونة', '/uae/ar/blog'), ar('كيف يعمل', '/uae/ar#how'), ar('الأسئلة الشائعة', '/uae/ar#faq')] },
     ],
-    companyTitle: 'الشركة', productOf: 'أحد منتجات', legal: [ar('سياسة الخصوصية', '/privacy-policy'), ar('الشروط والأحكام', '/terms')],
+    companyTitle: 'الشركة', productOf: 'أحد منتجات', legal: [ar('سياسة الخصوصية', '/privacy-policy'), ar('الشروط والأحكام', '/terms'), ar('حذف الحساب', '/delete-account')],
   },
 };
 

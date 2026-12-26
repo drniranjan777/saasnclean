@@ -13,7 +13,7 @@ const app = require('../../src/app');
 const { sequelize } = require('../../src/config/db');
 const { generateToken } = require('../../src/config/jwt');
 const { User } = require('../../src/models');
-const { WebsitePage, WebsiteSettings, WebsiteAccount, WebsiteDemo, WebsitePending } = require('../../src/models/website.model');
+const { WebsitePage, WebsiteSettings, WebsiteAccount, WebsiteDeletion, WebsiteDemo, WebsitePending } = require('../../src/models/website.model');
 const mail = require('../../src/services/website-mail.service');
 const website = require('../../src/services/website.service');
 
@@ -55,6 +55,7 @@ afterAll(async () => {
   await WebsiteAccount.destroy({ where: { email: { [Op.like]: `site-${RUN}-%` } } });
   await WebsitePending.destroy({ where: { email: { [Op.like]: `site-${RUN}-%` } } });
   await WebsiteDemo.destroy({ where: { laundry: { [Op.like]: `%${RUN}%` } } });
+  await WebsiteDeletion.destroy({ where: { laundry: { [Op.like]: `%${RUN}%` } } });
   await User.destroy({ where: { id: users } });
   await sequelize.close();
 });
@@ -357,6 +358,56 @@ describe('Demo requests', () => {
   test('free trials are closed on our server', async () => {
     delete process.env.WEBSITE_TRIALS;
     try { expect((await request(app).post(`${API}/signup`).send(form('closed'))).status).toBe(410); } finally { process.env.WEBSITE_TRIALS = '1'; }
+  });
+});
+
+describe('Account deletion', () => {
+  const fields = (more) => ({ app: 'NClean (customer app)', what: 'account', name: 'Asha Rao', laundry: `Fresh ${RUN}`, country: 'IN', phone: '98765 43210', ...more });
+  const ask = (more) => request(app).post(`${API}/delete-account`).set('X-Forwarded-For', `198.51.100.${crypto.randomInt(1, 250)}`).send(fields(more));
+  const list = async (query = {}) => (await boss('get', `/deletions?${new URLSearchParams({ search: RUN, ...query })}`)).body.data;
+
+  test('the page is there, stays, and an older website gets it with a link in its footers', async () => {
+    const at = '/delete-account'; const { data } = (await request(app).get(`${API}/page?path=${at}`)).body;
+    expect(data.doc.blocks[0].type).toBe('deleteAccount'); expect(data.noindex).toBe(false);
+    const { id } = (await boss('get', '/pages')).body.data.find((p) => p.path === at);
+    expect((await boss('delete', `/pages/${id}`)).status).toBe(422);
+    const row = await WebsiteSettings.findByPk(1); const before = row.data;
+    const old = JSON.parse(JSON.stringify(before)); for (const s of ['global', 'uae', 'uae-ar']) old[s].legal = old[s].legal.filter((l) => l.href !== at);
+    old.uae.name = 'My own name'; await row.update({ data: old }); await WebsitePage.destroy({ where: { path: at } });
+    expect(await website.addMissing()).toEqual([at, 'link in the footer']);
+    const now = await website.readSettings();
+    for (const s of ['global', 'uae', 'uae-ar']) expect(now[s].legal.filter((l) => l.href === at)).toHaveLength(1);
+    expect(now.uae.name).toBe('My own name');
+    expect(await website.addMissing()).toEqual([]);
+    await WebsiteSettings.update({ data: before }, { where: { id: 1 } });
+  });
+
+  test('a request comes into the list once; a robot\'s does not', async () => {
+    const tell = jest.spyOn(mail, 'tellUs').mockResolvedValue();
+    const { status, body } = await ask(); expect(status).toBe(201);
+    expect((await ask({ email: 'a@b.test' })).body.data.id).toBe(body.data.id); // sent twice
+    expect((await ask({ website: 'http://spam.test', phone: '9876543211' })).status).toBe(201);
+    const { requests, counts } = await list({ status: 'new' });
+    expect(requests).toHaveLength(1); expect(counts).toEqual({ new: 1, checking: 0, done: 0, refused: 0 });
+    expect(requests[0]).toMatchObject({ phone: '+919876543210', email: 'a@b.test', whatText: 'The account and its data', countryName: 'India' });
+    expect(Math.round((new Date(requests[0].dueAt) - new Date(requests[0].askedAt)) / 86400000)).toBe(30);
+    await new Promise((r) => { setTimeout(r, 100); }); expect(tell).toHaveBeenCalledTimes(1); tell.mockRestore();
+  });
+
+  test.each([['app', { app: '' }], ['name', { name: ' ' }], ['laundry', { laundry: '' }], ['phone', { phone: '12' }], ['email', { email: 'x@y' }], ['country', { country: 'constructor' }], ['choice', { what: 'toString' }], ['missing detail', { what: 'data' }]])(
+    'a wrong %s is refused', async (_, more) => { expect((await ask({ phone: '9876500000', ...more })).status).toBe(422); },
+  );
+
+  test('our team works through it; a later form can\'t change one being checked; nobody else sees it', async () => {
+    const [d] = (await list()).requests;
+    expect((await as('admin', 'get', '/deletions')).status).toBe(403); expect((await request(app).get(`${ADMIN}/deletions`)).status).toBe(401);
+    expect((await boss('patch', `/deletions/${d.id}`, { status: 'gone' })).status).toBe(422);
+    expect((await boss('patch', `/deletions/${d.id}`, { status: 'checking', note: 'Called' })).body.data).toMatchObject({ status: 'checking', note: 'Called' });
+    await ask({ name: 'Someone else' }); expect((await list()).requests).toMatchObject([{ name: 'Asha Rao', status: 'checking' }]);
+    expect((await boss('patch', `/deletions/${d.id}`, { status: 'done' })).body.data.dueAt).toBeNull();
+    await ask({ what: 'data', details: 'My photo' }); expect((await list()).counts).toMatchObject({ new: 1, done: 1 });
+    expect((await boss('delete', `/deletions/${d.id}`)).status).toBe(200);
+    expect((await boss('patch', `/deletions/${d.id}`, { note: 'x' })).status).toBe(404);
   });
 });
 

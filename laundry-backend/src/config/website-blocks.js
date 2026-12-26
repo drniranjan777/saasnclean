@@ -77,6 +77,10 @@ const BLOCKS = {
     heading: F.text('Heading (H1; leave empty in an article)'), intro: F.area('Introduction', 1500), dateLabel: F.text('Text before the last update (empty: no date)', 60), tocTitle: F.text('Title of the list', 60),
     items: F.list('Sections', { heading: F.text('Heading', 200), body: F.rich('Text') }, { itemLabel: 'heading' }),
   } },
+  deleteAccount: { label: 'Form to delete an account', fields: {
+    heading: F.text('Heading'), body: F.rich('Text'), formTitle: F.text('Title of the form', 80), apps: F.texts('Apps to choose from, named as in the Play Store', { maxItems: 12, max: 80 }),
+    doneTitle: F.text('Heading after it is sent', 80), doneText: F.area('Text after it is sent', 400),
+  } },
   signup: { label: 'Sign-up form', only: true, fields: { heading: F.text('Heading (H1)'), text: F.text('Text') } },
   demo: { label: 'Demo form', only: true, fields: { heading: F.text('Heading (H1)'), text: F.area('Text', 300), doneTitle: F.text('Heading when the demo store can’t open', 80), doneText: F.area('Text when the demo store can’t open', 300) } },
   login: { label: 'Log-in form', only: true, fields: { heading: F.text('Heading (H1)'), text: F.text('Text') } },
