@@ -45,7 +45,7 @@ export default function SuperLoginPage() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    if (usesCompanyCode && !code.trim()) { toast.error('Enter the Company Code'); return; }
+    if (usesCompanyCode && !code.trim()) { toast.error('Enter the Store Code'); return; }
     if (!email || !password) { toast.error('Enter email and password'); return; }
     setLoading(true);
     try {

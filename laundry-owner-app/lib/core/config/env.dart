@@ -2,7 +2,7 @@
 class Env {
   Env._();
 
-  /// Address of the company directory (laundry-directory). With it, people sign in with a Company Code and the app
+  /// Address of the company directory (laundry-directory). With it, people sign in with a Store Code and the app
   /// talks to that company's server; without it the app serves one client, at [apiBaseUrl].
   static const directoryUrl = String.fromEnvironment('DIRECTORY_URL');
   static const usesCompanyCode = directoryUrl != '';
@@ -22,6 +22,6 @@ class Server {
   Server._();
   static String apiBaseUrl = Env.apiBaseUrl;
 
-  /// Whose server it is: the business's name in messages to its customers (without Company Codes, NClean's own shop)
+  /// Whose server it is: the business's name in messages to its customers (without Store Codes, NClean's own shop)
   static String name = 'NClean';
 }

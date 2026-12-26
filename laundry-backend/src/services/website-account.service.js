@@ -15,7 +15,7 @@ const trials = require('./trial-stores.service');
  * Laundries that sign up on our website: an email code, then a 7-day trial in a store of its own on
  * stores.ncleanpos.com (trial-stores.service.js). Where trial stores are not set up, or the panel doesn't know the
  * country yet, the trial is the small workspace on the website.
- * The store they pay for is made by us (scripts/new-client.js); its Company Code is then put on the account in the
+ * The store they pay for is made by us (scripts/new-client.js); its Store Code is then put on the account in the
  * Super Admin, and the website opens that one.
  */
 const DAY = 24 * 60 * 60 * 1000;
@@ -269,7 +269,7 @@ const updateAccount = async (id, body = {}) => {
   if (!a) throw problem(404, 'Sign-up not found');
   if (body.companyCode !== undefined) {
     const code = String(body.companyCode || '').trim().toUpperCase();
-    if (code && !/^[A-Z0-9]{3,20}$/.test(code)) throw problem(422, 'A Company Code is 3 to 20 letters and digits');
+    if (code && !/^[A-Z0-9]{3,20}$/.test(code)) throw problem(422, 'A Store Code is 3 to 20 letters and digits');
     a.companyCode = code || null;
   }
   if (body.note !== undefined) a.note = String(body.note || '').slice(0, 2000);

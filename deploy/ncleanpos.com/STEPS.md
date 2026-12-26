@@ -60,7 +60,7 @@ sudo certbot --nginx -d ncleanpos.com -d www.ncleanpos.com
 
 ## 4. Panel
 
-`stores.ncleanpos.com` का नया panel भी डालें: उसी में Super Admin का **Website** हिस्सा है, और website से आया Company Code login में अपने-आप भरता है.
+`stores.ncleanpos.com` का नया panel भी डालें: उसी में Super Admin का **Website** हिस्सा है, और website से आया Store Code login में अपने-आप भरता है.
 
 ## 5. खोलने से पहले
 
@@ -115,7 +115,7 @@ There are three demo stores. Each uses about 150 MB, and only while someone is i
 4. Build and put in the new panel and the new website. Do this right after step 1: the old website has no demo form.
 5. Super Admin → Website → **Demo requests** → choose India or UAE → **Make demo store**. It takes about a minute.
 
-Press **Reset demo** on the day of a demo, so the orders are today's. The Company Code (`DEMO`), email and password for the owner app are on the same page.
+Press **Reset demo** on the day of a demo, so the orders are today's. The Store Code (`DEMO`), email and password for the owner app are on the same page.
 
 - Earlier trials keep working until they end. When none is left, set `MAX_RUNNING=3` in `/var/www/nclean-trials/service/.env`.
 - `WEBSITE_TRIALS=1` in the backend's `.env` lets sign-ups in again. The website has no page for it any more unless you add one.
@@ -147,7 +147,7 @@ Sign up के बाद हर ग्राहक का अपना अलग
    pm2 start server.js --name nclean-trials && pm2 save
    curl http://127.0.0.1:5070/health
    ```
-3. Company Code service को trials का पता दें:
+3. Store Code service को trials का पता दें:
 
    ```
    cd /var/www/stores.ncleanpos.com/directory
@@ -187,17 +187,17 @@ Every store sends its login codes (OTP) through **your** SMS provider. The keys 
    pm2 restart nclean-trials
    ```
    Every store restarts and uses your SMS from then on. SMS keys saved in a store earlier are no longer used.
-4. **Company Codes:** the new `laundry-directory` files (keep `clients.json`), then `pm2 restart company-codes`.
+4. **Store Codes:** the new `laundry-directory` files (keep `clients.json`), then `pm2 restart company-codes`.
 5. **Panel** and **website:** build both and put them in.
 6. **Super Admin of NClean → OTP & SMS:** at the top, "SMS for your stores" must name a provider for India (YourBulkSMS) and, if you have stores abroad, for other countries (Infobip). Set the one that is missing, test it, and press Go live.
 
 **Check:** open a store's customer app or partner app, ask for a code, and see it counted under "SMS for your stores".
 
-- The stores find your backend by the Company Code `NCLEAN`. If that code has another address, put `SMS_URL=https://<backend>/api/v1` into `/var/www/nclean-trials/service/.env`.
+- The stores find your backend by the Store Code `NCLEAN`. If that code has another address, put `SMS_URL=https://<backend>/api/v1` into `/var/www/nclean-trials/service/.env`.
 - **SMS limits** on the same page count for each store by itself, so one store can't use up your balance.
 - **A store on a server of its own** (made with `new-client.js`): run `node scripts/store-sms-token.js <CODE>` in the NClean backend, put the three lines it prints into that store's `.env`, and restart it. Until then it uses the SMS settings saved in it.
 - The demo stores send no SMS.
-- **Log in** on ncleanpos.com opens `stores.ncleanpos.com/login`: Company Code, email and password, the same for every store. Trial accounts from earlier use the link "Log in there" on that page.
+- **Log in** on ncleanpos.com opens `stores.ncleanpos.com/login`: Store Code, email and password, the same for every store. Trial accounts from earlier use the link "Log in there" on that page.
 
 ## Subscription payments of all stores: one Razorpay account, one webhook
 
@@ -251,7 +251,7 @@ Each store has its own database (`nclean_store_<code>`), secrets and pictures, s
    node prepare.js
    pm2 restart nclean-trials
    ```
-   If the Company Code service is not on port 5050, set `DIRECTORY_URL` in its `.env` first.
+   If the Store Code service is not on port 5050, set `DIRECTORY_URL` in its `.env` first.
 2. Put the new `laundry-directory` files in (keep `clients.json`) and run `pm2 restart company-codes`. It must have been started with `TRIALS_URL` (step 3 of the trial section).
 3. Add the `location /store/ { … }` part of `deploy/stores.ncleanpos.com/nginx.conf` to the https `server` block of the stores site on the server. Then `sudo nginx -t` and `sudo systemctl reload nginx`.
 4. Put in the new NClean backend and the new panel, and restart the backend.
@@ -264,4 +264,4 @@ Each store has its own database (`nclean_store_<code>`), secrets and pictures, s
 - **After a backend update**, do the same in `/var/www/nclean-trials/backend`, back up, then `node prepare.js` and `pm2 restart nclean-trials`. All stores stop for some seconds.
 - **Switch off** stops a store and deletes nothing. Nothing on the page deletes a store.
 - A store on a server of its own is still made with `new-client.js` (`laundry-directory/README.md`).
-- An earlier trial customer: also fill in the new Company Code under Trial sign-ups, so the website opens this store. The trial's data is not moved.
+- An earlier trial customer: also fill in the new Store Code under Trial sign-ups, so the website opens this store. The trial's data is not moved.

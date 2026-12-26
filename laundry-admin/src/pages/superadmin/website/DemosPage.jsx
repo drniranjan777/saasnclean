@@ -48,7 +48,7 @@ function DemoStore() {
           {s.made && (
             <div className="mt-4 pt-3 border-t text-gray-600">
               <p>To show the owner app on your phone, sign in with:</p>
-              <p className="mt-1 flex flex-wrap gap-x-5 gap-y-1"><span>Company Code <strong className="text-gray-800">{s.code}</strong></span><span>Email <strong className="text-gray-800">{s.email}</strong></span><span>Password <strong className="text-gray-800">{shown ? s.password : '••••••••'}</strong> <button type="button" className="underline" onClick={() => setShown(!shown)}>{shown ? 'Hide' : 'Show'}</button></span></p>
+              <p className="mt-1 flex flex-wrap gap-x-5 gap-y-1"><span>Store Code <strong className="text-gray-800">{s.code}</strong></span><span>Email <strong className="text-gray-800">{s.email}</strong></span><span>Password <strong className="text-gray-800">{shown ? s.password : '••••••••'}</strong> <button type="button" className="underline" onClick={() => setShown(!shown)}>{shown ? 'Hide' : 'Show'}</button></span></p>
               <p className="mt-1 text-xs text-gray-500">These stay the same after a reset.</p>
             </div>
           )}

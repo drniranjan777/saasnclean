@@ -9,7 +9,7 @@ import { dark, day, fail, input, plain, useUnsaved } from './shared';
 const STATE = { on: ['Running', 'bg-green-100 text-green-700'], starting: ['Starting', 'bg-amber-100 text-amber-800'], making: ['Being made', 'bg-amber-100 text-amber-800'], failed: ['Not made', 'bg-red-100 text-red-700'], off: ['Switched off', 'bg-gray-100 text-gray-600'] };
 const codeFrom = (name) => { const c = name.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20); return /^T.{8}$/.test(c) ? c.slice(0, 8) : c; };
 const digits = (v) => String(v || '').replace(/\D/g, '');
-const message = (d, login) => `Your NClean store is ready.\n\nSign in: ${login}?code=${d.code}\nCompany Code: ${d.code}\nEmail: ${d.email}\nPassword: ${d.password}\n\nEvery sign-in asks for these three. The same details work in the owner app. Please keep them private.`;
+const message = (d, login) => `Your NClean store is ready.\n\nSign in: ${login}?code=${d.code}\nStore Code: ${d.code}\nEmail: ${d.email}\nPassword: ${d.password}\n\nEvery sign-in asks for these three. The same details work in the owner app. Please keep them private.`;
 
 /** What to send to the owner. The password is shown only here, once. */
 function LoginDetails({ d, login, state, phone, close }) {
@@ -20,7 +20,7 @@ function LoginDetails({ d, login, state, phone, close }) {
     <section className="bg-white rounded-xl shadow-sm p-5 text-sm border-2 border-green-600">
       <h3 className="text-lg font-semibold text-gray-800">Login details for {d.code}</h3>
       <p className={`mt-1 ${state === 'failed' ? 'text-red-700' : 'text-gray-600'}`} role="status">
-        {state === 'failed' ? 'The store could not be made, so these details don’t work. Close this and create it again with the same Company Code.' : state === 'off' ? 'This store is switched off. Switch it on before the owner signs in.' : making ? 'The store is being made ready. This takes about half a minute. Wait before you send these.' : 'The store is ready. Send these to the owner now: the password is not shown again.'}
+        {state === 'failed' ? 'The store could not be made, so these details don’t work. Close this and create it again with the same Store Code.' : state === 'off' ? 'This store is switched off. Switch it on before the owner signs in.' : making ? 'The store is being made ready. This takes about half a minute. Wait before you send these.' : 'The store is ready. Send these to the owner now: the password is not shown again.'}
       </p>
       {state !== 'failed' && <pre className="mt-3 p-4 rounded-lg bg-gray-50 border whitespace-pre-wrap break-words font-sans text-gray-800">{text}</pre>}
       <div className="mt-3 flex flex-wrap gap-2">
@@ -52,7 +52,7 @@ function CreateForm({ countries, demo, made, cancel }) {
       <div><h3 className="text-lg font-semibold text-gray-800">Create a store</h3><p className="text-sm text-gray-500">{demo ? 'Filled in from the demo request, which becomes Won.' : 'The store gets its own database, sample prices and a 7-day trial that starts today.'}</p></div>
       <fieldset className="grid sm:grid-cols-2 gap-4"><legend className="mb-2 text-sm font-semibold text-gray-700">Store</legend>
         {field('laundry', 'Store name', { maxLength: 120, onChange: (e) => set({ laundry: e.target.value, ...(!typedCode && { code: codeFrom(e.target.value) }) }) })}
-        <label className="block text-xs text-gray-500">Company Code<input required minLength={3} maxLength={20} pattern="[A-Za-z0-9]+" title="3 to 20 letters and digits" value={f.code} onChange={(e) => { setTypedCode(true); set({ code: e.target.value.toUpperCase() }); }} className={input} autoComplete="off" /><span className="block mt-1">The owner signs in with it. It can’t be changed later.</span></label>
+        <label className="block text-xs text-gray-500">Store Code<input required minLength={3} maxLength={20} pattern="[A-Za-z0-9]+" title="3 to 20 letters and digits" value={f.code} onChange={(e) => { setTypedCode(true); set({ code: e.target.value.toUpperCase() }); }} className={input} autoComplete="off" /><span className="block mt-1">The owner signs in with it. It can’t be changed later.</span></label>
         <label className="block text-xs text-gray-500">Country<select required value={f.country} onChange={(e) => set({ country: e.target.value, region: '' })} className={input}><option value="" disabled>Choose</option>{countries.map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}</select><span className="block mt-1">Decides the money, tax and clock. Choose it carefully.</span></label>
         {c?.regions ? <label className="block text-xs text-gray-500">Emirate<select required value={f.region} onChange={(e) => set({ region: e.target.value })} className={input}><option value="" disabled>Choose</option>{c.regions.map((x) => <option key={x}>{x}</option>)}</select></label> : field('city', 'City', { maxLength: 80 })}
         {field('allowed', 'Stores allowed (empty: no limit). You can change it later.', { type: 'number', min: 1, max: 500, step: 1, required: false })}
@@ -86,7 +86,7 @@ function Store({ s, noSms, payReady, changed, showLogin, busyElsewhere, usage, c
         <span className="sm:text-right sm:w-28"><span className={`inline-block px-2 py-1 rounded-full text-xs font-medium ${look}`}>{label}</span><span className="block mt-1 text-xs text-gray-500">{day(s.madeAt)}</span></span>
         {a && <span className="sm:col-span-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-gray-600"><span className={a.locked ? 'text-red-700 font-medium' : a.warn ? 'text-amber-800 font-medium' : ''}>{timeText(a)}{a.warn && !a.locked && ` (${a.daysLeft === 0 ? 'last day' : `${a.daysLeft} day${a.daysLeft === 1 ? '' : 's'} left`})`}</span><span>Stores: {storesText(a.stores)}</span><span>SMS this month: {sms.month.toLocaleString('en-IN')}</span></span>}
       </button>
-      {open && (s.state === 'failed' ? <div className="mt-3 text-red-700"><p>This store could not be made. Create it again with the same Company Code.</p>{s.error && <p className="mt-1 text-xs text-gray-600 break-words">Reason: {s.error}</p>}</div> : s.state !== 'making' && (
+      {open && (s.state === 'failed' ? <div className="mt-3 text-red-700"><p>This store could not be made. Create it again with the same Store Code.</p>{s.error && <p className="mt-1 text-xs text-gray-600 break-words">Reason: {s.error}</p>}</div> : s.state !== 'making' && (
         <div className="mt-4 space-y-3">
           <div className="flex flex-wrap gap-2">
             {s.state !== 'off' && <button type="button" className={dark} disabled={busy || busyElsewhere} title={busyElsewhere ? 'First close the login details above' : undefined} onClick={() => run(null, async () => openStore((await superApi.post(`${at}/open`)).data))}>Open its Super Admin</button>}

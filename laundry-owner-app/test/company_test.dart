@@ -12,7 +12,7 @@ import 'package:laundry_owner/core/session/store_scope.dart';
 import 'package:laundry_owner/core/utils/format.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Run with Company Codes on: flutter test --dart-define=DIRECTORY_URL=http://directory.test test/company_test.dart
+/// Run with Store Codes on: flutter test --dart-define=DIRECTORY_URL=http://directory.test test/company_test.dart
 /// (without it the first group is skipped).
 
 /// One client's server: signs anyone in with its own token and notes what each request carried.
@@ -56,7 +56,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null; // real requests to the servers above
 
-  group('Company Codes', () {
+  group('Store Codes', () {
     late _Client alpha, beta;
     late ProviderContainer c;
     late SharedPreferences prefs;
@@ -130,7 +130,7 @@ void main() {
       expect(c.read(sessionProvider).signedIn, true);
     });
 
-    test('opens again on the same company, and a sign-in from before Company Codes starts over', () async {
+    test('opens again on the same company, and a sign-in from before Store Codes starts over', () async {
       await session().signIn('a@b.c', 'x', company: beta.company);
       final saved = {for (final k in prefs.getKeys()) k: prefs.get(k)!};
       c.dispose();
@@ -143,7 +143,7 @@ void main() {
     });
   }, skip: Env.usesCompanyCode ? false : 'needs --dart-define=DIRECTORY_URL');
 
-  test('without Company Codes a saved company is ignored', () async {
+  test('without Store Codes a saved company is ignored', () async {
     SharedPreferences.setMockInitialValues({'owner_company': jsonEncode({'code': 'A', 'name': 'A', 'apiUrl': 'https://a.example.com/api/v1'})});
     expect(savedCompany(await SharedPreferences.getInstance()), null);
   }, skip: Env.usesCompanyCode);

@@ -6,7 +6,7 @@ import { EMIRATES_AR, T, serverText } from '../lib/text.js';
 
 const PATHS = { global: { demo: '/demo', login: '/login' }, uae: { demo: '/uae/demo', login: '/uae/login' }, 'uae-ar': { demo: '/uae/ar/demo', login: '/uae/ar/login' } };
 
-/** Everyone logs in at the store panel, with the Company Code. /login?account is for trial accounts made here earlier, ?out after logging out of one. */
+/** Everyone logs in at the store panel, with the Store Code. /login?account is for trial accounts made here earlier, ?out after logging out of one. */
 export const storeLogin = (site, lang) => (site.settings.contact.storePanel ? `${site.settings.contact.storePanel.replace(/\/+$/, '')}/login${lang === 'ar' ? '?lang=ar' : ''}` : '');
 export const ownLogin = (query) => query.has('account') || query.has('out');
 

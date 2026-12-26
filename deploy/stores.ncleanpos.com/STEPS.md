@@ -1,12 +1,12 @@
 # stores.ncleanpos.com को live करना
 
-इस folder में सब तैयार है: `panel` (admin panel), `directory` (Company Code service), `backend` (नया backend) और `nginx.conf`.
+इस folder में सब तैयार है: `panel` (admin panel), `directory` (Store Code service), `backend` (नया backend) और `nginx.conf`.
 `stores.ncleanpos.com` पहले से NClean वाले server पर जाता है, बस https लगाना बाकी है.
 
 नीचे के commands Ubuntu/Debian, nginx और pm2 मानकर लिखे हैं. अगर server पर hosting panel (cPanel, CloudPanel आदि) है, तो nginx
 और SSL वाला काम उसी panel से करें.
 
-## 1. Panel और Company Code service
+## 1. Panel और Store Code service
 
 `panel` और `directory` को server पर `/var/www/stores.ncleanpos.com/` में डालें, फिर:
 
@@ -79,7 +79,7 @@ sudo certbot --nginx -d stores.ncleanpos.com
 ## 5. जाँच
 
 1. `https://stores.ncleanpos.com/clients/NCLEAN` खोलें: NClean का नाम और address दिखे.
-2. `https://stores.ncleanpos.com` पर Company Code `NCLEAN` और अपने पुराने email/password से login करें.
+2. `https://stores.ncleanpos.com` पर Store Code `NCLEAN` और अपने पुराने email/password से login करें.
 3. `https://stores.ncleanpos.com/superadmin/login` पर भी code `NCLEAN` से login करें.
 4. नया owner app (`NCleanPOS-Owner-1.1.0-all-clients.apk`) install करके उसी code से login करें.
 5. Panel को Chrome या Edge में खोलें: ऊपर account menu में **Install the app on this computer** दिखे. उससे desktop पर app बन जाता है.

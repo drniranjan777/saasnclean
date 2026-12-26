@@ -52,7 +52,7 @@ class SessionController extends Notifier<Session> {
     final sub = ref.watch(sessionEndedProvider).stream.listen((why) => _leave(why));
     ref.onDispose(sub.cancel);
     final saved = ref.read(prefsProvider).getString(_key);
-    // Signed in before Company Codes: there is no server to go to, so sign in again
+    // Signed in before Store Codes: there is no server to go to, so sign in again
     if (saved == null || (Env.usesCompanyCode && savedCompany(ref.read(prefsProvider)) == null)) return const Session();
     try {
       final user = StoreUser(asMap(jsonDecode(saved)));
@@ -62,7 +62,7 @@ class SessionController extends Notifier<Session> {
     }
   }
 
-  /// [company]: where to sign in (null without Company Codes)
+  /// [company]: where to sign in (null without Store Codes)
   Future<void> signIn(String email, String password, {Company? company}) async {
     final prefs = ref.read(prefsProvider);
     if (company != null) {

@@ -16,7 +16,7 @@ const run = ([command, rawCode, ...rest]) => {
   }
   if (!['add', 'set-url', 'disable', 'enable'].includes(command)) throw new Error(HELP);
   const code = normalizeCode(rawCode);
-  if (!validCode(code)) throw new Error('A Company Code is 3 to 20 letters and digits, e.g. NCLEAN');
+  if (!validCode(code)) throw new Error('A Store Code is 3 to 20 letters and digits, e.g. NCLEAN');
   const known = Object.hasOwn(clients, code);
   if (command === 'add') {
     if (known) throw new Error(`${code} is already used by ${clients[code].name}`);

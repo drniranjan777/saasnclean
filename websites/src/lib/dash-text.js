@@ -2,7 +2,7 @@
 export const D = {
   en: {
     dashboard: 'Dashboard', tabs: { orders: 'Orders', pickups: 'Pickups', customers: 'Customers', partners: 'Delivery partners', stores: 'Stores', settings: 'Settings' }, logOut: 'Log out', retry: 'Try again', welcome: 'Welcome to NClean',
-    days: (n) => (n === 1 ? '1 day left' : `${n} days left`), inTrial: 'in your free trial', ended: 'Your free trial has ended. Your data is kept.', talk: 'Talk to us about plans', storeReady: 'Your store is ready. Company Code:',
+    days: (n) => (n === 1 ? '1 day left' : `${n} days left`), inTrial: 'in your free trial', ended: 'Your free trial has ended. Your data is kept.', talk: 'Talk to us about plans', storeReady: 'Your store is ready. Store Code:',
     setUp: 'Set up your store', done: (a, b) => `${a} of ${b} done`, isDone: 'done', tasks: ['Add your price list', 'Add a delivery partner', 'Share the customer app link', 'Create a test order'], copied: 'Link copied',
     orders: 'Orders', newOrder: 'New order', testOrder: 'Create test order', noOrders: 'No orders yet. Create a test order to see how it moves from pickup to delivery.', stages: ['New', 'Picked up', 'Washing', 'Ready', 'Delivered'], move: 'Move to the next stage',
     customer: 'Customer', mobile: 'Mobile number', address: 'Address', pickupTime: 'Pickup time', slots: ['Today, 6–8 pm', 'Tomorrow, 9–11 am'], garments: 'How many of each', needGarment: 'Add at least one garment.', saveOrder: 'Save order', cancel: 'Cancel',
@@ -14,7 +14,7 @@ export const D = {
   },
   ar: {
     dashboard: 'لوحة التحكم', tabs: { orders: 'الطلبات', pickups: 'الاستلام والتوصيل', customers: 'العملاء', partners: 'مندوبو التوصيل', stores: 'المتاجر', settings: 'الإعدادات' }, logOut: 'تسجيل الخروج', retry: 'حاول مرة أخرى', welcome: 'مرحبًا بك في NClean',
-    days: (n) => (n === 1 ? 'يوم واحد متبقٍ' : n === 2 ? 'يومان متبقيان' : `${n} أيام متبقية`), inTrial: 'في تجربتك المجانية', ended: 'انتهت تجربتك المجانية وبياناتك محفوظة.', talk: 'تحدث معنا عن الباقات', storeReady: 'متجرك جاهز. رمز الشركة:',
+    days: (n) => (n === 1 ? 'يوم واحد متبقٍ' : n === 2 ? 'يومان متبقيان' : `${n} أيام متبقية`), inTrial: 'في تجربتك المجانية', ended: 'انتهت تجربتك المجانية وبياناتك محفوظة.', talk: 'تحدث معنا عن الباقات', storeReady: 'متجرك جاهز. رمز المتجر:',
     setUp: 'جهّز متجرك', done: (a, b) => `اكتمل ${a} من ${b}`, isDone: 'اكتمل', tasks: ['أضف قائمة الأسعار', 'أضف مندوب توصيل', 'شارك رابط تطبيق العملاء', 'أنشئ طلبًا تجريبيًا'], copied: 'تم نسخ الرابط',
     orders: 'الطلبات', newOrder: 'طلب جديد', testOrder: 'إنشاء طلب تجريبي', noOrders: 'لا توجد طلبات بعد. أنشئ طلبًا تجريبيًا لترى رحلته من الاستلام إلى التوصيل.', stages: ['جديد', 'تم الاستلام', 'غسيل', 'جاهز', 'تم التوصيل'], move: 'انقله إلى المرحلة التالية',
     customer: 'العميل', mobile: 'رقم الهاتف', address: 'العنوان', pickupTime: 'وقت الاستلام', slots: ['اليوم، 6–8 مساءً', 'غدًا، 9–11 صباحًا'], garments: 'عدد القطع من كل نوع', needGarment: 'أضف قطعة واحدة على الأقل.', saveOrder: 'حفظ الطلب', cancel: 'إلغاء',

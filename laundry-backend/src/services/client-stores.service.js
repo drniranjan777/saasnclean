@@ -19,8 +19,8 @@ const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789'; // none that are mixed up whe
 const newPassword = () => Array.from({ length: 3 }, () => Array.from({ length: 4 }, () => LETTERS[crypto.randomInt(LETTERS.length)]).join('')).join('-');
 const codeOf = (value) => {
   const code = String(value || '').trim().toUpperCase();
-  if (!/^[A-Z0-9]{3,20}$/.test(code)) throw problem(422, 'The Company Code is 3 to 20 letters and digits, e.g. FRESHWASH');
-  if (/^(T[A-Z0-9]{8}|DEMO.*)$/.test(code)) throw problem(422, 'This Company Code is kept for demos and trials (DEMO…, or 9 letters starting with T). Add or remove a letter.');
+  if (!/^[A-Z0-9]{3,20}$/.test(code)) throw problem(422, 'The Store Code is 3 to 20 letters and digits, e.g. FRESHWASH');
+  if (/^(T[A-Z0-9]{8}|DEMO.*)$/.test(code)) throw problem(422, 'This Store Code is kept for demos and trials (DEMO…, or 9 letters starting with T). Add or remove a letter.');
   return code;
 };
 

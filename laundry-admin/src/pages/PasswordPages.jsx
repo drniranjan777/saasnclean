@@ -38,7 +38,7 @@ export function ForgotPasswordPage() {
 
   const send = async (e) => {
     e.preventDefault();
-    if (usesCompanyCode && !code.trim()) { toast.error('Enter your Company Code'); return; }
+    if (usesCompanyCode && !code.trim()) { toast.error('Enter your Store Code'); return; }
     if (!email.trim()) { toast.error('Enter your email'); return; }
     setBusy(true);
     try {
@@ -56,7 +56,7 @@ export function ForgotPasswordPage() {
       <Card title="Check your email">
         <p role="status" className="text-sm text-gray-600 text-center">If this email has an account at this store, a link to choose a new password is on its way. It works for 30 minutes.</p>
         <p dir="ltr" className="mt-3 text-center font-medium text-gray-900 break-all">{sentTo}</p>
-        <p className="mt-3 text-sm text-gray-600 text-center">Nothing there? Look in the spam folder, and check the email and the Company Code.</p>
+        <p className="mt-3 text-sm text-gray-600 text-center">Nothing there? Look in the spam folder, and check the email and the Store Code.</p>
         <Link to="/login" className={`${BUTTON} mt-6 block text-center`}>Back to login</Link>
         <button type="button" onClick={() => setSentTo('')} className="mt-4 mx-auto block text-sm text-primary hover:underline">Try another email</button>
       </Card>

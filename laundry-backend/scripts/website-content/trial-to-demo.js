@@ -1,6 +1,6 @@
 /**
  * The website once offered a free trial; now a laundry sees the demo after an email code. [the first text, what it is now]
- * AGAIN: the first words for the demo, when we still showed it on a call.
+ * AGAIN: the first words for the demo, when we still showed it on a call, and other words of ours that changed later.
  * scripts/setup-website.js puts these into the pages already in the database. A text changed in the Super Admin is not
  * in the first column any more, so it is never touched: the script lists what still speaks of a trial.
  */
@@ -42,9 +42,9 @@ const TEXTS = [
   ['ابدأ تجربة NClean الإمارات لمدة 7 أيام بدون بطاقة ائتمان. فقط أكّد بريدك الإلكتروني وافتح لوحة تحكم مغسلتك.', 'تجوّل مجانًا في متجر NClean الإمارات: الفوترة والطلبات الإلكترونية والمندوبون والتقارير.'],
   ['laundry software free trial, laundry app trial', 'laundry software demo, laundry app demo'], ['laundry software Dubai free trial, laundry app UAE trial', 'laundry software Dubai demo, laundry app UAE demo'], ['تجربة برنامج مغاسل, برنامج مغسلة مجاني', 'عرض برنامج مغاسل, برنامج إدارة مغسلة'],
   ['Start your 7-day free trial', 'See the demo'], ['No credit card needed.', 'Fill in your details and confirm your email. The demo opens at once, free.'], ['ابدأ تجربتك المجانية لمدة 7 أيام', 'شاهد العرض التوضيحي'], ['لا حاجة إلى بطاقة ائتمان.', 'أدخل بياناتك وأكّد بريدك الإلكتروني، ويُفتح العرض مباشرة ومجانًا.'],
-  ['Log in to your NClean trial, or open your store panel with your Company Code.', 'Log in to your NClean account, or open your store panel with your Company Code.'],
-  ['Log in to your NClean UAE trial, or open your store panel with your Company Code.', 'Log in to your NClean UAE account, or open your store panel with your Company Code.'],
-  ['سجّل الدخول إلى تجربة NClean، أو افتح لوحة متجرك برمز الشركة.', 'سجّل الدخول إلى حسابك في NClean، أو افتح لوحة متجرك برمز الشركة.'],
+  ['Log in to your NClean trial, or open your store panel with your Company Code.', 'Log in to your NClean account, or open your store panel with your Store Code.'],
+  ['Log in to your NClean UAE trial, or open your store panel with your Company Code.', 'Log in to your NClean UAE account, or open your store panel with your Store Code.'],
+  ['سجّل الدخول إلى تجربة NClean، أو افتح لوحة متجرك برمز الشركة.', 'سجّل الدخول إلى حسابك في NClean، أو افتح لوحة متجرك برمز المتجر.'],
   // Privacy policy and terms
   ['When you sign up: your name, laundry name, country, mobile number, email and password. When you use NClean: your stores, staff, price lists, orders, and the customer names, addresses and phone numbers that are entered for those orders.',
     'When you ask for the demo: your name, laundry name, country, city, mobile number, email, how many stores and orders you have, and when you want to start. When we open an account for you: also a password. When you use NClean: your stores, staff, price lists, orders, and the customer names, addresses and phone numbers that are entered for those orders.'],
@@ -64,6 +64,10 @@ const TEXTS = [
 ];
 
 const AGAIN = [
+  // The Company Code is called Store Code now
+  ['Log in to your NClean account, or open your store panel with your Company Code.', 'Log in to your NClean account, or open your store panel with your Store Code.'],
+  ['Log in to your NClean UAE account, or open your store panel with your Company Code.', 'Log in to your NClean UAE account, or open your store panel with your Store Code.'],
+  ['سجّل الدخول إلى حسابك في NClean، أو افتح لوحة متجرك برمز الشركة.', 'سجّل الدخول إلى حسابك في NClean، أو افتح لوحة متجرك برمز المتجر.'],
   ['Book a demo', 'See the demo'],
   ['Book a Global demo', 'See the Global demo'],
   ['Book a UAE demo', 'See the UAE demo'],

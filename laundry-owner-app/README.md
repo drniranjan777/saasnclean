@@ -14,9 +14,9 @@ flutter run --dart-define-from-file=env/dev.json      # Android emulator, backen
 On a real phone, copy `env/dev.json`, put in this computer's network address (`http://192.168.x.x:5002/api/v1`) and use
 that file. Phones only allow plain `http` in debug builds, so a live server needs `https`.
 
-## Company Codes
+## Store Codes
 
-With `DIRECTORY_URL` set (the address of `laundry-directory`), one app serves every client: people type their Company Code
+With `DIRECTORY_URL` set (the address of `laundry-directory`), one app serves every client: people type their Store Code
 at sign-in and the app talks to that client's own server. Without it, the app serves the one server in `API_BASE_URL`.
 To try it: `{ "DIRECTORY_URL": "http://10.0.2.2:5050" }` on the emulator.
 
@@ -25,7 +25,7 @@ To try it: `{ "DIRECTORY_URL": "http://10.0.2.2:5050" }` on the emulator.
 ```
 flutter analyze
 flutter test
-flutter test --dart-define=DIRECTORY_URL=http://directory.test test/company_test.dart    # Company Codes on
+flutter test --dart-define=DIRECTORY_URL=http://directory.test test/company_test.dart    # Store Codes on
 ```
 
 `test/bill_cases.json` holds bills worked out by the dashboard's own `billMath.js`: the counter must give the same totals.
@@ -33,7 +33,7 @@ flutter test --dart-define=DIRECTORY_URL=http://directory.test test/company_test
 ## Release
 
 1. `env/prod.json` holds the company directory, `https://stores.ncleanpos.com`: one app for every client.
-   (`env/nclean-only.json` builds an app for NClean's server alone, without Company Codes.)
+   (`env/nclean-only.json` builds an app for NClean's server alone, without Store Codes.)
 2. Signing: put this app's own key in `android/key.properties` (`storePassword`, `keyPassword`, `keyAlias`, `storeFile`).
    Without that file the build uses the debug key, which Google Play refuses. Back both files up; they stay out of git.
 3. `flutter build appbundle --dart-define-from-file=env/prod.json`

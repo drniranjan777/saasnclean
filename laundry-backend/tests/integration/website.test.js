@@ -179,6 +179,14 @@ describe('From the free trial to a demo', () => {
       const later = await website.readSettings(); later.global.trialLabel = 'Book a demo'; await website.saveSettings(later);
       expect((await website.trialToDemo()).changed).toEqual(['menus and settings']);
       expect((await website.readSettings()).global.trialLabel).toBe('See the demo');
+      // The Company Code became the Store Code; the login pages say so in all three languages
+      const { toDemo } = require('../../scripts/website-content/trial-to-demo');
+      const { PAGES } = require('../../scripts/website-content/pages');
+      const now = PAGES.filter((p) => /\/login$/.test(p.path)).map((p) => p.doc.seo.description);
+      expect(now).toHaveLength(3);
+      const before = now.map((text) => text.replace('Store Code', 'Company Code').replace('رمز المتجر', 'رمز الشركة'));
+      before.forEach((text, i) => expect(text).not.toBe(now[i]));
+      expect(toDemo(before)).toEqual(now);
       expect(await website.addMissing()).toEqual([]); // nothing twice
     } finally {
       await WebsitePage.destroy({ where: {} }); await WebsiteSettings.destroy({ where: {} });
@@ -298,7 +306,7 @@ describe('Demo requests', () => {
       expect(JSON.stringify(sent())).not.toContain(made.body.data.password); expect(await bcrypt.compare(made.body.data.password, sent().owner.passwordHash)).toBe(true); expect(sent().boss.passwordHash).toMatch(/^\$2/);
       expect((await list({ status: 'won' })).demos.map((x) => x.id)).toEqual([d.id]);
 
-      answer(409, { message: 'The Company Code FRESHWASH is already used' });
+      answer(409, { message: 'The Store Code FRESHWASH is already used' });
       const taken = await boss('post', '/stores', form1); expect(taken.status).toBe(409); expect(taken.body.message).toMatch(/already used/);
       answer(403, { message: 'x' }); expect((await boss('post', '/stores', form1)).status).toBe(503); // a 401 or 403 would sign the Super Admin out
       answer(200, { data: { email: 'owner@fresh.test' } });
@@ -514,7 +522,7 @@ describe('Trial accounts', () => {
     } finally { delete process.env.TRIAL_STORE; }
   });
 
-  test('the Super Admin sees sign-ups, gives the Company Code, adds days and switches one off', async () => {
+  test('the Super Admin sees sign-ups, gives the Store Code, adds days and switches one off', async () => {
     const cookie = await signUp('f');
     const me = () => request(app).get(`${API}/me`).set('Cookie', cookie);
     await request(app).post(`${API}/me/plan`).set('Cookie', cookie).send({ period: 'yearly' });

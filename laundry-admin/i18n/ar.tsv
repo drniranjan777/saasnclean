@@ -8,7 +8,7 @@ You were signed out because your store was switched off. Please contact the owne
 Your session ended. Please sign in again.	انتهت جلستك. يُرجى تسجيل الدخول مرة أخرى.
 # api/company.js
 bad answer	استجابة غير صالحة
-Can't check the Company Code right now. Check your internet connection and try again.	يتعذّر التحقق من رمز الشركة الآن. يُرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى.
+Can't check the Store Code right now. Check your internet connection and try again.	يتعذّر التحقق من رمز المتجر الآن. يُرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى.
 # components/BillPickupDialog.jsx
 A custom line needs a name, a price and a quantity	يحتاج السطر المخصص إلى اسم وسعر وكمية
 Add the counted items first	يُرجى إضافة الأصناف المعدودة أولًا
@@ -127,7 +127,7 @@ Wash & fold	غسيل وطي
 Ironing	كي
 Dry clean	تنظيف جاف
 # components/CompanyCodeField.jsx
-Company Code	رمز الشركة
+Store Code	رمز المتجر
 e.g. NCLEAN	مثال: NCLEAN
 # components/IntegrationCard.jsx
 Razorpay payments	مدفوعات Razorpay
@@ -970,7 +970,7 @@ Own capacity	سعة خاصة
 Use the slot's default capacity	استخدام السعة الافتراضية للفترة
 Pickups per day in {0} at {1}	عمليات الاستلام يوميًا في {0} بمتجر {1}
 # pages/LoginPage.jsx
-Enter your Company Code	أدخل رمز الشركة
+Enter your Store Code	أدخل رمز المتجر
 Log in with your email and password	سجّل الدخول ببريدك الإلكتروني وكلمة المرور
 Opening your store…	جارٍ فتح متجرك…
 Enter email and password	أدخل البريد الإلكتروني وكلمة المرور
@@ -3489,7 +3489,7 @@ Only an accepted order can go out for pickup	يمكن الخروج لاستلا�
 Assign a pickup boy first	عيّن مندوب الاستلام أولًا
 Log in there	سجّل الدخول من هناك
 Signed up for a free trial on our website?	هل سجّلت للتجربة المجانية على موقعنا؟
-Your Company Code is in the message we sent you with your login details.	ستجد رمز الشركة في الرسالة التي أرسلنا فيها بيانات تسجيل الدخول.
+Your Store Code is in the message we sent you with your login details.	ستجد رمز المتجر في الرسالة التي أرسلنا فيها بيانات تسجيل الدخول.
 # pages/LocationsPage.jsx, stores allowed
 {0} of {1} stores in your plan are open.	المتاجر المفتوحة ضمن خطتك: {0} من {1}.
 Contact NClean to add more.	تواصل مع NClean لإضافة المزيد.
@@ -3616,7 +3616,7 @@ Enter your email	أدخل بريدك الإلكتروني
 The link could not be sent. Please try again.	تعذّر إرسال الرابط. يُرجى المحاولة مرة أخرى.
 Check your email	تحقّق من بريدك الإلكتروني
 If this email has an account at this store, a link to choose a new password is on its way. It works for 30 minutes.	إذا كان لهذا البريد حساب في هذا المتجر، فسيصلك رابط لاختيار كلمة مرور جديدة. يعمل الرابط لمدة 30 دقيقة.
-Nothing there? Look in the spam folder, and check the email and the Company Code.	لم يصلك شيء؟ ابحث في مجلد الرسائل غير المرغوب فيها، وتحقّق من البريد الإلكتروني ورمز الشركة.
+Nothing there? Look in the spam folder, and check the email and the Store Code.	لم يصلك شيء؟ ابحث في مجلد الرسائل غير المرغوب فيها، وتحقّق من البريد الإلكتروني ورمز المتجر.
 Back to login	العودة إلى تسجيل الدخول
 Try another email	جرّب بريدًا آخر
 Forgot your password?	هل نسيت كلمة مرورك؟

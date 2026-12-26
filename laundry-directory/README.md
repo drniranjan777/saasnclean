@@ -1,7 +1,7 @@
 # Company directory
 
 One admin panel and one owner app serve every client. Each client has a server and database of its own; this small
-service turns the **Company Code** typed at sign-in into that client's server address. It stores no customer data and no
+service turns the **Store Code** typed at sign-in into that client's server address. It stores no customer data and no
 passwords. It needs Node 18 or newer and nothing else.
 
 ```

@@ -91,9 +91,9 @@ const passOn = async (orderId, gatewayPaymentId) => {
   try {
     const { notes } = await paymentService.fetchOrder(orderId, await credentials());
     if (notes?.purpose !== 'store_plan' || !/^[A-Z0-9]{3,20}$/.test(String(notes.store))) return false; // the account may serve something else too
-    const panel = new URL(await require('./website-account.service').panelLogin()).origin; // the Company Codes are at /clients there
+    const panel = new URL(await require('./website-account.service').panelLogin()).origin; // the Store Codes are at /clients there
     const { data } = await (await fetch(`${panel}/clients/${notes.store}`, { signal: AbortSignal.timeout(8000) })).json();
-    if (!data?.apiUrl) throw new Error(`${notes.store} is not in the Company Codes, or is switched off`);
+    if (!data?.apiUrl) throw new Error(`${notes.store} is not in the Store Codes, or is switched off`);
     const res = await fetch(`${data.apiUrl}/payments/platform/webhook`, {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(30000), headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ event: 'order.paid', payload: { payment: { entity: { id: gatewayPaymentId, order_id: orderId } } } }),

@@ -1,5 +1,5 @@
 /**
- * Fills a new demo store (laundry-trials, Company Code DEMO) with staff, customers and the orders of the last weeks, up
+ * Fills a new demo store (laundry-trials, Store Code DEMO) with staff, customers and the orders of the last weeks, up
  * to this minute: every tab of the Orders page and every report has something to show. Only ever run on the demo store's
  * new database, after trial-store.js.
  *

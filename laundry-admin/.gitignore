@@ -8,5 +8,5 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Holds only the public address of the Company Code service
+# Holds only the public address of the Store Code service
 !.env.production

@@ -115,15 +115,15 @@ const createStores = (config) => {
    * Goes on after the answer: ask for the list until its state is no longer 'making'. A try that failed can be made again.
    */
   const create = async (code, { laundry, country, region, owner, boss, phone, email, allowed }) => {
-    if (!CLIENT.test(code)) throw problem(422, 'Choose another Company Code: 3 to 20 letters and digits, not starting with DEMO, and not T with 8 more');
-    const free = () => { if (working.has(code) || read(code)?.ready) throw problem(409, `The Company Code ${code} is already used`); };
+    if (!CLIENT.test(code)) throw problem(422, 'Choose another Store Code: 3 to 20 letters and digits, not starting with DEMO, and not T with 8 more');
+    const free = () => { if (working.has(code) || read(code)?.ready) throw problem(409, `The Store Code ${code} is already used`); };
     free();
-    // The list of the Company Code service comes first at sign-in, so a code in it would lead to that store
+    // The list of the Store Code service comes first at sign-in, so a code in it would lead to that store
     const known = await fetch(`${config.directoryUrl}/clients/${code}`, { signal: AbortSignal.timeout(8000) }).then((r) => r.status, () => 0);
-    if (known === 200 || known === 403) throw problem(409, `The Company Code ${code} is already used`);
-    if (known !== 404) throw problem(503, 'The Company Codes could not be checked. Please try again in a minute.');
+    if (known === 200 || known === 403) throw problem(409, `The Store Code ${code} is already used`);
+    if (known !== 404) throw problem(503, 'The Store Codes could not be checked. Please try again in a minute.');
     // A database without our note about it may hold someone's data: never touched
-    if (!read(code) && (await query('postgres', 'SELECT 1 FROM pg_database WHERE datname = $1', [dbOf(code)])).rowCount) throw problem(409, `There is already a database for ${code}. Choose another Company Code.`);
+    if (!read(code) && (await query('postgres', 'SELECT 1 FROM pg_database WHERE datname = $1', [dbOf(code)])).rowCount) throw problem(409, `There is already a database for ${code}. Choose another Store Code.`);
     free();
     const hex = (n) => crypto.randomBytes(n).toString('hex');
     const store = {

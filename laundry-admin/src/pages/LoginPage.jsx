@@ -68,7 +68,7 @@ export default function LoginPage() {
   const handleLogin = async (e) => {
     e.preventDefault();
     if (usesCompanyCode && !code.trim()) {
-      toast.error('Enter your Company Code');
+      toast.error('Enter your Store Code');
       return;
     }
     if (!email || !password) {
@@ -150,7 +150,7 @@ export default function LoginPage() {
           </button>
           <Link to={`/forgot-password${code.trim() ? `?code=${encodeURIComponent(code.trim())}` : ''}`} reloadDocument className="mt-4 block text-center text-sm font-medium text-primary hover:underline">Forgot password?</Link>
         </form>
-        {usesCompanyCode && <p className="mt-5 text-center text-xs text-gray-500">Your Company Code is in the message we sent you with your login details.</p>}
+        {usesCompanyCode && <p className="mt-5 text-center text-xs text-gray-500">Your Store Code is in the message we sent you with your login details.</p>}
         {usesCompanyCode && websiteAccounts() && <p className="mt-2 text-center text-xs text-gray-500">Signed up for a free trial on our website? <a href={websiteAccounts()} className="text-primary underline">Log in there</a></p>}
         {isArabic && <button type="button" lang="en" onClick={() => setLanguage('en')} className="mt-5 mx-auto block text-sm text-primary hover:underline">{/* i18n-ignore */ 'English'}</button>}
       </div>

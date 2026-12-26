@@ -2,7 +2,7 @@ import axios from 'axios';
 import { country, isArabic } from '../i18n';
 
 /**
- * Company Code: one panel for every client, each with a server of its own. At sign-in the code is looked up in the
+ * Store Code: one panel for every client, each with a server of its own. At sign-in the code is looked up in the
  * company directory (laundry-directory), and from then on this browser talks to that client's server.
  *
  * Built without VITE_DIRECTORY_URL the panel works for a single client as before: no code, and the API is the
@@ -55,7 +55,7 @@ export const findCompany = async (code) => {
     if (!c?.apiUrl) throw new Error('bad answer');
     return { code: c.code, name: c.name, apiUrl: c.apiUrl };
   } catch (err) {
-    throw { message: err.response?.data?.message || "Can't check the Company Code right now. Check your internet connection and try again." };
+    throw { message: err.response?.data?.message || "Can't check the Store Code right now. Check your internet connection and try again." };
   }
 };
 
@@ -69,7 +69,7 @@ export const mediaUrl = (path) => {
 const TOKENS = { [STORE_COMPANY]: ['admin_token', 'admin_user'], [SUPER_COMPANY]: ['superadmin_token', 'superadmin_user'] };
 
 /**
- * Run once when the panel opens. A sign-in from before Company Codes has no server to go to: sign in again.
+ * Run once when the panel opens. A sign-in from before Store Codes has no server to go to: sign in again.
  *
  * Another tab signed in to a different company: this one still shows the old company's data, and would send its next
  * change to the new company's server. Reload it before that can happen.

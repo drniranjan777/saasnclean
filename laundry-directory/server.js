@@ -69,7 +69,7 @@ const server = http.createServer(async (req, res) => {
   if (trial?.making) return fail(res, 503, 'This store is being made ready. Please try again in a minute.');
   if (client?.active === false || trial?.off) return fail(res, 403, 'This company\'s account is switched off. Please contact support.');
   if (trial) return send(res, 200, { success: true, data: { code, name: trial.name, apiUrl: trial.apiUrl } });
-  if (!client) return fail(res, 404, 'Company Code not found. Please check it and try again.');
+  if (!client) return fail(res, 404, 'Store Code not found. Please check it and try again.');
   return send(res, 200, { success: true, data: { code, name: client.name, apiUrl: client.apiUrl } });
 });
 

@@ -10,7 +10,7 @@ const { COUNTRIES } = require('../config/countries');
  *
  * In a store (NCLEAN_SMS_CODE and NCLEAN_SMS_TOKEN, given by laundry-trials or scripts/store-sms-token.js): `central`,
  * `send`, `check`. On our server: `deliver`, `verify`, `usage`. A store's token is made from our TRIALS_TOKEN and its
- * Company Code: it works for that store alone, and opens only this and the store's subscription payments (store-pay.service.js).
+ * Store Code: it works for that store alone, and opens only this and the store's subscription payments (store-pay.service.js).
  */
 const UNAVAILABLE = 'OTP service is not available right now. Please try again later.';
 const problem = (statusCode, message, more) => Object.assign(new Error(message), { statusCode, ...more });
@@ -19,13 +19,13 @@ const problem = (statusCode, message, more) => Object.assign(new Error(message),
 
 const central = () => !!(process.env.NCLEAN_SMS_CODE && process.env.NCLEAN_SMS_TOKEN);
 
-let found = ''; // our server's address, from the Company Codes
+let found = ''; // our server's address, from the Store Codes
 const address = async () => {
   if (process.env.NCLEAN_SMS_URL) return process.env.NCLEAN_SMS_URL.replace(/\/+$/, '');
   if (!found) {
     const res = await fetch(`${process.env.NCLEAN_DIRECTORY_URL}/clients/NCLEAN`, { signal: AbortSignal.timeout(4000) });
     found = (await res.json()).data?.apiUrl || '';
-    if (!found) throw new Error('NCLEAN is not in the Company Codes');
+    if (!found) throw new Error('NCLEAN is not in the Store Codes');
   }
   return found;
 };

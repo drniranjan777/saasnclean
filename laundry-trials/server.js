@@ -4,7 +4,7 @@ const { createStores, CODE, CLIENT, lookOnly } = require('./stores');
 
 /**
  *   /open, /state, /demo, /stores   only our website's backend, with the token
- *   /clients/<CODE>          the Company Code service asks here for a store's address
+ *   /clients/<CODE>          the Store Code service asks here for a store's address
  *   /trials/<CODE>/…         a trial or demo store
  *   /store/<CODE>/…          a client's store; nginx lets the internet reach only these two
  */
@@ -37,7 +37,7 @@ const createServer = (config, stores = createStores(config)) => {
     const [at] = req.url.split('?'); let m;
     if (at === '/health') return json(res, 200, { status: 'OK', awake: stores.running.size, stores: stores.list().length });
     if ((m = /^\/(trials|store)\/([A-Z0-9]+)(\/(?:api\/v1|uploads)\/.*)$/.exec(req.url)) && (m[1] === 'store' ? CLIENT : CODE).test(m[2])) return toStore(req, res, m[2], m[3]);
-    if (req.method === 'GET' && (m = /^\/clients\/([A-Z0-9]+)$/.exec(at))) { const found = stores.lookup(m[1]); return found ? json(res, 200, { success: true, data: found }) : json(res, 404, { success: false, message: 'Company Code not found. Please check it and try again.' }); }
+    if (req.method === 'GET' && (m = /^\/clients\/([A-Z0-9]+)$/.exec(at))) { const found = stores.lookup(m[1]); return found ? json(res, 200, { success: true, data: found }) : json(res, 404, { success: false, message: 'Store Code not found. Please check it and try again.' }); }
     if (req.method === 'POST' && ['/open', '/state', '/demo', '/stores'].includes(at)) {
       if (!same(req.headers.authorization, `Bearer ${config.token}`)) return json(res, 401, { success: false, message: 'Not allowed' });
       const { code, ...body } = await bodyOf(req);

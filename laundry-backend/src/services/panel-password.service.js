@@ -47,7 +47,7 @@ const ready = async () => {
   if (storeSms.central()) {
     try { const res = await storeSms.post('/store-mail/ready', {}, 6000); return res.ok && (await res.json()).data?.ready === true; } catch (e) { logger.error(`NClean email: ${e.message}`); return false; }
   }
-  return (mail.configured() && website.enabled()) || env.NODE_ENV !== 'production'; // the link's Company Code is ours
+  return (mail.configured() && website.enabled()) || env.NODE_ENV !== 'production'; // the link's Store Code is ours
 };
 const deliverTo = async (user, language) => {
   const message = { to: user.email, pass: passFor(user), store: process.env.APP_NAME || '', language };
