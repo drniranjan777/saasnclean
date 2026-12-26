@@ -73,7 +73,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         if (list.isEmpty) return const [HomeOffers(), SizedBox(height: 24), WalletMemberStrip()];
                         final category = list.firstWhere((c) => c.id == _categoryId, orElse: () => list.first);
                         final subs = category.subCategories;
-                        final sub = subs.where((s) => s.id == _subCategoryId).firstOrNull ?? subs.firstOrNull;
+                        final sub = subs.where((s) => s.id == _subCategoryId).firstOrNull; // none: all of the category, also items without one
                         return [
                           ServiceGrid(categories: list),
                           const HomeOffers(),
@@ -87,7 +87,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               _categoryId = c.id;
                               _subCategoryId = null;
                             }),
-                            onSubCategory: (s) => setState(() => _subCategoryId = s.id),
+                            onSubCategory: (s) => setState(() => _subCategoryId = s?.id),
                           ),
                         ];
                       },

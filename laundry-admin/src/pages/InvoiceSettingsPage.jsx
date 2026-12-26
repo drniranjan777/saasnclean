@@ -1,4 +1,3 @@
-import { isArabic } from '../i18n';
 import { ltr, tServer } from '../i18n';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -127,7 +126,7 @@ export default function InvoiceSettingsPage() {
     if (!form) return undefined;
     const t = setTimeout(async () => {
       try {
-        const res = await api.post('/admin/invoice-settings/preview', { kind: previewKind, settings: form, locationId: locationParam, ...(isArabic && { lang: 'ar' }) });
+        const res = await api.post('/admin/invoice-settings/preview', { kind: previewKind, settings: form, locationId: locationParam });
         setPreviewHtml(res.data.html);
       } catch { /* the form shows errors on save */ }
     }, 450);
@@ -235,6 +234,7 @@ export default function InvoiceSettingsPage() {
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <Field path="invoiceTitle" title="Title" />
               <Select path="paperSize" title="Paper" options={PAPER_SIZES} />
+              {val('language') && <Select path="language" title="Invoice language" options={[{ value: 'ar', label: 'Arabic' }, { value: 'en', label: 'English' }]} />}
               <Select path="template" title="Template (A4 / A5)" options={[{ value: 'standard', label: 'Standard' }, { value: 'compact', label: 'Compact' }]} />
               <Select path="dateFormat" title="Date format" options={['DD MMM YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD'].map(v => ({ value: v, label: v }))} />
               <Select path="financialYearStartMonth" title="Financial year starts" options={MONTHS.map((m, i) => ({ value: i + 1, label: m }))} />

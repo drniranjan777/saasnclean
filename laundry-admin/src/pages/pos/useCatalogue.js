@@ -229,7 +229,7 @@ export function useCatalogue(storeId) {
     try {
       created = (await api.post('/admin/categories', { name: label, slug: slugOf(label), icon: icon || null, imageUrl: imageUrl || null })).data;
     } catch (err) {
-      if (/slug already exists/i.test(err?.message || '')) throw new Error('A category with this name already exists. It may be switched off: see Categories in the More menu.');
+      if (/already a category|slug already exists/i.test(err?.message || '')) throw new Error('A category with this name already exists. It may be switched off: see Categories in the More menu.');
       throw new Error(err?.message || 'The category could not be added. Try again.');
     }
     const category = { ...created, subCategories: created.subCategories || [] };

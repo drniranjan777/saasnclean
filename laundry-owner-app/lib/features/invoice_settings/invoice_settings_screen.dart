@@ -238,6 +238,7 @@ class _InvoiceSettingsScreenState extends ConsumerState<InvoiceSettingsScreen> {
         ..._gaps([
           _text('invoiceTitle', 'Title', max: 60),
           _choice('paperSize', 'Paper', const {'a4': 'A4', 'a5': 'A5', '80mm': 'Thermal 80 mm', '58mm': 'Thermal 58 mm'}),
+          if (_form?['language'] != null) _choice('language', 'Invoice language', const {'ar': 'Arabic', 'en': 'English'}),
           _choice('template', 'Template (A4 / A5)', const {'standard': 'Standard', 'compact': 'Compact'}),
           _choice('dateFormat', 'Date format', const {'DD MMM YYYY': '24 Dec 2026', 'DD/MM/YYYY': '24/12/2026', 'YYYY-MM-DD': '2026-12-24'}),
           _choice('financialYearStartMonth', 'Financial year starts in', {for (var i = 0; i < 12; i++) i + 1: _months[i]}),

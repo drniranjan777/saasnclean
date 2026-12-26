@@ -154,9 +154,23 @@ describe('The bill', () => {
       expect(arabic).toContain('dir="rtl"');
       expect(arabic).toContain('فاتورة ضريبية');
       expect(arabic).toContain('ضريبة القيمة المضافة 5%');
+      if (size === 'a4') expect(arabic).toMatch(/مكان التوريد<\/span> دبي</);
       expect(arabic).toContain('رقم التسجيل الضريبي (TRN)');
       expect(arabic).not.toMatch(/GST|₹|undefined|>(Subtotal|Grand total|Qty|Invoice)</);
     }
+  });
+  test('it opens in Arabic by itself, and in English when the owner chooses that', async () => {
+    const booking = await Booking.findOne({ where: { locationId: store.id } });
+    const plain = (await call('get', `/admin/bookings/${booking.id}/invoice`, owner)).body.data; // as the owner app and a customer ask for it
+    expect(new URL(plain.url).searchParams.get('lang')).toBeNull();
+    for (const size of ['a4', 'a5', '80mm', '58mm']) expect((await open(plain.url, { size })).text).toContain('dir="rtl"');
+    const before = (await call('get', '/admin/invoice-settings', owner)).body.data.global || {};
+    expect((await call('put', '/admin/invoice-settings', owner, { settings: { ...before, language: 'en' } })).status).toBe(200);
+    try {
+      expect((await open(plain.url, { size: 'a4' })).text).not.toContain('dir="rtl"');
+      expect((await open(plain.url, { size: 'a4', lang: 'ar' })).text).toContain('dir="rtl"');
+    } finally { await call('put', '/admin/invoice-settings', owner, { settings: { ...before, language: 'ar' } }); }
+    expect((await open(plain.url, { size: 'a4' })).text).toContain('dir="rtl"');
   });
   test('the reports show VAT in one column', async () => {
     const { body } = await call('get', `/admin/reports/gst?from=${DAY}&to=${DAY}&locationId=${store.id}`, owner);
@@ -173,7 +187,7 @@ describe('The bill', () => {
     expect((await call('put', `/admin/locations/${store.id}`, owner, { gstin: '100-2345-6789-0003' })).body.data.gstin).toBe(TRN);
   });
   test('the sample invoice is one of the UAE', async () => {
-    const { html } = (await call('post', '/admin/invoice-settings/preview', owner, { settings: {} })).body.data;
+    const { html } = (await call('post', '/admin/invoice-settings/preview', owner, { settings: { language: 'en' } })).body.data;
     expect(html).toContain('VAT 5%');
     expect(html).not.toMatch(/GST|Bengaluru|UPI/);
   });

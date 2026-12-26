@@ -154,7 +154,7 @@ void main() {
     expect(find.text('Schedule a pickup'), findsNothing);
     expect(find.text('Fresh clothes, better care'), findsOneWidget);
     await _scrollTo(tester, find.text('Man'));
-    expect(asked, ['w']); // the first sub-category is chosen
+    expect(asked, [null]); // all of the category, also items without a sub-category
     await tester.tap(find.text('Man'));
     await tester.pumpAndSettle();
     expect(asked.last, 'm');

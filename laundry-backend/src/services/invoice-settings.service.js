@@ -1,5 +1,5 @@
 const { InvoiceSettings } = require('../models/billing.model');
-const { TAX } = require('../config/store-country');
+const { TAX, ARABIC } = require('../config/store-country');
 const { cleanTaxId } = require('../utils/tax');
 
 // Each client runs its own copy of this server: its name comes from the .env until the owner sets one
@@ -25,6 +25,7 @@ const DEFAULTS = Object.freeze({
   dateFormat: 'DD MMM YYYY', // DD MMM YYYY | DD/MM/YYYY | YYYY-MM-DD
   financialYearStartMonth: TAX.split ? 4 : 1, // April (Indian financial year); January with VAT
   template: 'standard', // standard | compact
+  ...(ARABIC && { language: 'ar' }), // ar | en: only in an Arabic-speaking country, where invoices open in Arabic unless the owner chooses English
   paperSize: 'a4', // a4 | a5 | 80mm | 58mm
   copies: 1,
   fontSize: 12,
@@ -112,6 +113,7 @@ const sanitize = (input = {}) => {
     dateFormat: ['DD MMM YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD'].includes(input.dateFormat) ? input.dateFormat : undefined,
     financialYearStartMonth: int(input.financialYearStartMonth, 1, 12),
     template: ['standard', 'compact'].includes(input.template) ? input.template : undefined,
+    language: ARABIC && ['ar', 'en'].includes(input.language) ? input.language : undefined,
     paperSize: PAPER_SIZES.includes(input.paperSize) ? input.paperSize : undefined,
     copies: int(input.copies, 1, 5),
     fontSize: int(input.fontSize, 8, 18),

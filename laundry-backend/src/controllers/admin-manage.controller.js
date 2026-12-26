@@ -7,19 +7,31 @@ const { Location } = require('../models/location.model');
 const { Content, FAQ } = require('../models/content.model');
 const { sendSuccess, sendError } = require('../utils/response');
 const Address = require('../models/address.model');
+const { sequelize } = require('../config/db');
 const { Op, fn, col, where: sqlWhere } = require('sequelize');
 const { REGIONS, PLACE, areaProblem } = require('../utils/place');
 const icons = require('../services/icon.service');
 
 // ========== CATEGORIES ==========
 
+const slugOf = (name) => String(name ?? '').trim().toLowerCase().replace(/\s+/g, '-');
+
+/** Deletes a category or an item. One that is in an order can't go: it is hidden everywhere instead, and the order keeps it. */
+const remove = async (row, hide) => {
+  try { await row.destroy(); } catch (error) {
+    if (error.name !== 'SequelizeForeignKeyConstraintError') throw error;
+    await sequelize.transaction(hide);
+  }
+};
+
 const createCategory = async (req, res, next) => {
   try {
-    const { name, slug, icon, imageUrl } = req.body;
-    if (!name || !slug) return sendError(res, 422, 'Name and slug are required');
+    const { name, icon, imageUrl } = req.body;
+    const slug = req.body.slug || slugOf(name);
+    if (!name || !slug) return sendError(res, 422, 'Enter a name');
 
     const exists = await Category.findOne({ where: { slug } });
-    if (exists) return sendError(res, 409, 'Category with this slug already exists');
+    if (exists) return sendError(res, 409, 'There is already a category with this name');
 
     const category = await Category.create({ name, slug, icon, imageUrl: icons.pictureValue(imageUrl) });
     return sendSuccess(res, 201, 'Category created', category);
@@ -46,7 +58,12 @@ const deleteCategory = async (req, res, next) => {
     const category = await Category.findByPk(req.params.id);
     if (!category) return sendError(res, 404, 'Category not found');
 
-    await category.destroy();
+    await remove(category, async (transaction) => {
+      const where = { categoryId: category.id };
+      await Item.update({ isActive: false }, { where, transaction });
+      await SubCategory.update({ isActive: false }, { where, transaction });
+      await category.update({ isActive: false, slug: `${category.slug.slice(0, 200)}-${category.id}` }, { transaction }); // its name can be used again
+    });
     return sendSuccess(res, 200, 'Category deleted');
   } catch (error) {
     next(error);
@@ -57,8 +74,9 @@ const deleteCategory = async (req, res, next) => {
 
 const createSubCategory = async (req, res, next) => {
   try {
-    const { categoryId, name, slug, color } = req.body;
-    if (!categoryId || !name || !slug) return sendError(res, 422, 'Category, name, and slug are required');
+    const { categoryId, name, color } = req.body;
+    const slug = req.body.slug || slugOf(name);
+    if (!categoryId || !name || !slug) return sendError(res, 422, 'Enter a name');
 
     const category = await Category.findByPk(categoryId);
     if (!category) return sendError(res, 404, 'Category not found');
@@ -88,7 +106,10 @@ const deleteSubCategory = async (req, res, next) => {
     const subCat = await SubCategory.findByPk(req.params.id);
     if (!subCat) return sendError(res, 404, 'Sub-category not found');
 
-    await subCat.destroy();
+    await sequelize.transaction(async (transaction) => {
+      await Item.update({ subCategoryId: null }, { where: { subCategoryId: subCat.id }, transaction }); // its items stay in the category
+      await subCat.destroy({ transaction });
+    });
     return sendSuccess(res, 200, 'Sub-category deleted');
   } catch (error) {
     next(error);
@@ -163,7 +184,7 @@ const deleteItem = async (req, res, next) => {
     const item = await Item.findByPk(req.params.id);
     if (!item) return sendError(res, 404, 'Item not found');
 
-    await item.destroy();
+    await remove(item, (transaction) => item.update({ isActive: false }, { transaction }));
     return sendSuccess(res, 200, 'Item deleted');
   } catch (error) {
     next(error);

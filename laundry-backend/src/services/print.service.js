@@ -159,9 +159,9 @@ const summaryRows = (inv, show, t) => {
   return rows;
 };
 
-const lineDesc = (l, show) => {
+const lineDesc = (l, show, t) => {
   const bits = [esc(l.name)];
-  if (show.serviceType && l.service) bits.push(`<span class="muted"> · ${esc(l.service)}</span>`);
+  if (show.serviceType && l.service) bits.push(`<span class="muted"> · ${esc(t(l.service))}</span>`);
   let out = bits.join('');
   if (show.garmentDetails && l.description) out += `<div class="muted small">${esc(l.description)}</div>`;
   if (show.garmentDetails && l.tags?.length && l.tags.length <= 6) out += `<div class="muted small mono">${l.tags.map(esc).join(', ')}</div>`;
@@ -216,7 +216,7 @@ const pageInvoice = (inv, t) => {
     <td>
       ${show.pickupDate && m.pickupDate ? `<div><span class="label">${t('Pickup date')}</span> ${date(m.pickupDate)}</div>` : ''}
       ${show.deliveryDate && m.deliveryDate ? `<div><span class="label">${t('Expected delivery')}</span> ${date(m.deliveryDate)}</div>` : ''}
-      ${m.placeOfSupply ? `<div><span class="label">${t('Place of supply')}</span> ${esc(m.placeOfSupply)}</div>` : ''}
+      ${m.placeOfSupply ? `<div><span class="label">${t('Place of supply')}</span> ${esc(t(m.placeOfSupply))}</div>` : ''}
       ${s.hsnCode && Number(inv.taxTotal) > 0 ? `<div><span class="label">${t('SAC')}</span> ${esc(s.hsnCode)}</div>` : ''}
     </td>
   </tr></table>
@@ -224,7 +224,7 @@ const pageInvoice = (inv, t) => {
   <table class="items">
     <thead><tr><th style="width:8mm">#</th><th>${t('Description')}</th><th class="right" style="width:12mm">${t('Qty')}</th><th class="right" style="width:22mm">${t('Rate')}</th>${show.discount ? `<th class="right" style="width:20mm">${t('Disc.')}</th>` : ''}<th class="right" style="width:26mm">${t('Amount')}</th></tr></thead>
     <tbody>
-      ${lines.map(l => `<tr><td>${l.sn}</td><td>${lineDesc(l, show)}</td><td class="right">${l.quantity}</td><td class="right">${money(l.unitPrice)}</td>${show.discount ? `<td class="right">${Number(l.discount) > 0 ? money(l.discount) : '—'}</td>` : ''}<td class="right">${money(l.lineTotal)}</td></tr>`).join('')}
+      ${lines.map(l => `<tr><td>${l.sn}</td><td>${lineDesc(l, show, t)}</td><td class="right">${l.quantity}</td><td class="right">${money(l.unitPrice)}</td>${show.discount ? `<td class="right">${Number(l.discount) > 0 ? money(l.discount) : '—'}</td>` : ''}<td class="right">${money(l.lineTotal)}</td></tr>`).join('')}
     </tbody>
   </table>
 
@@ -288,7 +288,7 @@ const receiptInvoice = (inv, t) => {
   <div class="rule"></div>
   <table class="small lines">
     <tr class="b"><td>${t('Item')}</td><td class="right">${t('Qty')}</td><td class="right">${t('Amt')}</td></tr>
-    ${(inv.lines || []).map(l => `<tr><td>${esc(l.name)}${show.serviceType && l.service ? ` <span class="muted">(${esc(l.service)})</span>` : ''}<div class="muted">@ ${money(l.unitPrice)}${Number(l.discount) > 0 && show.discount ? ` − ${money(l.discount)}` : ''}</div></td><td class="right">${l.quantity}</td><td class="right">${money(l.lineTotal)}</td></tr>`).join('')}
+    ${(inv.lines || []).map(l => `<tr><td>${esc(l.name)}${show.serviceType && l.service ? ` <span class="muted">(${esc(t(l.service))})</span>` : ''}<div class="muted">@ ${money(l.unitPrice)}${Number(l.discount) > 0 && show.discount ? ` − ${money(l.discount)}` : ''}</div></td><td class="right">${l.quantity}</td><td class="right">${money(l.lineTotal)}</td></tr>`).join('')}
   </table>
   <div class="rule"></div>
   <table class="small sum">${summaryRows(inv, show, t).map(([k, v, cls]) => `<tr class="${cls}"><td>${esc(k)}</td><td class="right">${esc(v)}</td></tr>`).join('')}</table>

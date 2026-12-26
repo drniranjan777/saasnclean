@@ -442,6 +442,8 @@ const CataloguePanel = forwardRef(function CataloguePanel({
       empty = { title: `Nothing in ${placeName} is offered for ${service?.name || 'this service'}`, text: 'Choose another service above.' };
     } else if (openTab === FAVOURITES) {
       empty = { title: 'No favourites yet', text: 'Use the star on an item to keep it here. Only you see your favourites.' };
+    } else if (!categories.length) {
+      empty = { title: 'No categories yet', text: canAddCategory ? 'Add your first category, like Garments. Then add its items and prices.' : 'The owner adds categories and items on the catalogue page.', first: canAddCategory };
     } else {
       empty = { title: `No items in ${placeName} yet`, text: canAddCategory ? '' : 'The owner adds items on the catalogue page.', link: catalogueLink() };
     }
@@ -627,6 +629,7 @@ const CataloguePanel = forwardRef(function CataloguePanel({
           <div role="status" className="mb-3 px-4 py-5 text-center">
             <p className="font-semibold text-slate-800">{empty.title}</p>
             {empty.text && <p className="mt-1 text-sm text-slate-600">{empty.text}</p>}
+            {empty.first && <button type="button" onClick={() => setAdding(true)} className={`mt-3 h-10 px-4 rounded-lg bg-primary hover:bg-primary-dark text-white text-sm font-semibold ${focusRing}`}>Add your first category</button>}
             {empty.link && (
               <p className="mt-1 text-sm text-slate-600">
                 <a href={empty.link} target="_blank" rel="noreferrer" onClick={onOpenCatalogue} className="text-primary font-semibold hover:underline">Add items to the catalogue</a>

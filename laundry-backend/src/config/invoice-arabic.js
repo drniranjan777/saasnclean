@@ -1,4 +1,4 @@
-/** The printed invoice's own words in Arabic. The names of garments, services and people print as they were saved. */
+/** The printed invoice's own words in Arabic. The names of garments and people, and of services the owner added, print as they were saved. */
 const ARABIC_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 
 const ARABIC_WORDS = {
@@ -10,6 +10,8 @@ const ARABIC_WORDS = {
   Date: 'التاريخ', Order: 'الطلب', Source: 'المصدر', Customer: 'العميل', Phone: 'الهاتف', 'Ph:': 'هاتف:', Delivery: 'التسليم',
   'Bill to': 'فاتورة إلى', 'Pickup date': 'تاريخ الاستلام', 'Expected delivery': 'التسليم المتوقع', 'Place of supply': 'مكان التوريد',
   Description: 'الوصف', Item: 'القطعة', Qty: 'الكمية', Rate: 'السعر', 'Disc.': 'الخصم', Amount: 'المبلغ', Amt: 'المبلغ',
+  Laundry: 'غسيل وكي', 'Dry Cleaning': 'تنظيف جاف', 'Steam Ironing': 'كي بالبخار', Washing: 'غسيل', Ironing: 'كي', 'Wash & Iron': 'غسيل وكي', 'Wash & Fold': 'غسيل وطي',
+  'Abu Dhabi': 'أبوظبي', Dubai: 'دبي', Sharjah: 'الشارقة', Ajman: 'عجمان', 'Umm Al Quwain': 'أم القيوين', 'Ras Al Khaimah': 'رأس الخيمة', Fujairah: 'الفجيرة',
   'Total garments': 'إجمالي القطع', Subtotal: 'المجموع الفرعي', Discount: 'الخصم', 'Pickup & delivery': 'الاستلام والتوصيل',
   'Taxable amount': 'المبلغ الخاضع للضريبة', 'Round-off': 'التقريب', 'Grand total': 'الإجمالي',
   'Amount paid': 'المبلغ المدفوع', 'Balance due': 'المبلغ المتبقي', 'Credit due to customer': 'رصيد مستحق للعميل',

@@ -489,6 +489,17 @@ Previous	السابق
 Page {0} of	صفحة {0} من
 Next	التالي
 # pages/CategoriesPage.jsx
+Enter a name	أدخل الاسم
+No categories yet	لا توجد فئات بعد
+Add your first category	أضف أول فئة
+Add a category first, then its items.	أضف فئة أولاً ثم أصنافها.
+Add your first category, like Garments. Then add its items and prices.	أضف أول فئة، مثل الملابس، ثم أضف أصنافها وأسعارها.
+No sub-categories. They are optional: items can be added without them.	لا توجد فئات فرعية. وهي اختيارية: يمكن إضافة الأصناف بدونها.
+Invoice language	لغة الفاتورة
+Arabic	العربية
+English	الإنجليزية
+The owner adds categories and items on the catalogue page.	يضيف المالك الفئات والأصناف من صفحة الكتالوج.
+There is already a category with this name	توجد بالفعل فئة بهذا الاسم
 Failed to fetch categories	فشل جلب الفئات
 Name and slug are required	الاسم والمعرّف مطلوبان
 Category updated	تم تحديث الفئة
@@ -502,7 +513,6 @@ Add Category	إضافة فئة
 Edit Category	تعديل الفئة
 New Category	فئة جديدة
 Name (e.g. Garment)	الاسم (مثال: ملابس)
-Slug (e.g. garment)	المعرّف (مثال: garment)
 Icon: {0}	الأيقونة: {0}
 No icon (hanger)	بلا أيقونة (علّاقة)
 None (hanger)	لا يوجد (علّاقة)
@@ -511,12 +521,8 @@ Category	الفئة
 Edit Sub-category	تعديل الفئة الفرعية
 New Sub-category	فئة فرعية جديدة
 Name (e.g. Woman, Man, Kids)	الاسم (مثال: نساء، رجال، أطفال)
-Slug (e.g. woman)	المعرّف (مثال: woman)
 Color code (e.g. #00857A)	رمز اللون (مثال: #00857A)
-No categories found.	لم يتم العثور على فئات.
-| Icon: {0}	| الأيقونة: {0}
 + Sub-category	+ فئة فرعية
-No sub-categories. Click "+ Sub-category" to add.	لا توجد فئات فرعية. انقر على "+ فئة فرعية" للإضافة.
 # pages/ContentPage.jsx
 Question and answer are required	السؤال والإجابة مطلوبان
 FAQ updated	تم تحديث السؤال الشائع

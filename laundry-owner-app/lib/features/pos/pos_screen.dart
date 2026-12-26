@@ -237,7 +237,7 @@ class _Items extends ConsumerStatefulWidget {
 
 class _ItemsState extends ConsumerState<_Items> {
   String? _service;
-  String _category = '', _q = ''; // '': all, 'fav': favourites
+  String _category = '', _sub = '', _q = ''; // '': all, 'fav': favourites
 
   late final _services = asList(widget.config['services']);
 
@@ -269,7 +269,12 @@ class _ItemsState extends ConsumerState<_Items> {
             ? all.where((i) => favourites.contains(i['id'])).toList()
             : _category.isEmpty
                 ? all
-                : all.where((i) => i['categoryId'] == _category).toList();
+                : all.where((i) => i['categoryId'] == _category && (_sub.isEmpty || i['subCategoryId'] == _sub)).toList();
+    // Only sub-categories with something to bill; without any, the category's items just show
+    final subs = [
+      for (final s in asList(widget.catalogue.categories.where((c) => c['id'] == _category).firstOrNull?['subCategories']))
+        if (all.any((i) => i['subCategoryId'] == s['id'])) s,
+    ];
     final offered = [for (final i in shown) if (priceFor(i, service) case final p?) (i, p)];
 
     return Column(children: [
@@ -306,8 +311,20 @@ class _ItemsState extends ConsumerState<_Items> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             value: _category,
             options: {'': 'All', 'fav': 'Favourites', for (final c in widget.catalogue.categories) str(c['id']): str(c['name'])},
-            onChanged: (v) => setState(() => _category = v),
+            onChanged: (v) => setState(() {
+              _category = v;
+              _sub = '';
+            }),
           ),
+          if (subs.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            ChipRow<String>(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              value: _sub,
+              options: {'': 'All ${widget.catalogue.categories.firstWhere((c) => c['id'] == _category)['name']}', for (final s in subs) str(s['id']): str(s['name'])},
+              onChanged: (v) => setState(() => _sub = v),
+            ),
+          ],
         ]),
       ),
       const Divider(),
@@ -318,7 +335,9 @@ class _ItemsState extends ConsumerState<_Items> {
                     ? EmptyState(icon: Icons.search_off_rounded, title: 'No item matches “$_q”', message: 'Add it as a custom item with the + button.')
                     : _category == 'fav'
                         ? const EmptyState(icon: Icons.star_outline_rounded, title: 'No favourites yet', message: 'Hold an item for a moment to mark it as a favourite.')
-                        : const EmptyState(icon: Icons.checkroom_rounded, title: 'No items for this service', message: 'Choose another service or category.'),
+                        : all.isEmpty
+                            ? const EmptyState(icon: Icons.category_outlined, title: 'No items yet', message: 'The owner adds categories and items under More, Items. Until then, use the + button for a custom item.')
+                            : const EmptyState(icon: Icons.checkroom_rounded, title: 'No items for this service', message: 'Choose another service or category.'),
               )
             : LayoutBuilder(
                 builder: (context, box) {

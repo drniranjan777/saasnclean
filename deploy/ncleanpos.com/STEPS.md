@@ -221,6 +221,13 @@ Nothing of its own to set up: no database update, no `.env` value. Update the ba
 - **Super Admin → Website → Icons:** icons added there can be chosen in every store. Each store keeps a copy in its own `uploads`, so an icon in use stays when it is deleted here.
 - Back up the `uploads` folder of NClean's backend too: our icons are in `uploads/shared-icons`.
 
+## New stores start empty; Arabic invoices in the UAE
+
+- A store made in the Super Admin has no categories and no items. Its three services (Wash & Iron, Dry Cleaning, Steam Ironing) and pickup times are there. The demo store keeps its samples. Stores made earlier are not changed: their owner deletes the sample categories in More, Categories (also ones already used in orders; the orders stay).
+- Sub-categories are optional. Deleting one keeps its items in the category.
+- In a UAE store every invoice opens in Arabic, from the panel and the apps, with a button for English. The owner can choose English in Invoice & Printing. Names of items print as the owner typed them.
+- No .env, nginx or database change. Update the main backend, the stores' backend copy, then restart nclean-trials, and the panel last.
+
 ## Time, stores allowed and usage of each customer
 
 Nothing of its own to set up: it comes with the steps above. Database update **050** is part of `npm run migrate` (step 1) and `node prepare.js` (step 3); a store on a server of its own needs `npm run migrate` there. It only adds one empty field: **every store that already runs keeps no limit** until you set one. A new store starts with 1.

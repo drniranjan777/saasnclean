@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { apiBase, demoWebsite, STORE_COMPANY } from './company';
-import { isArabic, tReport } from '../i18n';
+import { tReport } from '../i18n';
 
 /** Window event: the server refused a request because the business's subscription has ended */
 export const SUBSCRIPTION_ENDED = 'store-subscription-ended';
@@ -64,8 +64,6 @@ api.interceptors.request.use((config) => {
   if (locationId) {
     config.headers['X-Location-Id'] = locationId;
   }
-  // Links to a printed invoice open it in the panel's language
-  if (isArabic && /\/invoice|\/pos\//.test(config.url)) config.params = { ...config.params, lang: 'ar' };
   return config;
 });
 

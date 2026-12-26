@@ -38,6 +38,7 @@ final _garments = [
 ];
 
 class _FakeApi implements Api {
+  List<Map<String, dynamic>> categories = [{'id': 'c1', 'name': 'Garment'}];
   final sent = <(String, Map<String, dynamic>)>[];
   int failOrders = 0; // how many create-order requests get no answer
 
@@ -61,8 +62,8 @@ class _FakeApi implements Api {
             {'id': 'v1', 'name': 'Wash & Iron', 'icon': 'washing', 'isDefault': true, 'prices': const {}},
             {'id': 'v2', 'name': 'Dry Cleaning', 'icon': 'dry_clean', 'prices': {'i1': {'price': 90, 'isAvailable': true}, 'i2': {'price': 1, 'isAvailable': false}}},
           ]},
-        '/categories' => [{'id': 'c1', 'name': 'Garment'}],
-        '/categories/c1/items' => {'items': [{'id': 'i1', 'name': 'Shirt', 'price': '40.00'}, {'id': 'i2', 'name': 'Embroidered silk saree with border', 'price': '12500.00'}, {'id': 'i3', 'name': 'T-Shirt', 'price': '30.50'}], 'total': 3},
+        '/categories' => categories,
+        '/categories/c1/items' => {'items': [{'id': 'i1', 'name': 'Shirt', 'price': '40.00'}, {'id': 'i2', 'name': 'Embroidered silk saree with border', 'price': '12500.00'}, {'id': 'i3', 'name': 'T-Shirt', 'price': '30.50', 'subCategoryId': 'm'}], 'total': 3},
         '/cart/favorites' => [{'itemId': 'i1'}],
         _ => const [],
       }, '');
@@ -248,6 +249,29 @@ void main() {
       });
     }
   }
+
+  testWidgets('categories with and without sub-categories, and a new store without any', (t) async {
+    final api = _FakeApi()..categories = [{'id': 'c1', 'name': 'Garment', 'subCategories': [{'id': 'm', 'name': 'Man'}, {'id': 'w', 'name': 'Woman'}]}];
+    await _show(t, await _container(api), const PosScreen());
+    expect(find.text('Man'), findsNothing); // all categories
+    await t.ensureVisible(find.text('Garment'));
+    await t.pump();
+    await t.tap(find.text('Garment'));
+    await t.pump();
+    expect((find.text('Shirt').evaluate().length, find.text('T-Shirt').evaluate().length, find.text('Woman').evaluate().length), (1, 1, 0)); // also items without one; an empty one isn't offered
+    await t.ensureVisible(find.text('Man'));
+    await t.pump();
+    await t.tap(find.text('Man'));
+    await t.pump();
+    expect((find.text('Shirt').evaluate().length, find.text('T-Shirt').evaluate().length), (0, 1));
+    expect(t.takeException(), isNull);
+    await _close(t);
+
+    await _show(t, await _container(_FakeApi()..categories = []), const PosScreen());
+    expect(find.text('No items yet'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await _close(t);
+  });
 
   testWidgets('a bill from the first tap to saved', (t) async {
     final api = _FakeApi();

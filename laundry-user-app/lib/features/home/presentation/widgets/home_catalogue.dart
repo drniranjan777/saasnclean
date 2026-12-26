@@ -112,7 +112,7 @@ class PopularServices extends ConsumerWidget {
   final Category category;
   final SubCategory? subCategory;
   final ValueChanged<Category> onCategory;
-  final ValueChanged<SubCategory> onSubCategory;
+  final ValueChanged<SubCategory?> onSubCategory;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -134,6 +134,7 @@ class PopularServices extends ConsumerWidget {
         if (category.subCategories.isNotEmpty)
           _ChipRow(
             children: [
+              _Chip(label: 'All', selected: subCategory == null, small: true, onTap: () => onSubCategory(null)),
               for (final s in category.subCategories) _Chip(label: s.name, selected: s.id == subCategory?.id, small: true, onTap: () => onSubCategory(s)),
             ],
           ),

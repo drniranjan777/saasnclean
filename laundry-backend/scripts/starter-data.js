@@ -1,6 +1,6 @@
 /**
- * Starting data for a new client: pickup times, GST switched off and a small sample catalogue, so the apps aren't empty on the first
- * day. The owner changes all of it in the panel. A list that already has something in it is left alone.
+ * Starting data for a new store: pickup times and GST switched off. A client's catalogue starts empty: the owner adds the own
+ * categories and items. Only a trial or the demo store (TRIAL_STORE=1) gets a small sample. A list that already has something is left alone.
  * Used by scripts/new-client.js.  (database/seeds is for development: it adds test customers and orders.)
  */
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
@@ -32,7 +32,7 @@ const main = () => sequelize.transaction(async (transaction) => {
   if (await empty('gst_settings')) {
     await qi.bulkInsert('gst_settings', [{ id: uuid(), is_enabled: false, ...(TAX.split ? {} : { gst_rate: TAX.rate, hsn_code: null }), created_at: now, updated_at: now }], { transaction });
   }
-  if (await empty('categories') && await empty('items')) {
+  if (process.env.TRIAL_STORE === '1' && await empty('categories') && await empty('items')) {
     const items = [];
     for (const [i, { groups = [], items: own = [], ...c }] of CATALOGUE.entries()) {
       const category = row(c, i);

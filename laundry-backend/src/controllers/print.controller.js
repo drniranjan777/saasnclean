@@ -48,7 +48,8 @@ const invoicePage = async (req, res, next) => {
     const invoice = await Invoice.findByPk(payload.id);
     if (!invoice) return errorPage(res, 404, 'Invoice not found');
     const nonce = crypto.randomBytes(12).toString('base64');
-    const html = print.renderInvoiceHtml(await invoiceView(invoice), { size: req.query.size, autoPrint: req.query.print === '1', query: passQuery(req), nonce, lang: req.query.lang });
+    const lang = req.query.lang || (await getEffectiveSettings(invoice.locationId)).language; // the store's choice; a link on the page switches
+    const html = print.renderInvoiceHtml(await invoiceView(invoice), { size: req.query.size, autoPrint: req.query.print === '1', query: passQuery(req), nonce, lang });
     return sendPage(res, 200, html, nonce);
   } catch (error) {
     next(error);

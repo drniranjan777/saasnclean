@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
 import { HiPlus, HiPencil, HiTrash, HiX, HiSearch } from 'react-icons/hi';
@@ -44,6 +44,7 @@ export default function CataloguePage() {
     try {
       const res = await api.get('/categories');
       setCategories(res.data || []);
+      if (res.data?.length) setFilterCat((c) => c || res.data[0].id); // opens with the first category's items
     } catch (err) { /* ignore */ }
   };
 
@@ -233,7 +234,7 @@ export default function CataloguePage() {
               {loading ? (
                 <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-400">Loading...</td></tr>
               ) : items.length === 0 ? (
-                <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-400">No items found. Select a category or add items.</td></tr>
+                <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-400">{categories.length ? 'No items found. Select a category or add items.' : <>Add a category first, then its items. <Link to="/categories" className="text-primary font-semibold hover:underline">Add your first category</Link></>}</td></tr>
               ) : (
                 items.map((item) => {
                   const Icon = itemIcon({ icon: item.icon, name: item.name, categoryIcon: listCategoryIcon });

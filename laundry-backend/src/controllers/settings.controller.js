@@ -298,7 +298,7 @@ const previewSettings = async (req, res, next) => {
       }));
       html = print.renderTagsHtml(tags, effective.tag, { size: req.body?.size, title: 'Test tags' });
     } else {
-      html = print.renderInvoiceHtml(sampleInvoice(effective, location?.name, location?.code), { size: req.body?.size, lang: req.body?.lang });
+      html = print.renderInvoiceHtml(sampleInvoice(effective, location?.name, location?.code), { size: req.body?.size, lang: effective.language });
     }
     return sendSuccess(res, 200, 'Preview', { html });
   } catch (error) {
