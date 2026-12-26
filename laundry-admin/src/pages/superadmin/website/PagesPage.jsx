@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ask } from '../../../components/AskDialog';
 import { Link, useNavigate } from 'react-router-dom';
 import { HiOutlineDuplicate, HiOutlinePlus, HiOutlineTrash } from 'react-icons/hi';
 import toast from 'react-hot-toast';
@@ -35,7 +36,7 @@ export default function PagesPage({ kind }) {
   const load = () => superApi.get('/website/pages').then((r) => setAll(r.data)).catch(fail);
   useEffect(() => { load(); }, []);
   const mine = (all || []).filter((p) => p.kind === kind); const list = mine.filter((p) => p.site === site);
-  const remove = async (p) => { if (!window.confirm(`Delete “${p.title}” for good? ${p.published ? 'It is on the website now; its address will stop working.' : ''}`)) return; try { const r = await superApi.delete(`/website/pages/${p.id}`); toast.success(r.message); load(); } catch (err) { fail(err); } };
+  const remove = async (p) => { if (!await ask({ title: `Delete “${p.title}” for good?`, text: p.published ? 'It is on the website now; its address will stop working.' : 'This can\'t be undone.', action: 'Delete', danger: 'delete' })) return; try { const r = await superApi.delete(`/website/pages/${p.id}`); toast.success(r.message); load(); } catch (err) { fail(err); } };
   return (
     <div className="max-w-5xl space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">

@@ -1,4 +1,5 @@
 import { COUNTER_NEEDED, isCounterPhone } from '../../utils/phone';
+import { ask } from '../../components/AskDialog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import api from '../../api/axios';
@@ -633,7 +634,7 @@ export function useBill({ storeId, config, services, priceFor, serviceId, onServ
     if (isElsewhere(notice)) return true;
     if (pieces.length) {
       if (await hold() || isElsewhere(get().notice)) return true;
-      if (!window.confirm('The bill could not be put on hold. Sign out anyway? Changes made just now may be lost.')) return false;
+      if (!await ask({ title: 'Sign out anyway?', text: 'The bill could not be put on hold. Changes made just now may be lost.', action: 'Sign out', danger: true })) return false;
     } else if (draft.id) {
       await within(api.delete(`/admin/pos/drafts/${draft.id}`, { ...pinned, params: { holder: draft.holder } }).catch(() => {}), 3000);
     }

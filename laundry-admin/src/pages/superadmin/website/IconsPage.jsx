@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ask, askText } from '../../../components/AskDialog';
 import toast from 'react-hot-toast';
 import superApi from '../../../api/superadmin';
 import IconSizeHelp from '../../../components/IconSizeHelp';
@@ -24,8 +25,8 @@ export default function IconsPage() {
     e.preventDefault(); if (busy || !picture || !name.trim()) return;
     if (await run(() => superApi.post('/website/icons', { image: picture, name }), 'Icon added')) { setPicture(''); setName(''); }
   };
-  const rename = (icon) => { const to = window.prompt('Name of the icon', icon.name); if (to?.trim() && to.trim() !== icon.name) run(() => superApi.put(`/website/icons/${icon.id}`, { name: to }), 'Saved'); };
-  const remove = (icon) => { if (window.confirm(`Delete “${icon.name}”? Stores can no longer choose it. Items that already use it keep it.`)) run(() => superApi.delete(`/website/icons/${icon.id}`), 'Icon deleted'); };
+  const rename = async (icon) => { const to = await askText({ title: 'Rename this icon', label: 'Name', initial: icon.name, action: 'Save', required: true }); if (to && to !== icon.name) run(() => superApi.put(`/website/icons/${icon.id}`, { name: to }), 'Saved'); };
+  const remove = async (icon) => { if (await ask({ title: `Delete “${icon.name}”?`, text: 'Stores can no longer choose it. Items that already use it keep it.', action: 'Delete', danger: 'delete' })) run(() => superApi.delete(`/website/icons/${icon.id}`), 'Icon deleted'); };
 
   return (
     <div className="max-w-5xl space-y-5">

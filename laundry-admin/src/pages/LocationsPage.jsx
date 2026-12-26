@@ -1,4 +1,5 @@
 import { country } from '../i18n';
+import { ask } from '../components/AskDialog';
 import RegionSelect from '../components/RegionSelect';
 import { phoneDigits } from '../utils/phone';
 import { useState, useEffect, useMemo } from 'react';
@@ -105,7 +106,7 @@ export default function LocationsPage() {
   };
 
   const toggleLocation = async (l) => {
-    if (l.isActive && !window.confirm(`Deactivate ${l.name}? Its staff can't log in and it stops taking new orders until you activate it again.`)) return;
+    if (l.isActive && !await ask({ title: `Deactivate ${l.name}?`, text: 'Its staff can\'t sign in and it stops taking new orders until you activate it again.', action: 'Deactivate', danger: true })) return;
     try {
       await api.put(`/admin/locations/${l.id}`, { isActive: !l.isActive });
       toast.success(l.isActive ? 'Location deactivated' : 'Location activated');
@@ -396,7 +397,7 @@ function PricesModal({ location, onClose }) {
     <Modal
       wide
       title={`Prices at ${location.name}`}
-      onClose={() => { if (!changed.length || window.confirm('Discard unsaved price changes?')) onClose(); }}
+      onClose={async () => { if (!changed.length || await ask({ title: 'Discard your changes?', text: 'The new prices are not saved yet.', action: 'Discard', cancel: 'Keep editing', danger: true })) onClose(); }}
       footer={(
         <div className="flex items-center justify-between gap-3">
           <span className="text-xs text-gray-500">{changed.length ? `${changed.length} unsaved change${changed.length === 1 ? '' : 's'}` : 'Blank price = catalogue price'}</span>
@@ -502,7 +503,7 @@ function SlotCapacityModal({ location, onClose }) {
   return (
     <Modal
       title={`Pickup slots at ${location.name}`}
-      onClose={() => { if (!changed.length || window.confirm('Discard unsaved capacity changes?')) onClose(); }}
+      onClose={async () => { if (!changed.length || await ask({ title: 'Discard your changes?', text: 'The new capacity is not saved yet.', action: 'Discard', cancel: 'Keep editing', danger: true })) onClose(); }}
       footer={(
         <div className="flex items-center justify-between gap-3">
           <span className="text-xs text-gray-500">{changed.length ? `${changed.length} unsaved change${changed.length === 1 ? '' : 's'}` : 'Blank = slot default · 0 closes the slot here'}</span>

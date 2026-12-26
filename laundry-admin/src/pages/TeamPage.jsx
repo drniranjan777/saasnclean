@@ -1,4 +1,5 @@
 import { country } from '../i18n';
+import { ask } from '../components/AskDialog';
 import { MOBILE_NEEDED, PHONE_EXAMPLE, allDigits, isMobile, phoneDigits } from '../utils/phone';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -176,7 +177,7 @@ export default function TeamPage() {
   });
 
   const toggleActive = async (r) => {
-    if (r.isActive && !window.confirm(`Switch off ${r.name}'s account? They can't sign in until you switch it on again.`)) return;
+    if (r.isActive && !await ask({ title: `Switch off ${r.name}'s account?`, text: 'They can\'t sign in until you switch it on again.', action: 'Switch off', danger: true })) return;
     setBusy(r.id, true);
     try {
       const res = await api.put(`/admin/staff/${r.id}`, { isActive: !r.isActive });

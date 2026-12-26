@@ -99,7 +99,11 @@ document.querySelectorAll('[data-act]').forEach(function (b) {
   b.addEventListener('click', function () {
     if (b.dataset.act === 'print') return window.print();
     if (navigator.share) return navigator.share({ title: document.title, url: location.href }).catch(function () {});
-    if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(function () { alert('${t('Link copied')}'); });
+    if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(function () {
+      var before = b.dataset.text || (b.dataset.text = b.textContent);
+      b.textContent = '${t('Link copied')}';
+      setTimeout(function () { b.textContent = before; }, 2500);
+    });
   });
 });
 ${roll ? `function fitPage() {

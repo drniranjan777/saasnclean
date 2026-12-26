@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ask } from '../../../components/AskDialog';
 import { useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import superApi, { openStore } from '../../../api/superadmin';
@@ -14,7 +15,7 @@ const message = (d, login) => `Your NClean store is ready.\n\nSign in: ${login}?
 function LoginDetails({ d, login, state, phone, close }) {
   const text = message(d, login); const making = state === 'making' || state === 'starting' || !state;
   const copy = () => navigator.clipboard.writeText(text).then(() => toast.success('Copied'), () => toast.error('Could not copy. Select the text and copy it.'));
-  const done = () => window.confirm('Have you sent or saved the password? It can’t be shown again.') && close();
+  const done = async () => await ask({ title: 'Have you sent or saved the password?', text: 'It can’t be shown again.', action: 'Yes, close', cancel: 'Go back' }) && close();
   return (
     <section className="bg-white rounded-xl shadow-sm p-5 text-sm border-2 border-green-600">
       <h3 className="text-lg font-semibold text-gray-800">Login details for {d.code}</h3>
@@ -73,7 +74,7 @@ const NO_SMS = { today: 0, month: 0, lastMonth: 0 };
 
 function Store({ s, noSms, payReady, changed, showLogin, busyElsewhere, usage, changedAccount }) {
   const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false);
-  const run = async (ask, work) => { if (ask && !window.confirm(ask)) return; setBusy(true); try { await work(); changed(); } catch (e) { fail(e); } finally { setBusy(false); } };
+  const run = async (question, work) => { if (question && !await ask(question)) return; setBusy(true); try { await work(); changed(); } catch (e) { fail(e); } finally { setBusy(false); } };
   const at = `/website/stores/${s.code}`; const [label, look] = STATE[s.state];
   const a = usage?.accounts[s.code]; const sms = usage?.sms[s.code] || NO_SMS;
   const account = async (body) => { setBusy(true); try { await superApi.post(`${at}/account`, body); toast.success('Saved'); await changedAccount(); return true; } catch (e) { fail(e); return false; } finally { setBusy(false); } };
@@ -88,9 +89,9 @@ function Store({ s, noSms, payReady, changed, showLogin, busyElsewhere, usage, c
       {open && (s.state === 'failed' ? <div className="mt-3 text-red-700"><p>This store could not be made. Create it again with the same Company Code.</p>{s.error && <p className="mt-1 text-xs text-gray-600 break-words">Reason: {s.error}</p>}</div> : s.state !== 'making' && (
         <div className="mt-4 space-y-3">
           <div className="flex flex-wrap gap-2">
-            {s.state !== 'off' && <button type="button" className={dark} disabled={busy || busyElsewhere} title={busyElsewhere ? 'First close the login details above' : undefined} onClick={() => run('', async () => openStore((await superApi.post(`${at}/open`)).data))}>Open its Super Admin</button>}
-            <button type="button" className={plain} disabled={busy || busyElsewhere} title={busyElsewhere ? 'First close the login details above' : undefined} onClick={() => run(`Make a new password for the owner of ${s.name}? The old one stops working at the next sign-in.`, async () => showLogin((await superApi.post(`${at}/password`)).data, s.owner.phone))}>New password for the owner</button>
-            {s.state === 'off' ? <button type="button" className={plain} disabled={busy} onClick={() => run('', () => superApi.patch(at, { active: true }))}>Switch on</button> : <button type="button" className={`${plain} text-red-700`} disabled={busy} onClick={() => run(`Switch off ${s.name}? The panel, the owner app and its customer app stop working. Nothing is deleted.`, () => superApi.patch(at, { active: false }))}>Switch off</button>}
+            {s.state !== 'off' && <button type="button" className={dark} disabled={busy || busyElsewhere} title={busyElsewhere ? 'First close the login details above' : undefined} onClick={() => run(null, async () => openStore((await superApi.post(`${at}/open`)).data))}>Open its Super Admin</button>}
+            <button type="button" className={plain} disabled={busy || busyElsewhere} title={busyElsewhere ? 'First close the login details above' : undefined} onClick={() => run({ title: `Make a new password for the owner of ${s.name}?`, text: 'The old one stops working at the next sign-in.', action: 'Make new password' }, async () => showLogin((await superApi.post(`${at}/password`)).data, s.owner.phone))}>New password for the owner</button>
+            {s.state === 'off' ? <button type="button" className={plain} disabled={busy} onClick={() => run(null, () => superApi.patch(at, { active: true }))}>Switch on</button> : <button type="button" className={`${plain} text-red-700`} disabled={busy} onClick={() => run({ title: `Switch off ${s.name}?`, text: 'The panel, the owner app and its customer app stop working. Nothing is deleted.', action: 'Switch off', danger: true }, () => superApi.patch(at, { active: false }))}>Switch off</button>}
           </div>
           {a ? <div className="border rounded-xl p-4 space-y-5">
             {s.state === 'off' ? <p className="text-gray-600">Switch the store on to change its time or its stores.</p> : <><AddMonths account={a} months={usage.months} symbol={a.symbol} busy={busy} onAdd={(b) => account({ do: 'months', ...b })} /><StoresAllowed stores={a.stores} busy={busy} onSave={(allowed) => account({ do: 'limit', allowed })} /></>}

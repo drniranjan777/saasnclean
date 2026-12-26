@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { ask } from '../components/AskDialog';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
 import { HiPlus, HiPencil, HiTrash, HiX } from 'react-icons/hi';
@@ -62,7 +63,7 @@ export default function WalletPackagesPage() {
   };
 
   const handleDelete = async (id) => {
-    if (!confirm('Are you sure you want to delete this package?')) return;
+    if (!await ask({ title: 'Delete this package?', text: 'This can\'t be undone.', action: 'Delete', danger: 'delete' })) return;
     try {
       await api.delete(`/admin/packages/${id}`);
       toast.success('Package deleted');

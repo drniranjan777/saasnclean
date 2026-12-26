@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { ask } from '../components/AskDialog';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
 import { HiPlus, HiPencil, HiTrash, HiX } from 'react-icons/hi';
@@ -58,7 +59,7 @@ export default function PromoCodesPage() {
   };
 
   const handleDelete = async (id) => {
-    if (!confirm('Delete this promo code?')) return;
+    if (!await ask({ title: 'Delete this promo code?', text: 'Customers can no longer use it.', action: 'Delete', danger: 'delete' })) return;
     try {
       await api.delete(`/admin/promos/${id}`);
       toast.success('Promo code deleted');

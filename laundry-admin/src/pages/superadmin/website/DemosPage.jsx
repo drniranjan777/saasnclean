@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ask } from '../../../components/AskDialog';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import superApi from '../../../api/superadmin';
@@ -18,7 +19,7 @@ function DemoStore() {
   useEffect(() => { if (wasMaking.current && s && !s.making) { if (s.failed) toast.error('The demo store could not be made. Please try again.', { duration: 6000 }); else toast.success('The demo store is ready'); } wasMaking.current = !!s?.making; }, [s]);
   const at = country || s?.country || 'IN';
   const reset = async () => {
-    if (s.made && !window.confirm('Reset the demo store? Everything in it is replaced by fresh sample orders. It can’t be used for about a minute.')) return;
+    if (s.made && !await ask({ title: 'Reset the demo store?', text: 'Everything in it is replaced by fresh sample orders. It can’t be used for about a minute.', action: 'Reset', danger: true })) return;
     setBusy(true);
     try { setS((await superApi.post('/website/demo-store/reset', { country: at })).data); } catch (e) { fail(e); } finally { setBusy(false); }
   };
@@ -75,7 +76,7 @@ function Demo({ d, changed }) {
           <div className="flex flex-wrap gap-2"><a className={dark} href={`tel:${d.phone}`}>Call</a><a className={plain} href={`https://wa.me/${digits}`} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>{d.email && <a className={plain} href={`mailto:${d.email}`}>Email</a>}<Link className={plain} to="/superadmin/website/stores" state={{ demo: d }}>Create store</Link>{d.language === 'ar' && <span className="self-center text-sm text-gray-500">Wrote from the Arabic website</span>}</div>
           <p className="text-sm text-gray-600">{d.opens ? `Opened the demo ${d.opens === 1 ? 'once' : `${d.opens} times`}, last on ${when(d.openedAt)}.` : 'Has not opened the demo store yet.'}{d.email && ' The email is confirmed with a code.'}</p>
           <div role="group" aria-label="Step"><p className="text-xs text-gray-500 mb-1">Step{d.status !== 'new' && ` (since ${day(d.statusAt)})`}</p><div className="flex flex-wrap gap-2">{Object.entries(STATUS).map(([k, [label]]) => <button key={k} type="button" disabled={busy || d.status === k} aria-pressed={d.status === k} onClick={() => send({ status: k })} className={`px-3 py-1.5 rounded-lg text-sm font-medium border ${d.status === k ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>{label}</button>)}</div></div>
-          <div><label className="text-xs text-gray-500">Your note (the customer never sees it)<textarea rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} className={input} /></label><div className="mt-2 flex flex-wrap justify-between gap-2"><button type="button" disabled={busy || note === d.note} onClick={() => send({ note })} className={plain}>Save note</button><button type="button" disabled={busy} onClick={() => window.confirm(`Delete the request of ${d.laundry}? This can't be undone.`) && run(() => superApi.delete(`/website/demos/${d.id}`))} className={`${plain} text-red-700`}>Delete</button></div></div>
+          <div><label className="text-xs text-gray-500">Your note (the customer never sees it)<textarea rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} className={input} /></label><div className="mt-2 flex flex-wrap justify-between gap-2"><button type="button" disabled={busy || note === d.note} onClick={() => send({ note })} className={plain}>Save note</button><button type="button" disabled={busy} onClick={async () => await ask({ title: `Delete the request of ${d.laundry}?`, text: 'This can\'t be undone.', action: 'Delete', danger: 'delete' }) && run(() => superApi.delete(`/website/demos/${d.id}`))} className={`${plain} text-red-700`}>Delete</button></div></div>
         </div>
       )}
     </li>

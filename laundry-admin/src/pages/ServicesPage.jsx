@@ -1,4 +1,5 @@
 import { tServer, country, named } from '../i18n';
+import { ask } from '../components/AskDialog';
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { HiOutlinePlus, HiOutlinePencil, HiOutlineTrash, HiOutlineCurrencyRupee, HiOutlineStar } from 'react-icons/hi';
@@ -36,7 +37,7 @@ export default function ServicesPage() {
     try { const res = await api.put(`/admin/services/${s.id}`, { isDefault: true }); toast.success(`${named(s.name)} is now the default service`); load(); return res; } catch (err) { toast.error(errMsg(err)); return null; }
   };
   const remove = async (s) => {
-    if (!window.confirm(`Delete ${named(s.name)}? If orders use it, it is turned off instead.`)) return;
+    if (!await ask({ title: `Delete ${named(s.name)}?`, text: 'If orders use this service, it is switched off instead, and those orders keep it.', action: 'Delete', danger: 'delete' })) return;
     try { const res = await api.delete(`/admin/services/${s.id}`); toast.success(res.message); load(); } catch (err) { toast.error(errMsg(err)); }
   };
   const openPrices = async (s) => {

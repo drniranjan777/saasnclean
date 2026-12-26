@@ -5,6 +5,7 @@ import toast, { Toaster } from 'react-hot-toast';
 import { startCompany } from './api/company';
 import { loadLanguage, tServer } from './i18n';
 import { startPwa } from './pwa';
+import { AskHost } from './components/AskDialog';
 import './index.css';
 
 startCompany();
@@ -22,6 +23,7 @@ loadLanguage().then(() => import('./App')).then(({ default: App }) => {
     <React.StrictMode>
       <BrowserRouter>
         <App />
+        <AskHost />
         <Toaster position="top-right" />
       </BrowserRouter>
     </React.StrictMode>

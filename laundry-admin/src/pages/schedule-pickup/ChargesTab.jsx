@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ask } from '../../components/AskDialog';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { HiOutlinePlus, HiOutlinePencil, HiOutlineTrash } from 'react-icons/hi';
@@ -33,7 +34,7 @@ export default function ChargesTab({ isAdmin }) {
   useEffect(() => { load(); }, [load]);
 
   const remove = async (rule) => {
-    if (!confirm(`Delete the rule "${rule.name}"?`)) return;
+    if (!await ask({ title: `Delete the rule "${rule.name}"?`, text: 'This can\'t be undone.', action: 'Delete', danger: 'delete' })) return;
     try {
       await api.delete(`/admin/pickup/delivery-charges/${rule.id}`);
       toast.success('Rule deleted');

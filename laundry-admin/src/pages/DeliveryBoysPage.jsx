@@ -1,4 +1,5 @@
 import { country } from '../i18n';
+import { ask } from '../components/AskDialog';
 import { MOBILE_NEEDED, isMobile, phoneDigits } from '../utils/phone';
 import { useState, useEffect } from 'react';
 import api from '../api/axios';
@@ -83,7 +84,7 @@ export default function DeliveryBoysPage() {
   };
 
   const handleDelete = async (id) => {
-    if (!confirm('Deactivate this delivery boy?')) return;
+    if (!await ask({ title: 'Deactivate this delivery boy?', action: 'Deactivate', danger: true })) return;
     try {
       await api.delete(`/admin/delivery-boys/${id}`);
       toast.success('Delivery boy deactivated');

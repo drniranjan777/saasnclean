@@ -1,4 +1,5 @@
 import { country, named } from '../i18n';
+import { ask } from '../components/AskDialog';
 import { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import api from '../api/axios';
@@ -139,8 +140,8 @@ export default function CataloguePage() {
     setShowForm(true);
   };
 
-  const handleDelete = async (id) => {
-    if (!confirm('Delete this item?')) return;
+  const handleDelete = async ({ id, name }) => {
+    if (!await ask({ title: `Delete ${named(name)}?`, text: 'It can no longer be added to a bill. Old orders keep it.', action: 'Delete', danger: 'delete' })) return;
     try { await api.delete(`/admin/items/${id}`); toast.success('Item deleted'); fetchItems(); }
     catch (err) { toast.error(err.message || 'Failed'); }
   };
@@ -271,7 +272,7 @@ export default function CataloguePage() {
                     <td className="px-4 py-3">
                       <div className="flex gap-1">
                         <button onClick={() => handleEdit(item)} className="p-1 text-gray-400 hover:text-blue-500"><HiPencil className="w-4 h-4" /></button>
-                        <button onClick={() => handleDelete(item.id)} className="p-1 text-gray-400 hover:text-red-500"><HiTrash className="w-4 h-4" /></button>
+                        <button onClick={() => handleDelete(item)} className="p-1 text-gray-400 hover:text-red-500"><HiTrash className="w-4 h-4" /></button>
                       </div>
                     </td>
                   </tr>

@@ -20,6 +20,12 @@ body {
   }
 }
 
+/* The panel's own questions (components/AskDialog.jsx) */
+.ask-back { animation: ask-fade 0.15s ease-out; }
+.ask-box { animation: ask-rise 0.18s ease-out; }
+@keyframes ask-fade { from { opacity: 0; } }
+@keyframes ask-rise { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+
 /* Arabic (right to left): charts, phone numbers and keys keep their own direction */
 [dir='rtl'] .recharts-wrapper,
 [dir='rtl'] kbd {

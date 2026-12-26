@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
+import { ask } from '../../../components/AskDialog';
+import { Navigate, Outlet, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import superApi from '../../../api/superadmin';
 import { apiBase, SUPER_COMPANY } from '../../../api/company';
@@ -28,15 +29,17 @@ export function WebsiteArea() {
 
 /** Asks before unsaved changes are lost: on a reload, and on a click that opens another page of the panel */
 export const useUnsaved = (dirty) => {
+  const navigate = useNavigate();
   useEffect(() => {
     if (!dirty) return undefined;
     const leave = (e) => { e.preventDefault(); e.returnValue = ''; };
     const click = (e) => {
       const a = e.target.closest?.('a[href]');
-      if (!a || a.target === '_blank' || a.origin !== window.location.origin || window.confirm('Leave without saving? Your changes will be lost.')) return;
+      if (!a || a.target === '_blank' || a.origin !== window.location.origin || e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault(); e.stopPropagation();
+      ask({ title: 'Leave without saving?', text: 'Your changes will be lost.', action: 'Leave', cancel: 'Stay', danger: true }).then((yes) => yes && navigate(a.pathname + a.search + a.hash));
     };
     window.addEventListener('beforeunload', leave); document.addEventListener('click', click, true);
     return () => { window.removeEventListener('beforeunload', leave); document.removeEventListener('click', click, true); };
-  }, [dirty]);
+  }, [dirty, navigate]);
 };

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ask } from './AskDialog';
 import toast from 'react-hot-toast';
 import { HiOutlineClipboardCopy, HiOutlineShieldCheck } from 'react-icons/hi';
 import superApi from '../api/superadmin';
@@ -124,7 +125,7 @@ export default function IntegrationCard({ provider, view, onSaved, extra, phone,
     } catch (err) { toast.error(errMsg(err)); } finally { setBusy(false); }
   };
   const clearSecret = async (key) => {
-    if (!window.confirm(`Remove the saved ${key} for ${env}?`)) return;
+    if (!await ask({ title: `Remove the saved ${key} for ${env}?`, text: 'You will have to enter it again to use it.', action: 'Remove', danger: 'delete' })) return;
     try {
       await api.put(path, { environments: { [env]: { secrets: { [key]: null } } } });
       toast.success('Removed');
@@ -143,7 +144,7 @@ export default function IntegrationCard({ provider, view, onSaved, extra, phone,
   const switchEnv = async (target) => {
     if (target === 'live') {
       if (!view.verified?.test && !GATEWAY_HELP[provider]) { toast.error('Verify test mode first (Save, then test it on the Test tab).'); return; }
-      if (!window.confirm('Switch to LIVE? Real payments / real OTP messages will be used. The live connection is tested first and live mode is only switched on if it passes.')) return;
+      if (!await ask({ title: 'Switch to live mode?', text: 'Real payments and real OTP messages will be used. The live connection is tested first, and live mode is switched on only if it passes.', action: 'Switch to live' })) return;
       return test(OTP_PROVIDERS.includes(provider) ? { environment: 'live', action: code ? 'check' : 'connection', code: code || undefined, enable: true } : { environment: 'live', enable: true });
     }
     setBusy(true);

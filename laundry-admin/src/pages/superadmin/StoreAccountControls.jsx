@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ask } from '../../components/AskDialog';
 
 /**
  * What we give a store: its time and how many stores it may have. The same on Store subscription (one store) and on
@@ -23,7 +24,7 @@ export function AddMonths({ account, months, symbol, busy, onAdd }) {
   const save = async () => {
     const until = lastDay(after(account.endsOn, account.locked, n));
     const start = account.status === 'off' ? '\n\nThis store has no subscription now and never locks. After this it has an end date and locks when it passes.' : '';
-    if (!window.confirm(`Add ${monthsText(n)} for ${symbol}${amount}? The store then works until the end of ${until}.${start}`)) return;
+    if (!await ask({ title: `Add ${monthsText(n)} for ${symbol}${amount}?`, text: `The store then works until the end of ${until}.${start}`, action: 'Add time' })) return;
     if (await onAdd({ months: n, amount, note, shownEnd: account.endsOn })) { setN(0); setAmount(''); setNote(''); }
   };
   return (
@@ -51,7 +52,7 @@ export function StoresAllowed({ stores, busy, onSave }) {
   const shown = value ?? saved;
   const next = shown.trim() === '' ? null : Number(shown);
   const save = async () => {
-    if (next !== null && next < stores.used && !window.confirm(`${stores.used} stores are open now. None of them closes, but no more can be opened. Save ${next}?`)) return;
+    if (next !== null && next < stores.used && !await ask({ title: `Allow only ${next}?`, text: `${stores.used} stores are open now. None of them closes, but no more can be opened.`, action: 'Save' })) return;
     if (await onSave(next)) setValue(null);
   };
   return (

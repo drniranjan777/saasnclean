@@ -1,4 +1,5 @@
 import { ltr, tServer } from '../i18n';
+import { ask } from '../components/AskDialog';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -154,7 +155,9 @@ export default function InvoiceSettingsPage() {
     }
   };
   const reset = async () => {
-    if (!window.confirm(scope === 'global' ? 'Restore every global setting to the default? Store overrides stay.' : 'Remove this store\'s overrides so it uses the global settings?')) return;
+    if (!await ask(scope === 'global'
+      ? { title: 'Restore the default settings?', text: 'Every global setting goes back to its default. Settings of single stores stay.', action: 'Restore defaults', danger: true }
+      : { title: 'Use the global settings?', text: 'This store\'s own invoice settings are removed.', action: 'Use global settings', danger: true })) return;
     try {
       const res = await api.put('/admin/invoice-settings', { locationId: locationParam, reset: true });
       toast.success(res.message);
@@ -316,7 +319,7 @@ function MissingInvoices({ isAdmin }) {
     } catch (err) { toast.error(errMsg(err)); }
   };
   const backfill = async () => {
-    if (!window.confirm(`Generate invoices for ${data.ready} order(s) that are ready?`)) return;
+    if (!await ask({ title: 'Generate the invoices?', text: `Orders that are ready: ${data.ready}. Each one gets an invoice number.`, action: 'Generate' })) return;
     setRunning(true);
     try {
       const res = await api.post('/admin/invoices/backfill', {});

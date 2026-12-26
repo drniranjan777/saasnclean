@@ -1,4 +1,5 @@
 import { tServer } from '../i18n';
+import { ask } from '../components/AskDialog';
 import { useState, useEffect } from 'react';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
@@ -56,7 +57,7 @@ export default function SubscriptionsPage() {
   };
 
   const handleDelete = async (id) => {
-    if (!confirm('Are you sure you want to delete this plan?')) return;
+    if (!await ask({ title: 'Delete this plan?', text: 'This can\'t be undone.', action: 'Delete', danger: 'delete' })) return;
     try {
       await api.delete(`/admin/plans/${id}`);
       toast.success('Plan deleted');

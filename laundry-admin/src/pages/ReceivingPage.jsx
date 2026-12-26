@@ -1,4 +1,5 @@
 import { ltr, named } from '../i18n';
+import { askText } from '../components/AskDialog';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -139,7 +140,7 @@ function ReceivingSheet({ id }) {
   };
 
   const approve = async () => {
-    const why = window.prompt('Approve the difference. Note (optional):', '');
+    const why = await askText({ title: 'Approve the difference?', label: 'Note (optional)', action: 'Approve' });
     if (why === null) return;
     try {
       const res = await api.post(`/admin/receiving/${id}/approve`, { note: why });

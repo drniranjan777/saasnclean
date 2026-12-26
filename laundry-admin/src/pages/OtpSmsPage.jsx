@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ask } from '../components/AskDialog';
 import toast from 'react-hot-toast';
 import { HiOutlineExclamation, HiOutlineLockOpen } from 'react-icons/hi';
 import api from '../api/superadmin';
@@ -151,11 +152,11 @@ function StaticOtpCard({ data, onSaved, onStale }) {
       onStale(); // e.g. changed meanwhile (409): show the current settings (the form only resets if they changed)
     } finally { setBusy(false); }
   };
-  const save = () => {
+  const save = async () => {
     if (on && scope === 'all') {
       if (!hours) { toast.error('Choose when it switches itself off'); return; }
       if (easyCode(code)) { toast.error(`${code} is too easy to guess for every number. Click "Random code".`); return; }
-      if (!window.confirm(`EVERY number will accept ${code} for the next ${AUTO_OFF_LABEL[hours]}, and no OTP SMS is sent.\n\nAnyone who knows the code can sign in to ANY customer or partner account. Turn it on?`)) return;
+      if (!await ask({ title: 'Turn on one code for every number?', text: `Every number will accept ${code} for the next ${AUTO_OFF_LABEL[hours]}, and no OTP SMS is sent.\n\nAnyone who knows the code can sign in to any customer or partner account.`, action: 'Turn on', danger: true })) return;
     }
     // The number list only matters for "Only these test numbers" (it is kept as saved otherwise)
     put({ enabled: on, code, scope, ...(scope === 'listed' ? { phones } : {}), autoOffHours: hours || null }, { updatedAt: data.updatedAt });
@@ -300,9 +301,9 @@ function BulkSmsHelp({ data, env, busy, setBusy, onSaved }) {
     const filled = data.environments?.[env]?.secrets?.authKey?.set || data.environments?.[env]?.config?.messageTemplate;
     const liveInUse = env === 'live' && data.environment === 'live' && data.enabled;
     const question = liveInUse
-      ? 'Live is in use. Copying the server .env settings into Live switches live mode off until a live test OTP is verified (OTPs use the server .env settings meanwhile). Copy them?'
-      : `Replace the ${target} settings with the server .env settings?`;
-    if ((filled || liveInUse) && !window.confirm(question)) return;
+      ? { title: 'Replace the live settings?', text: 'Live is in use. Copying the server .env settings switches live mode off until a live test OTP is verified. OTPs use the server .env settings meanwhile.' }
+      : { title: `Replace the ${target} settings?`, text: 'The server .env settings are copied over them.' };
+    if ((filled || liveInUse) && !await ask({ ...question, action: 'Replace', danger: true })) return;
     setBusy(true);
     try {
       const res = await api.post('/integrations/bulksms/import-env', { environment: env });

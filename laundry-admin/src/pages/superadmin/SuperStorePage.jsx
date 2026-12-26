@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ask } from '../../components/AskDialog';
 import toast from 'react-hot-toast';
 import superApi from '../../api/superadmin';
 import { errMsg } from '../../utils/billing';
@@ -83,10 +84,10 @@ export default function SuperStorePage() {
         <div className="mt-4 pt-4 border-t"><AddMonths account={data} months={data.months} symbol={data.country.symbol} busy={busy} onAdd={(body) => send('post', '/months', body)} /></div>
         <div className="mt-4 pt-4 border-t"><StoresAllowed stores={data.stores} busy={busy} onSave={(allowed) => send('put', '/limit', { allowed })} /></div>
         <div className="flex flex-wrap items-end gap-3 mt-4 pt-4 border-t">
-          {data.status !== 'active' && <button type="button" disabled={busy} onClick={() => window.confirm(`Start a ${data.trialDays}-day free trial from today?`) && send('post', '/trial', {})} className={`${button} bg-slate-800 text-white`}>Start {data.trialDays}-day trial</button>}
+          {data.status !== 'active' && <button type="button" disabled={busy} onClick={async () => await ask({ title: `Start a ${data.trialDays}-day free trial?`, text: 'It starts today.', action: 'Start trial' }) && send('post', '/trial', {})} className={`${button} bg-slate-800 text-white`}>Start {data.trialDays}-day trial</button>}
           <label className="text-xs text-gray-500">Change the last day<input type="date" value={end} onChange={(e) => setEnd(e.target.value)} className={input} /></label>
-          <button type="button" disabled={busy || !end} onClick={() => window.confirm(`Set the last day to ${day(end)}? A day in the past locks the store now.`) && send('post', '/end-date', { date: end }).then((ok) => ok && setEnd(''))} className={`${button} border`}>Save last day</button>
-          {data.status !== 'off' && <button type="button" disabled={busy} onClick={() => window.confirm('Switch the subscription off? The store then works without an end date and is never locked.') && send('post', '/off')} className={`${button} border ml-auto text-red-700`}>Switch subscription off</button>}
+          <button type="button" disabled={busy || !end} onClick={async () => await ask({ title: `Set the last day to ${day(end)}?`, text: 'A day in the past locks the store now.', action: 'Save last day', danger: true }) && send('post', '/end-date', { date: end }).then((ok) => ok && setEnd(''))} className={`${button} border`}>Save last day</button>
+          {data.status !== 'off' && <button type="button" disabled={busy} onClick={async () => await ask({ title: 'Switch the subscription off?', text: 'The store then works without an end date and is never locked.', action: 'Switch off', danger: true }) && send('post', '/off')} className={`${button} border ml-auto text-red-700`}>Switch subscription off</button>}
         </div>
       </section>
 
@@ -119,7 +120,7 @@ export default function SuperStorePage() {
         <div className="flex flex-wrap items-end gap-4 mt-3">
           <label className="text-xs text-gray-500">Country
             <select value={data.country.code} disabled={busy} className={input}
-              onChange={(e) => { const c = data.countries.find((x) => x.code === e.target.value); if (window.confirm(`Change the country to ${c.name}? The owner then sees the plans for ${c.name}. The store's own prices are shown in ${c.currency}; their numbers don't change.`)) send('put', '/country', { country: c.code }); }}>
+              onChange={async (e) => { const c = data.countries.find((x) => x.code === e.target.value); if (await ask({ title: `Change the country to ${c.name}?`, text: `The owner then sees the plans for ${c.name}. The store's own prices are shown in ${c.currency}; their numbers don't change.`, action: 'Change country' })) send('put', '/country', { country: c.code }); }}>
               {data.countries.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.currency})</option>)}
             </select>
           </label>

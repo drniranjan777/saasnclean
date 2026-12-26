@@ -1,4 +1,5 @@
 import { tServer, hasUpi, named } from '../i18n';
+import { askText } from '../components/AskDialog';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -128,8 +129,8 @@ export default function GarmentBillingPage() {
   };
 
   const finalize = () => run(() => api.post(`/admin/bookings/${id}/finalize-pricing`, orderDiscount !== '' ? { orderDiscount: Number(orderDiscount) } : {}), { reloadInvoice: true });
-  const reopen = () => {
-    const reason = window.prompt('Why reopen the pricing? (the current invoice stays until you finalize again)');
+  const reopen = async () => {
+    const reason = await askText({ title: 'Reopen pricing?', text: 'The current invoice stays until you finalize again.', action: 'Reopen pricing', required: true });
     if (reason) run(() => api.post(`/admin/bookings/${id}/reopen-pricing`, { reason }));
   };
 
@@ -139,7 +140,9 @@ export default function GarmentBillingPage() {
   };
   const generateInvoice = () => run(() => api.post(`/admin/bookings/${id}/invoice`), { reloadInvoice: true }).then(() => load());
   const cancelInvoice = async (reissue) => {
-    const reason = window.prompt(reissue ? 'Reason for the correction (the invoice is cancelled and a corrected one is issued with a new number):' : 'Reason for cancelling this invoice without a replacement:');
+    const reason = await askText(reissue
+      ? { title: 'Correct this invoice?', text: 'It is cancelled, and a corrected one is issued with a new number.', action: 'Cancel & re-issue', cancel: 'Go back', danger: true, required: true }
+      : { title: 'Cancel this invoice?', text: 'No new invoice is issued in its place.', action: 'Cancel invoice', cancel: 'Go back', danger: true, required: true });
     if (!reason) return;
     await run(() => api.post(`/admin/invoices/${invoice.id}/cancel`, { reason, reissue }), { reloadInvoice: true });
     load();
@@ -149,7 +152,7 @@ export default function GarmentBillingPage() {
     let reason;
     const reprint = ids && garments.filter(g => ids.includes(g.id)).some(g => g.tagPrintCount > 0);
     if (reprint) {
-      reason = window.prompt('Reason for the reprint (logged):', 'Label damaged');
+      reason = await askText({ title: 'Print the tag again?', text: 'The reason is saved in the garment\'s history.', initial: 'Label damaged', action: 'Print' });
       if (reason === null) return;
     }
     try {
@@ -168,7 +171,7 @@ export default function GarmentBillingPage() {
     if (res) { setPay({ amount: '', method: 'cash', reference: '' }); load(); }
   };
   const refund = async () => {
-    const note = window.prompt(`Refund ${rupee(payment.creditDue)} to the customer's wallet. Note:`, 'Price lower after checking the garments');
+    const note = await askText({ title: `Refund ${rupee(payment.creditDue)}?`, text: 'The amount goes to the customer\'s wallet.', label: 'Note', initial: 'Price lower after checking the garments', action: 'Refund' });
     if (note === null) return;
     const res = await run(() => api.post(`/admin/bookings/${id}/refund-credit`, { note }), { reloadInvoice: true });
     if (res) load();
@@ -241,7 +244,7 @@ export default function GarmentBillingPage() {
                     <GarmentRow key={g.id} g={g} services={services} stages={stages} locked={finalized || closed || !canBill} canEdit={canBill} busy={busy} selected={selected.has(g.id)} onToggle={() => toggle(g.id)}
                       onPrice={onPriceBlur} onPatch={(body) => patchGarment(g, body)}
                       onClone={(mode) => run(() => api.post(`/admin/garments/${g.id}/clone`, { mode, count: 1 }))}
-                      onRemove={() => { const reason = window.prompt(`Remove ${g.tagNumber}? Reason:`, 'Entered by mistake'); if (reason !== null) run(() => api.delete(`/admin/garments/${g.id}`, { data: { reason } })); }}
+                      onRemove={async () => { const reason = await askText({ title: `Remove ${g.tagNumber}?`, text: 'The garment is taken off this order.', initial: 'Entered by mistake', action: 'Remove', danger: 'delete' }); if (reason !== null) run(() => api.delete(`/admin/garments/${g.id}`, { data: { reason } })); }}
                       onStatus={(status) => run(() => api.patch(`/admin/garments/${g.id}/status`, { status })).then(() => load())}
                       onHistory={() => setHistoryOf(g.tagNumber)} />
                   ))}

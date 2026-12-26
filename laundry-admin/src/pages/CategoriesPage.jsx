@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { ask } from '../components/AskDialog';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
 import { HiPlus, HiPencil, HiTrash, HiX } from 'react-icons/hi';
@@ -60,8 +61,8 @@ export default function CategoriesPage() {
     setShowSubForm(false);
   };
 
-  const handleDeleteCat = async (id) => {
-    if (!confirm('Delete this category and all its subcategories?')) return;
+  const handleDeleteCat = async ({ id, name }) => {
+    if (!await ask({ title: `Delete ${name}?`, text: 'Its sub-categories and items are deleted too. Old orders keep them.', action: 'Delete', danger: 'delete' })) return;
     try { await api.delete(`/admin/categories/${id}`); toast.success('Deleted'); fetchCategories(); }
     catch (err) { toast.error(err.message || 'Failed'); }
   };
@@ -99,8 +100,8 @@ export default function CategoriesPage() {
     setShowCatForm(false);
   };
 
-  const handleDeleteSub = async (id) => {
-    if (!confirm('Delete this sub-category?')) return;
+  const handleDeleteSub = async ({ id, name }) => {
+    if (!await ask({ title: `Delete ${name}?`, text: 'Its items are not deleted. They stay in the category.', action: 'Delete', danger: 'delete' })) return;
     try { await api.delete(`/admin/subcategories/${id}`); toast.success('Deleted'); fetchCategories(); }
     catch (err) { toast.error(err.message || 'Failed'); }
   };
@@ -177,7 +178,7 @@ export default function CategoriesPage() {
                 <div className="flex items-center gap-2">
                   <button onClick={() => handleAddSub(cat.id)} className="px-3 py-1.5 bg-secondary/10 text-secondary rounded-lg text-xs font-medium hover:bg-secondary/20">+ Sub-category</button>
                   <button onClick={() => handleEditCat(cat)} className="p-1.5 text-gray-400 hover:text-blue-500"><HiPencil className="w-4 h-4" /></button>
-                  <button onClick={() => handleDeleteCat(cat.id)} className="p-1.5 text-gray-400 hover:text-red-500"><HiTrash className="w-4 h-4" /></button>
+                  <button onClick={() => handleDeleteCat(cat)} className="p-1.5 text-gray-400 hover:text-red-500"><HiTrash className="w-4 h-4" /></button>
                 </div>
               </div>
 
@@ -192,7 +193,7 @@ export default function CategoriesPage() {
                       </div>
                       <div className="flex gap-1">
                         <button onClick={() => handleEditSub(sub, cat.id)} className="p-1 text-gray-400 hover:text-blue-500"><HiPencil className="w-3.5 h-3.5" /></button>
-                        <button onClick={() => handleDeleteSub(sub.id)} className="p-1 text-gray-400 hover:text-red-500"><HiTrash className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => handleDeleteSub(sub)} className="p-1 text-gray-400 hover:text-red-500"><HiTrash className="w-3.5 h-3.5" /></button>
                       </div>
                     </div>
                   ))}

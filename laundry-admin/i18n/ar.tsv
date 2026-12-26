@@ -180,7 +180,6 @@ none	لا يوجد
 Remove the saved {0} for {1}?	هل تريد إزالة {0} المحفوظ لـ {1}؟
 Removed	تمت الإزالة
 Verify test mode first (Save, then test it on the Test tab).	تحقق من وضع الاختبار أولًا (احفظ، ثم اختبره في تبويب الاختبار).
-Switch to LIVE? Real payments / real OTP messages will be used. The live connection is tested first and live mode is only switched on if it passes.	هل تريد التبديل إلى الوضع الفعلي (LIVE)؟ سيتم استخدام مدفوعات حقيقية / رسائل OTP حقيقية. يُختبر الاتصال الفعلي أولًا ولا يتم تشغيل الوضع الفعلي إلا إذا نجح الاختبار.
 In use:	المستخدم حاليًا:
 LIVE	فعلي
 Test	اختبار
@@ -452,7 +451,6 @@ Category, name, and price are required	الفئة والاسم والسعر مط
 Item updated	تم تحديث الصنف
 Item created	تم إنشاء الصنف
 Failed to save	فشل الحفظ
-Delete this item?	هل تريد حذف هذا الصنف؟
 Item deleted	تم حذف الصنف
 Failed	فشلت العملية
 Add Item	إضافة صنف
@@ -504,11 +502,9 @@ Failed to fetch categories	فشل جلب الفئات
 Name and slug are required	الاسم والمعرّف مطلوبان
 Category updated	تم تحديث الفئة
 Category created	تم إنشاء الفئة
-Delete this category and all its subcategories?	هل تريد حذف هذه الفئة وجميع فئاتها الفرعية؟
 Deleted	تم الحذف
 Sub-category updated	تم تحديث الفئة الفرعية
 Sub-category created	تم إنشاء الفئة الفرعية
-Delete this sub-category?	هل تريد حذف هذه الفئة الفرعية؟
 Add Category	إضافة فئة
 Edit Category	تعديل الفئة
 New Category	فئة جديدة
@@ -621,12 +617,7 @@ Could not load the order	تعذّر تحميل الطلب
 It may belong to another store, or the link is wrong.	قد يكون تابعًا لمتجر آخر، أو أن الرابط غير صحيح.
 Back to orders	العودة إلى الطلبات
 Enter an amount	أدخل مبلغًا
-Why reopen the pricing? (the current invoice stays until you finalize again)	لماذا تريد إعادة فتح التسعير؟ (تبقى الفاتورة الحالية إلى أن تعتمد التسعير مرة أخرى)
-Reason for the correction (the invoice is cancelled and a corrected one is issued with a new number):	سبب التصحيح (تُلغى الفاتورة وتصدر فاتورة مصححة برقم جديد):
-Reason for cancelling this invoice without a replacement:	سبب إلغاء هذه الفاتورة دون إصدار بديل:
-Reason for the reprint (logged):	سبب إعادة الطباعة (يُسجَّل):
 Label damaged	البطاقة تالفة
-Refund {0} to the customer's wallet. Note:	استرداد {0} إلى محفظة العميل. ملاحظة:
 Price lower after checking the garments	السعر أقل بعد فحص القطع
 Order #	رقم الطلب
 Garments & billing	القطع والفوترة
@@ -647,7 +638,6 @@ Service	الخدمة
 Disc.	الخصم
 Extra	إضافي
 Total	الإجمالي
-Remove {0}? Reason:	هل تريد إزالة {0}؟ السبب:
 Entered by mistake	أُدخلت بالخطأ
 Garment	القطعة
 Custom…	مخصص…
@@ -785,8 +775,6 @@ December	ديسمبر
 store	المتجر
 Could not load the settings	تعذر تحميل الإعدادات
 Could not save	تعذر الحفظ
-Restore every global setting to the default? Store overrides stay.	هل تريد استعادة القيم الافتراضية لكل الإعدادات العامة؟ ستبقى تخصيصات المتاجر كما هي.
-Remove this store's overrides so it uses the global settings?	هل تريد إزالة تخصيصات هذا المتجر ليستخدم الإعدادات العامة؟
 Use an image under 2 MB	استخدم صورة أصغر من 2 MB
 Uploaded. Save to use it.	تم الرفع. احفظ لاستخدامه.
 Upload failed	فشل الرفع
@@ -840,7 +828,6 @@ Live preview · sample data	معاينة مباشرة · بيانات تجريب
 Test print	طباعة تجريبية
 Preview	معاينة
 Thermal and label sizes depend on the printer driver. Check alignment with a test print and use the printer offsets if needed.	تعتمد المقاسات الحرارية ومقاسات الملصقات على برنامج تشغيل الطابعة. تحقق من المحاذاة بطباعة تجريبية واستخدم إزاحات الطابعة عند الحاجة.
-Generate invoices for {0} order(s) that are ready?	هل تريد إنشاء فواتير للطلبات الجاهزة (العدد: {0})؟
 {0} failed: {1}	فشل {0}: {1}
 Orders without an invoice	طلبات بلا فاتورة
 Generating…	جارٍ الإنشاء…
@@ -891,7 +878,6 @@ Name and code are required	الاسم والرمز مطلوبان
 Location updated	تم تحديث المتجر
 Location added	تمت إضافة المتجر
 Failed to save location	تعذر حفظ المتجر
-Deactivate {0}? Its staff can't log in and it stops taking new orders until you activate it again.	هل تريد إلغاء تنشيط {0}؟ لن يتمكن موظفوه من تسجيل الدخول وسيتوقف عن استقبال الطلبات الجديدة حتى تعيد تنشيطه.
 Location deactivated	تم إلغاء تنشيط المتجر
 Location activated	تم تنشيط المتجر
 Name, email and phone are required	الاسم والبريد الإلكتروني والهاتف مطلوبة
@@ -958,7 +944,6 @@ Failed to load prices	تعذر تحميل الأسعار
 Saved {0} price{1} for {2}	تم حفظ الأسعار في {2} (العدد: {0})
 Failed to save prices	تعذر حفظ الأسعار
 Prices at {0}	الأسعار في {0}
-Discard unsaved price changes?	هل تريد تجاهل تغييرات الأسعار غير المحفوظة؟
 {0} unsaved change{1}	تغييرات غير محفوظة: {0}
 Blank price = catalogue price	السعر الفارغ = سعر قائمة الأصناف
 Save prices	حفظ الأسعار
@@ -972,7 +957,6 @@ Failed to load slot capacity	تعذر تحميل سعة الفترات
 Saved capacity for {0} slot{1} at {2}	تم حفظ السعة في {2} (عدد الفترات: {0})
 Failed to save slot capacity	تعذر حفظ سعة الفترات
 Pickup slots at {0}	فترات الاستلام في {0}
-Discard unsaved capacity changes?	هل تريد تجاهل تغييرات السعة غير المحفوظة؟
 Blank = slot default · 0 closes the slot here	فارغ = القيمة الافتراضية للفترة · 0 يغلق الفترة هنا
 Save capacity	حفظ السعة
 How many pickups each slot takes per day at this store. Other stores keep their own count.	عدد عمليات الاستلام التي تقبلها كل فترة يوميًا في هذا المتجر. تحتفظ المتاجر الأخرى بأعدادها الخاصة.
@@ -1152,7 +1136,6 @@ Waiting to be received or approved	بانتظار الاستلام أو الاع
 No orders match.	لا توجد طلبات مطابقة.
 Nothing is waiting. Orders appear here once the partner picks them up.	لا يوجد شيء بالانتظار. تظهر الطلبات هنا بعد أن يستلمها المندوب.
 Could not save the count	تعذر حفظ العدد
-Approve the difference. Note (optional):	اعتماد الفرق. ملاحظة (اختياري):
 Could not approve	تعذر الاعتماد
 Garments & billing →	القطع والفوترة →
 Garments & tags →	القطع والبطاقات →
@@ -1202,7 +1185,6 @@ Picked up, to be billed / processing	تم الاستلام، بانتظار ال
 Delivered bulk orders	طلبات الجملة التي تم توصيلها
 # pages/ServicesPage.jsx
 {0} is now the default service	أصبحت {0} الخدمة الافتراضية
-Delete {0}? If orders use it, it is turned off instead.	هل تريد حذف {0}؟ إذا كانت هناك طلبات تستخدمها، فسيتم إيقافها بدلًا من ذلك.
 Shown to pickup partners when they record garments, and used to price each garment at the store.	تظهر لمندوبي الاستلام عند تسجيل القطع، وتُستخدم لتسعير كل قطعة في المتجر.
 Add service	إضافة خدمة
 Off	متوقفة
@@ -1250,7 +1232,6 @@ Failed to fetch plans	تعذر جلب الخطط
 Name and price are required	الاسم والسعر مطلوبان
 Plan updated	تم تحديث الخطة
 Plan created	تم إنشاء الخطة
-Are you sure you want to delete this plan?	هل أنت متأكد من حذف هذه الخطة؟
 Plan deleted	تم حذف الخطة
 Subscription Plans	خطط الاشتراك
 Add Plan	إضافة خطة
@@ -1278,7 +1259,6 @@ The password needs at least 8 characters	يجب أن تتكون كلمة الم�
 Choose what this person does	اختر مهمة هذا الشخص
 Choose the store they work at	اختر المتجر الذي يعمل فيه
 Could not load the team	تعذر تحميل الفريق
-Switch off {0}'s account? They can't sign in until you switch it on again.	هل تريد إيقاف حساب {0}؟ لن يتمكن من تسجيل الدخول حتى تعيد تشغيله.
 {0} switched off	تم إيقاف {0}
 {0} can sign in again	يمكن لـ {0} تسجيل الدخول مرة أخرى
 Could not change the account	تعذر تغيير الحساب
@@ -1401,7 +1381,6 @@ Fill all required fields	يرجى تعبئة جميع الحقول المطلو�
 Credit amount must be >= pay amount	يجب أن يكون مبلغ الرصيد >= مبلغ الدفع
 Package updated	تم تحديث الباقة
 Package created	تم إنشاء الباقة
-Are you sure you want to delete this package?	هل تريد بالتأكيد حذف هذه الباقة؟
 Package deleted	تم حذف الباقة
 Wallet Packages	باقات المحفظة
 Add Package	إضافة باقة
@@ -1915,7 +1894,6 @@ Bill #{0} was put on hold	تم تعليق الفاتورة #{0}
 No connection. The bill you left is put on hold as soon as the server answers: keep this tab open.	لا يوجد اتصال. سيتم تعليق الفاتورة التي تركتها فور استجابة الخادم: أبقِ علامة التبويب هذه مفتوحة.
 It is in the list of waiting bills as it was last saved: check it there.	هي في قائمة الفواتير المنتظرة كما حُفظت آخر مرة: تحقق منها هناك.
 The bill you left could not be put on hold. {0}{1}	تعذّر تعليق الفاتورة التي تركتها. {0}{1}
-The bill could not be put on hold. Sign out anyway? Changes made just now may be lost.	تعذّر تعليق الفاتورة. هل تريد تسجيل الخروج على أي حال؟ قد تُفقد التغييرات التي أُجريت للتو.
 # pages/pos/useCatalogue.js
 Items of {0} could not be loaded.	تعذّر تحميل أصناف {0}.
 {0} categories	فئات {0}
@@ -3565,3 +3543,53 @@ By service and item	حسب الخدمة والصنف
 Choose a service	اختر خدمة
 {0}: prices	أسعار {0}
 {0} pieces	{0} قطعة
+# components/AskDialog.jsx (the panel's own questions)
+Continue	متابعة
+You will have to enter it again to use it.	سيتعين عليك إدخاله مرة أخرى لاستخدامه.
+Switch to live mode?	هل تريد التبديل إلى الوضع الفعلي؟
+Real payments and real OTP messages will be used. The live connection is tested first, and live mode is switched on only if it passes.	سيتم استخدام مدفوعات حقيقية ورسائل OTP حقيقية. يُختبر الاتصال الفعلي أولًا، ولا يُشغَّل الوضع الفعلي إلا إذا نجح الاختبار.
+Switch to live	التبديل إلى الوضع الفعلي
+It can no longer be chosen. Items that already use it keep it.	لن يمكن اختيارها بعد الآن. تحتفظ بها الأصناف التي تستخدمها حاليًا.
+Delete {0}?	هل تريد حذف {0}؟
+It can no longer be added to a bill. Old orders keep it.	لن يمكن إضافته إلى أي فاتورة بعد الآن. تحتفظ به الطلبات القديمة.
+Its sub-categories and items are deleted too. Old orders keep them.	تُحذف أيضًا فئاتها الفرعية وأصنافها. تحتفظ بها الطلبات القديمة.
+Its items are not deleted. They stay in the category.	لا تُحذف أصنافها، بل تبقى في الفئة.
+This can't be undone.	لا يمكن التراجع عن ذلك.
+Reopen pricing?	هل تريد إعادة فتح التسعير؟
+The current invoice stays until you finalize again.	تبقى الفاتورة الحالية إلى أن تعتمد التسعير مرة أخرى.
+Correct this invoice?	هل تريد تصحيح هذه الفاتورة؟
+It is cancelled, and a corrected one is issued with a new number.	تُلغى الفاتورة وتصدر فاتورة مصححة برقم جديد.
+Go back	رجوع
+Cancel this invoice?	هل تريد إلغاء هذه الفاتورة؟
+No new invoice is issued in its place.	لن تصدر فاتورة جديدة بدلًا منها.
+Cancel invoice	إلغاء الفاتورة
+Print the tag again?	هل تريد طباعة البطاقة مرة أخرى؟
+The reason is saved in the garment's history.	يُحفظ السبب في سجل القطعة.
+Refund {0}?	هل تريد استرداد {0}؟
+The amount goes to the customer's wallet.	يُضاف المبلغ إلى محفظة العميل.
+The garment is taken off this order.	تُزال القطعة من هذا الطلب.
+Restore the default settings?	هل تريد استعادة الإعدادات الافتراضية؟
+Every global setting goes back to its default. Settings of single stores stay.	تعود كل الإعدادات العامة إلى قيمها الافتراضية. تبقى إعدادات المتاجر الخاصة كما هي.
+Use the global settings?	هل تريد استخدام الإعدادات العامة؟
+This store's own invoice settings are removed.	تُزال إعدادات الفواتير الخاصة بهذا المتجر.
+Generate the invoices?	هل تريد إنشاء الفواتير؟
+Orders that are ready: {0}. Each one gets an invoice number.	الطلبات الجاهزة: {0}. يحصل كل طلب على رقم فاتورة.
+Deactivate {0}?	هل تريد إلغاء تنشيط {0}؟
+Its staff can't sign in and it stops taking new orders until you activate it again.	لن يتمكن موظفوه من تسجيل الدخول وسيتوقف عن استقبال الطلبات الجديدة حتى تنشّطه مرة أخرى.
+Discard your changes?	هل تريد تجاهل تغييراتك؟
+The new prices are not saved yet.	لم تُحفظ الأسعار الجديدة بعد.
+Discard	تجاهل
+Keep editing	متابعة التعديل
+The new capacity is not saved yet.	لم تُحفظ السعة الجديدة بعد.
+Customers can no longer use it.	لن يتمكن العملاء من استخدامه بعد الآن.
+Approve the difference?	هل تريد اعتماد الفرق؟
+Approve	اعتماد
+If orders use this service, it is switched off instead, and those orders keep it.	إذا كانت هناك طلبات تستخدم هذه الخدمة، فسيتم إيقافها بدلًا من حذفها، وتحتفظ بها تلك الطلبات.
+Delete this plan?	هل تريد حذف هذه الخطة؟
+Switch off {0}'s account?	هل تريد إيقاف حساب {0}؟
+They can't sign in until you switch it on again.	لن يتمكن من تسجيل الدخول حتى تعيد تشغيله.
+Delete this package?	هل تريد حذف هذه الباقة؟
+Sign out anyway?	هل تريد تسجيل الخروج على أي حال؟
+The bill could not be put on hold. Changes made just now may be lost.	تعذّر تعليق الفاتورة. قد تُفقد التغييرات التي أُجريت للتو.
+Sign out	تسجيل الخروج
+Customers can no longer choose this time.	لن يتمكن العملاء من اختيار هذا الوقت بعد الآن.

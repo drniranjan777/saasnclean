@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { ask } from '../components/AskDialog';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
 import { HiPlus, HiPencil, HiTrash, HiX } from 'react-icons/hi';
@@ -69,7 +70,7 @@ export default function ContentPage() {
   };
 
   const handleDeleteFaq = async (id) => {
-    if (!confirm('Delete this FAQ?')) return;
+    if (!await ask({ title: 'Delete this FAQ?', text: 'This can\'t be undone.', action: 'Delete', danger: 'delete' })) return;
     try { await api.delete(`/admin/faqs/${id}`); toast.success('FAQ deleted'); fetchFaqs(); }
     catch (err) { toast.error(err.message || 'Failed'); }
   };
@@ -101,7 +102,7 @@ export default function ContentPage() {
   };
 
   const handleDeleteContent = async (id) => {
-    if (!confirm('Delete this content page?')) return;
+    if (!await ask({ title: 'Delete this content page?', text: 'This can\'t be undone.', action: 'Delete', danger: 'delete' })) return;
     try { await api.delete(`/admin/content/${id}`); toast.success('Content deleted'); fetchAllContent(); }
     catch (err) { toast.error(err.message || 'Failed'); }
   };

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ask } from './AskDialog';
 import { HiOutlineTrash, HiOutlineUpload } from 'react-icons/hi';
 import api from '../api/axios';
 import { mediaUrl } from '../api/company';
@@ -27,7 +28,7 @@ export default function OwnIcons({ image, search, onPick }) {
     } catch (err) { if (here.current) { setError(err?.message || 'The icon could not be uploaded. Try again.'); setBusy(false); } }
   };
   const remove = async (icon) => {
-    if (!window.confirm('Delete this icon?')) return;
+    if (!await ask({ title: 'Delete this icon?', text: 'It can no longer be chosen. Items that already use it keep it.', action: 'Delete', danger: 'delete' })) return;
     setError('');
     try { await api.delete(`/admin/icons/${icon.id}`); setList((l) => ({ ...l, own: l.own.filter((i) => i.id !== icon.id) })); } catch (err) { setError(err?.message || 'The icon could not be deleted. Try again.'); }
   };

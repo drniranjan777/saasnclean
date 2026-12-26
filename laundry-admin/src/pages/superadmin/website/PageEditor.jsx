@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ask } from '../../../components/AskDialog';
 import { Link, useParams } from 'react-router-dom';
 import { HiOutlineArrowLeft, HiOutlineCheck, HiOutlineExclamation, HiOutlineExternalLink, HiOutlineEye, HiOutlineEyeOff, HiOutlinePlus } from 'react-icons/hi';
 import toast from 'react-hot-toast';
@@ -42,7 +43,7 @@ export default function PageEditor() {
   };
   const run = (fn) => async () => { if (latest.current) return; latest.current = true; setBusy(true); try { await fn(); } catch (err) { fail(err); } finally { latest.current = false; setBusy(false); } };
   const publish = run(async () => { await save(true); const r = await superApi.post(`/website/pages/${id}/publish`); setPage(r.data); toast.success('Published. The website shows it in a few seconds.'); });
-  const step = (name, question) => run(async () => { if (!window.confirm(question)) return; const r = await superApi.post(`/website/pages/${id}/${name}`); show(r.data); toast.success(r.message); });
+  const step = (name, question) => async () => { if (await ask({ ...question, danger: true })) await run(async () => { const r = await superApi.post(`/website/pages/${id}/${name}`); show(r.data); toast.success(r.message); })(); };
   const preview = async () => {
     const tab = window.open('', '_blank'); if (tab) tab.opener = null; // opened by the click itself, or the browser blocks it
     await run(async () => { try { const p = await save(true); const fresh = p.previewPath ? p : (await superApi.get(`/website/pages/${id}`)).data; if (tab) tab.location.href = url + fresh.previewPath; else window.location.href = url + fresh.previewPath; } catch (e) { tab?.close(); throw e; } })();
@@ -106,7 +107,7 @@ export default function PageEditor() {
                   <div className="flex items-center gap-2 pl-5 pr-3">
                     <button type="button" aria-expanded={on} onClick={() => setOpen(on ? null : b._k)} className="flex-1 min-w-0 py-4 text-left"><span className="block text-sm font-semibold text-gray-800">{def.label}{b.hidden && ' (hidden)'}</span>{name && <span className="block text-sm text-gray-500 truncate" dir="auto">{name}</span>}</button>
                     <IconButton label={b.hidden ? `Show ${def.label}` : `Hide ${def.label}`} icon={b.hidden ? HiOutlineEyeOff : HiOutlineEye} onClick={() => setBlocks(doc.blocks.map((x) => (x === b ? { ...b, hidden: !b.hidden } : x)))} />
-                    <Tools i={i} count={doc.blocks.length} name={def.label} move={(by) => setBlocks(moved(doc.blocks, i, by))} copy={def.only ? null : () => { const c = { ...withKeys(def.fields, b), anchor: '', _k: newKey() }; const out = [...doc.blocks]; out.splice(i + 1, 0, c); setBlocks(out); setOpen(c._k); }} remove={def.only ? null : () => window.confirm(`Remove “${def.label}” from this page?`) && setBlocks(doc.blocks.filter((x) => x !== b))} />
+                    <Tools i={i} count={doc.blocks.length} name={def.label} move={(by) => setBlocks(moved(doc.blocks, i, by))} copy={def.only ? null : () => { const c = { ...withKeys(def.fields, b), anchor: '', _k: newKey() }; const out = [...doc.blocks]; out.splice(i + 1, 0, c); setBlocks(out); setOpen(c._k); }} remove={def.only ? null : async () => await ask({ title: `Remove “${def.label}” from this page?`, action: 'Remove', danger: 'delete' }) && setBlocks(doc.blocks.filter((x) => x !== b))} />
                   </div>
                   {on && <div className="px-5 pb-5 border-t pt-4"><Fields fields={{ ...def.fields, anchor: schema.common.anchor }} value={b} onChange={(v) => setBlocks(doc.blocks.map((x) => (x === b ? v : x)))} ctx={{ linkList: 'website-links' }} /></div>}
                 </section>
@@ -119,8 +120,8 @@ export default function PageEditor() {
         {(page.changed || (page.published && !page.locked)) && (
           <section className="flex flex-wrap items-center gap-3 text-sm text-gray-600">
             {page.liveAt && <span>Last published {day(page.liveAt)}.</span>}
-            {page.changed && <button type="button" disabled={busy} onClick={step('discard', 'Drop all changes that are not published, and go back to what the website shows now?')} className={plain}>Drop unpublished changes</button>}
-            {page.published && !page.locked && <button type="button" disabled={busy} onClick={step('unpublish', 'Take this page off the website? The draft stays here.')} className={`${plain} text-red-700`}>Take off the website</button>}
+            {page.changed && <button type="button" disabled={busy} onClick={step('discard', { title: 'Drop unpublished changes?', text: 'The page goes back to what the website shows now.', action: 'Drop changes' })} className={plain}>Drop unpublished changes</button>}
+            {page.published && !page.locked && <button type="button" disabled={busy} onClick={step('unpublish', { title: 'Take this page off the website?', text: 'The draft stays here.', action: 'Take off' })} className={`${plain} text-red-700`}>Take off the website</button>}
           </section>
         )}
       </div>

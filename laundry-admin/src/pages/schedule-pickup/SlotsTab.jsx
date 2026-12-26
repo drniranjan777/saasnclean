@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ask } from '../../components/AskDialog';
 import toast from 'react-hot-toast';
 import { HiOutlinePlus, HiOutlinePencil, HiOutlineTrash } from 'react-icons/hi';
 import api from '../../api/axios';
@@ -35,7 +36,7 @@ export default function SlotsTab({ isAdmin }) {
     } catch (err) { toast.error(err.message || 'Could not update'); }
   };
   const remove = async (slot) => {
-    if (!confirm(`Delete the ${slot.label} slot?`)) return;
+    if (!await ask({ title: `Delete the ${slot.label} slot?`, text: 'Customers can no longer choose this time.', action: 'Delete', danger: 'delete' })) return;
     try {
       await api.delete(`/admin/pickup/slots/${slot.id}`);
       toast.success('Slot deleted');

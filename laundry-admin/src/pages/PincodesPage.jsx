@@ -1,4 +1,5 @@
 import { country } from '../i18n';
+import { ask } from '../components/AskDialog';
 import RegionSelect, { regionName } from '../components/RegionSelect';
 import { useState, useEffect } from 'react';
 import api from '../api/axios';
@@ -76,7 +77,7 @@ export default function PincodesPage() {
   };
 
   const handleDelete = async (id) => {
-    if (!confirm('Delete this serviceable area?')) return;
+    if (!await ask({ title: 'Delete this serviceable area?', text: 'This can\'t be undone.', action: 'Delete', danger: 'delete' })) return;
     try {
       await api.delete(`/admin/pincodes/${id}`);
       toast.success(SAY.deleted);
