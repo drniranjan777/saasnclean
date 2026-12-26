@@ -67,3 +67,17 @@ test('a category in an order is deleted from every list, the order stays, and it
   const next = await add('/admin/categories', { name: NAME }); expect(await listed(next.id)).toBeTruthy();
   expect((await call('delete', `/admin/categories/${next.id}`)).status).toBe(200); expect(await Category.findByPk(next.id)).toBeNull(); // in no order: really gone
 });
+
+test('all items in one list, each with its category; items priced per service; an item moves to another category', async () => {
+  const one = await add('/admin/categories', { name: `One ${RUN}` }); const two = await add('/admin/categories', { name: `Two ${RUN}` });
+  const shirt = await add('/admin/items', { categoryId: two.id, name: `Shirt ${RUN}`, price: 5 });
+  expect((await call('post', '/admin/items', { categoryId: two.id, name: `Izar ${RUN}` })).status).toBe(422);
+  const izar = await add('/admin/items', { categoryId: two.id, name: `Izar ${RUN}`, servicePricesOnly: true });
+  const all = async (as) => { const r = await request(app).get(`${API}/categories/all/items?limit=100&search=${RUN}`).set(as ? { Authorization: `Bearer ${token}` } : {}); expect(r.status).toBe(200); return r.body.data.items.map((x) => [x.name, x.category.name]).sort(); };
+  expect(await all(true)).toEqual([[izar.name, two.name], [shirt.name, two.name]]);
+  expect(await all(false)).toEqual([[shirt.name, two.name]]); // customers can't order one without a price of its own
+  expect((await call('put', `/admin/items/${izar.id}`, { name: `Lungi ${RUN}`, categoryId: one.id, price: 0 })).status).toBe(200);
+  expect(await all(true)).toEqual([[`Lungi ${RUN}`, one.name], [shirt.name, two.name]]);
+  expect((await call('put', `/admin/items/${izar.id}`, { categoryId: crypto.randomUUID() })).status).toBe(404);
+  expect((await Item.findByPk(izar.id)).servicePricesOnly).toBe(true);
+});

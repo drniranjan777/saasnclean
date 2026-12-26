@@ -16,6 +16,7 @@ const EMPTY_FORM = {
 
 export default function CataloguePage() {
   const [items, setItems] = useState([]);
+  const [byService, setByService] = useState(false); // this store has items priced per service: a new one can be too
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -40,37 +41,40 @@ export default function CataloguePage() {
     setShowForm(true);
     setSearchParams({}, { replace: true });
   }, []);
+  useEffect(() => { // known only once the items are there, when the form may be open already
+    if (byService && !editId) setForm((f) => ({ ...f, servicePricesOnly: true }));
+  }, [byService]);
+  // Services → Prices links here to rename an item
+  useEffect(() => {
+    const id = searchParams.get('edit');
+    if (!id) return;
+    setSearchParams({}, { replace: true });
+    api.get(`/categories/items/${id}`).then((res) => handleEdit(res.data)).catch((err) => toast.error(err.message || 'Failed'));
+  }, []);
   useEffect(() => { fetchItems(); }, [page, filterCat, filterSubCat]);
 
   const fetchCategories = async () => {
     try {
       const res = await api.get('/categories');
       setCategories(res.data || []);
-      if (res.data?.length) setFilterCat((c) => c || res.data[0].id); // opens with the first category's items
     } catch (err) { /* ignore */ }
   };
 
   const fetchItems = async () => {
     setLoading(true);
     try {
-      if (filterCat) {
-        const params = { page, limit: 15 };
-        if (filterSubCat) params.subCategoryId = filterSubCat;
-        if (search) params.search = search;
-        const res = await api.get(`/categories/${filterCat}/items`, { params });
-        setItems(res.data?.items || []);
-        setTotalPages(res.data?.totalPages || 1);
-      } else if (categories.length > 0) {
-        // Load from first category by default
-        const res = await api.get(`/categories/${categories[0]?.id}/items`, { params: { page, limit: 15 } });
-        setItems(res.data?.items || []);
-        setTotalPages(res.data?.totalPages || 1);
-        if (!filterCat && categories[0]) setFilterCat(categories[0].id);
-      } else {
-        setItems([]);
-      }
+      const params = { page, limit: 15 };
+      if (filterSubCat) params.subCategoryId = filterSubCat;
+      if (search) params.search = search;
+      const res = await api.get(`/categories/${filterCat || 'all'}/items`, { params });
+      const list = res.data?.items || [];
+      setItems(list);
+      setTotalPages(res.data?.totalPages || 1);
+      if (list.some((i) => i.servicePricesOnly)) setByService(true);
     } catch (err) {
       setItems([]);
+      // A store server from before "all" lists one category at a time
+      if (!filterCat) await api.get('/categories').then((r) => { if (r.data?.length) setFilterCat(r.data[0].id); }).catch(() => {});
     } finally {
       setLoading(false);
     }
@@ -85,7 +89,7 @@ export default function CataloguePage() {
   // Icon shown when the item has none of its own: guessed from the name, else the category's
   const formCategoryIcon = categories.find(c => c.id === form.categoryId)?.icon;
   const autoIconEntry = clothIcon(iconKeyForName(form.name)) || clothIcon(formCategoryIcon);
-  const listCategoryIcon = categories.find(c => c.id === filterCat)?.icon;
+  const categoryOf = (item) => categories.find(c => c.id === item.categoryId);
 
   const resetForm = () => {
     setForm(EMPTY_FORM);
@@ -93,8 +97,11 @@ export default function CataloguePage() {
     setShowForm(false);
   };
 
+  const openNew = () => { setForm({ ...EMPTY_FORM, categoryId: filterCat, servicePricesOnly: byService }); setShowForm(true); };
+
   const handleSave = async () => {
-    if (!form.categoryId || !form.name || !form.price) { toast.error('Category, name, and price are required'); return; }
+    if (!form.categoryId || !form.name) { toast.error('Choose a category and enter a name'); return; }
+    if (!form.price && !form.servicePricesOnly) { toast.error('Enter a price'); return; }
     try {
       const payload = {
         categoryId: form.categoryId,
@@ -102,7 +109,7 @@ export default function CataloguePage() {
         name: form.name,
         ...(country.arabic && { nameAr: form.nameAr || '' }),
         brand: form.brand || null,
-        price: parseFloat(form.price),
+        price: form.servicePricesOnly ? 0 : parseFloat(form.price),
         originalPrice: form.originalPrice ? parseFloat(form.originalPrice) : null,
         discountPercent: parseInt(form.discountPercent) || 0,
         colors: form.colors ? form.colors.split(',').map(c => c.trim()).filter(Boolean) : null,
@@ -116,8 +123,8 @@ export default function CataloguePage() {
         await api.put(`/admin/items/${editId}`, payload);
         toast.success('Item updated');
       } else {
-        await api.post('/admin/items', payload);
-        toast.success('Item created');
+        await api.post('/admin/items', { ...payload, servicePricesOnly: Boolean(form.servicePricesOnly) });
+        toast.success(form.servicePricesOnly ? 'Item created. Now set its prices in Services.' : 'Item created');
       }
       resetForm();
       fetchItems();
@@ -150,7 +157,7 @@ export default function CataloguePage() {
     <div>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <h2 className="text-2xl font-bold text-gray-800">Catalogue</h2>
-        <button onClick={() => { resetForm(); setShowForm(!showForm); }} className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary-dark">
+        <button onClick={() => { resetForm(); if (!showForm) openNew(); }} className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary-dark">
           {showForm ? <HiX className="w-4 h-4" /> : <HiPlus className="w-4 h-4" />}
           {showForm ? 'Cancel' : 'Add Item'}
         </button>
@@ -177,6 +184,10 @@ export default function CataloguePage() {
             <input placeholder="Discount %" type="number" value={form.discountPercent} onChange={(e) => setForm({ ...form, discountPercent: e.target.value })} className="px-3 py-2 border rounded-lg text-sm" />
             <input placeholder="Colors (comma separated)" value={form.colors} onChange={(e) => setForm({ ...form, colors: e.target.value })} className="px-3 py-2 border rounded-lg text-sm" />
             <input placeholder="Sizes (comma separated)" value={form.sizes} onChange={(e) => setForm({ ...form, sizes: e.target.value })} className="px-3 py-2 border rounded-lg text-sm" />
+            {byService && !editId && <label className="flex items-center gap-2 px-3 py-2">
+              <input type="checkbox" checked={Boolean(form.servicePricesOnly)} onChange={(e) => setForm({ ...form, servicePricesOnly: e.target.checked })} className="rounded" />
+              <span className="text-sm">A price for each service</span>
+            </label>}
             <label className="flex items-center gap-2 px-3 py-2">
               <input type="checkbox" checked={form.isAddOn} onChange={(e) => setForm({ ...form, isAddOn: e.target.checked })} className="rounded" />
               <span className="text-sm">Add-On</span>
@@ -241,13 +252,13 @@ export default function CataloguePage() {
                 <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-400">{categories.length ? 'No items found. Select a category or add items.' : <>Add a category first, then its items. <Link to="/categories" className="text-primary font-semibold hover:underline">Add your first category</Link></>}</td></tr>
               ) : (
                 items.map((item) => {
-                  const Icon = itemIcon({ icon: item.icon, name: item.name, categoryIcon: listCategoryIcon });
+                  const Icon = itemIcon({ icon: item.icon, name: item.name, categoryIcon: categoryOf(item)?.icon });
                   return (
                   <tr key={item.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 font-medium">
                       <div className="flex items-center gap-2.5">
                         <IconPicture image={item.imageUrl} Icon={Icon} box="w-8 h-8 rounded-lg" glyph="w-5 h-5" />
-                        {named(item.name)}
+                        <span>{named(item.name)}{!filterCat && <span className="block text-xs font-normal text-gray-400">{categoryOf(item)?.name}</span>}</span>
                       </div>
                     </td>
                     <td className="px-4 py-3 hidden md:table-cell text-gray-500">{item.brand || '—'}</td>
@@ -271,7 +282,7 @@ export default function CataloguePage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-1">
-                        <button onClick={() => handleEdit(item)} className="p-1 text-gray-400 hover:text-blue-500"><HiPencil className="w-4 h-4" /></button>
+                        <button onClick={() => handleEdit(item)} title="Edit" className="p-1 text-gray-400 hover:text-blue-500"><HiPencil className="w-4 h-4" /></button>
                         <button onClick={() => handleDelete(item)} className="p-1 text-gray-400 hover:text-red-500"><HiTrash className="w-4 h-4" /></button>
                       </div>
                     </td>

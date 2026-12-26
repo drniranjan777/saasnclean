@@ -1,6 +1,7 @@
 import { tServer, country, named } from '../i18n';
 import { ask } from '../components/AskDialog';
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { HiOutlinePlus, HiOutlinePencil, HiOutlineTrash, HiOutlineCurrencyRupee, HiOutlineStar } from 'react-icons/hi';
 import { mediaUrl } from '../api/company';
@@ -19,6 +20,7 @@ export default function ServicesPage() {
   const [pricing, setPricing] = useState(null); // { service, items }
   const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState('');
+  const navigate = useNavigate();
 
   const load = () => api.get('/admin/services').then(r => setServices(r.data || [])).catch(err => toast.error(errMsg(err)));
   useEffect(() => { load(); }, []);
@@ -41,7 +43,13 @@ export default function ServicesPage() {
     try { const res = await api.delete(`/admin/services/${s.id}`); toast.success(res.message); load(); } catch (err) { toast.error(errMsg(err)); }
   };
   const openPrices = async (s) => {
-    try { const res = await api.get(`/admin/services/${s.id}/prices`); setPricing({ ...res.data, items: res.data.items.map(i => ({ ...i, edit: i.price === null ? '' : String(i.price) })) }); } catch (err) { toast.error(errMsg(err)); }
+    try { const res = await api.get(`/admin/services/${s.id}/prices`); setPricing({ ...res.data, items: res.data.items.map(i => ({ ...i, edit: i.price === null ? '' : String(i.price), wasAvailable: i.isAvailable })) }); } catch (err) { toast.error(errMsg(err)); }
+  };
+  /** To the Items page, where items are added and renamed */
+  const toItems = async (query) => {
+    const changed = pricing.items.some(i => i.edit !== (i.price === null ? '' : String(i.price)) || i.isAvailable !== i.wasAvailable);
+    if (changed && !await ask({ title: 'Leave without saving?', text: 'The prices you changed here are not saved yet.', action: 'Leave', danger: true })) return;
+    navigate(`/catalogue?${query}`);
   };
   const savePrices = async () => {
     setSaving(true);
@@ -109,7 +117,10 @@ export default function ServicesPage() {
         <div className="fixed inset-0 z-40 bg-black/40 flex items-center justify-center p-4" onClick={() => setPricing(null)}>
           <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="p-5 border-b">
-              <h3 className="font-semibold text-gray-800">{named(pricing.service.name)}: prices</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold text-gray-800">{named(pricing.service.name)}: prices</h3>
+                <button type="button" onClick={() => toItems('new=1')} className="inline-flex items-center gap-1 px-3 py-1.5 border rounded-lg text-sm"><HiOutlinePlus className="w-4 h-4" />Add item</button>
+              </div>
               {pricing.items.some(i => !i.servicePricesOnly) && <p className="text-xs text-gray-500">Leave a price blank to use the store or catalogue price. Untick items this service doesn't offer.</p>}
               {pricing.items.some(i => i.servicePricesOnly) && <p className="text-xs text-gray-500">An item can't be billed until its price is set. A new price is for new invoices only. To offer an item with this service, enter its price.</p>}
               <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter items" className="mt-2 w-full border rounded-lg px-3 py-1.5 text-sm" />
@@ -124,6 +135,7 @@ export default function ServicesPage() {
                       <span className="flex-1">{named(i.name)}{i.isAvailable && i.edit === '' && <span className="ml-2 text-[11px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">Price not set</span>}{!i.isAvailable && <span className="ml-2 text-[11px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-500">Not offered</span>}</span>
                     </>
                   ) : <span className="flex-1">{named(i.name)}<span className="text-xs text-gray-400"> · {i.category || ''} · catalogue {rupee(i.basePrice)}</span></span>}
+                  <button type="button" onClick={() => toItems(`edit=${i.itemId}`)} title="Edit name and picture" aria-label={`Edit ${named(i.name)}`} className="p-2 text-gray-400 hover:text-secondary"><HiOutlinePencil className="w-4 h-4" /></button>
                   <input type="number" min="0" step="0.01" value={i.edit} placeholder={i.servicePricesOnly ? '—' : String(i.basePrice)} aria-label={`Price of ${named(i.name)}`} onChange={(e) => setPricing(p => ({ ...p, items: p.items.map(x => x.itemId === i.itemId ? { ...x, edit: e.target.value, ...(x.servicePricesOnly && e.target.value !== '' && { isAvailable: true }) } : x) }))} className="w-28 border rounded px-2 py-1 text-right" />
                 </div>
               ))}

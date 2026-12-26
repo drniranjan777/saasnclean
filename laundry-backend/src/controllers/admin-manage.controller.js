@@ -135,7 +135,8 @@ const arabicName = (v) => (v === undefined ? undefined : String(v ?? '').trim().
 const createItem = async (req, res, next) => {
   try {
     const { categoryId, subCategoryId, name, brand, description, imageUrl, icon, price, originalPrice, discountPercent, colors, sizes, isAddOn, isLimitedOffer } = req.body;
-    if (!categoryId || !name || !price) return sendError(res, 422, 'Category, name, and price are required');
+    const servicePricesOnly = req.body.servicePricesOnly === true; // its prices are set per service, under Services
+    if (!categoryId || !name || (!price && !servicePricesOnly)) return sendError(res, 422, 'Category, name, and price are required');
     if (!isIconValue(icon)) return sendError(res, 422, 'Icon must be a key from the icon library');
 
     const category = await Category.findByPk(categoryId);
@@ -144,7 +145,8 @@ const createItem = async (req, res, next) => {
     const item = await Item.create({
       categoryId, subCategoryId: subCategoryId || null, name, nameAr: arabicName(req.body.nameAr), brand, description, imageUrl: icons.pictureValue(imageUrl),
       icon: icon || null,
-      price: parseFloat(price),
+      price: servicePricesOnly ? 0 : parseFloat(price),
+      servicePricesOnly,
       originalPrice: originalPrice ? parseFloat(originalPrice) : null,
       discountPercent: parseInt(discountPercent) || 0,
       colors: colors || null,
@@ -166,8 +168,10 @@ const updateItem = async (req, res, next) => {
 
     const { name, brand, description, icon, price, originalPrice, discountPercent, colors, sizes, isAddOn, isLimitedOffer, isActive, subCategoryId } = req.body;
     if (!isIconValue(icon)) return sendError(res, 422, 'Icon must be a key from the icon library');
+    const categoryId = req.body.categoryId || item.categoryId;
+    if (categoryId !== item.categoryId && !await Category.findByPk(categoryId)) return sendError(res, 404, 'Category not found');
     await item.update({
-      name, nameAr: arabicName(req.body.nameAr), brand, description, imageUrl: icons.pictureFor(req.body, item), subCategoryId,
+      categoryId, name, nameAr: arabicName(req.body.nameAr), brand, description, imageUrl: icons.pictureFor(req.body, item), subCategoryId,
       icon: icon === undefined ? undefined : (icon || null), // left out = keep the current icon
 
       price: price ? parseFloat(price) : item.price,

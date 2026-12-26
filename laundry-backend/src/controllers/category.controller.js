@@ -35,7 +35,7 @@ const getCategories = async (req, res, next) => {
 
 /**
  * GET /api/v1/categories/:categoryId/items
- * Get items by category with optional sub-category filter and search
+ * Get items by category with optional sub-category filter and search; categoryId 'all': of every category
  */
 const getItems = async (req, res, next) => {
   try {
@@ -45,7 +45,8 @@ const getItems = async (req, res, next) => {
 
     const locationId = await resolveCatalogueLocationId(req);
     const staff = await isStaff(req);
-    const where = { categoryId, isActive: true, ...(!staff && { servicePricesOnly: false }) };
+    const all = categoryId === 'all';
+    const where = { ...(!all && { categoryId }), isActive: true, ...(!staff && { servicePricesOnly: false }) };
     if (subCategoryId) where.subCategoryId = subCategoryId;
     if (search) {
       where[Op.or] = [
@@ -64,6 +65,7 @@ const getItems = async (req, res, next) => {
     if (sort === 'price_high') order = [['price', 'DESC']];
     if (sort === 'rating') order = [['avgRating', 'DESC']];
     if (sort === 'discount') order = [['discountPercent', 'DESC']];
+    if (all && !sort) order = [[{ model: Category, as: 'category' }, 'sortOrder', 'ASC'], [{ model: Category, as: 'category' }, 'name', 'ASC'], ...order, ['name', 'ASC'], ['id', 'ASC']];
 
     const { rows, count } = await Item.findAndCountAll({
       where,
@@ -72,6 +74,7 @@ const getItems = async (req, res, next) => {
       offset,
       include: [
         { model: SubCategory, as: 'subCategory', attributes: ['id', 'name'] },
+        ...(all ? [{ model: Category, as: 'category', attributes: ['id', 'name', 'icon'], where: { isActive: true } }] : []),
       ],
     });
 
