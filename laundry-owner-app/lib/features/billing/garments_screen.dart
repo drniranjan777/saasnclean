@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/api.dart';
+import '../../core/api/connection.dart';
 import '../../core/router/routes.dart';
 import '../../core/session/session.dart';
 import '../../core/theme/app_theme.dart';
@@ -18,10 +19,14 @@ import 'garment_logic.dart';
 import 'garment_sheet.dart';
 
 final _boardProvider = FutureProvider.autoDispose
-    .family<Map<String, dynamic>, String>((ref, id) async => (await ref.watch(apiProvider).get('/admin/bookings/$id/garments')).map);
+    .family<Map<String, dynamic>, String>((ref, id) async {
+  reloadWhenBack(ref);
+  return (await ref.watch(apiProvider).get('/admin/bookings/$id/garments')).map;
+});
 
 final _invoiceProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, id) async {
   if (!can(ref.watch(roleProvider), Cap.billing)) return const {}; // the front desk's
+  reloadWhenBack(ref);
   return asMap((await ref.watch(apiProvider).get('/admin/bookings/$id/invoice')).map['invoice']);
 });
 

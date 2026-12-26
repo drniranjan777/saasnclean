@@ -1,7 +1,7 @@
 name: laundry_owner
 description: "NClean POS: store management app for the owner and branch staff"
 publish_to: 'none'
-version: 1.6.0+7
+version: 1.7.0+8
 
 environment:
   sdk: ^3.13.4
@@ -14,6 +14,8 @@ dependencies:
   dio: ^5.11.1
   flutter_secure_storage: ^11.2.0
   shared_preferences: ^2.5.6
+  # The folder of what is kept for working offline (core/api/offline_cache.dart)
+  path_provider: ^2.1.7
   # 9.x moved to the separate material_ui package, whose TextTheme doesn't match flutter/material's
   google_fonts: 8.2.1
   url_launcher: ^6.3.3

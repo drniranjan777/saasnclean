@@ -48,5 +48,9 @@ App id: `com.ncleanpos.owner` (it can never change once published).
 
 ## Good to know
 
+- Without internet: pages of the daily work show the last answers kept on the phone (`core/api/offline_cache.dart`, emptied
+  at sign-out), and bills are saved on the phone and sent when the server answers again (`features/pos/offline_bills.dart`).
+  Each keeps its `idempotencyKey`, so the server never makes two orders of one bill. An order gets the date and invoice
+  number of the moment it is sent. Everything else that changes something needs internet.
 - New orders ring and show a banner while the app is open. Alerts with the app closed need push messages (Firebase).
 - Invoices and tags open as a page in the phone's browser, to print or save as PDF from there.

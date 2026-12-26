@@ -57,7 +57,9 @@ class TellCustomer {
     if (!_allowed) return;
     final Order now;
     try {
-      now = fromDetail((await _api.get('/bookings/${before['id']}')).map);
+      final r = await _api.get('/bookings/${before['id']}');
+      if (r.saved) return;
+      now = fromDetail(r.map);
     } catch (_) {
       return; // the step itself is saved; WhatsApp is still on the order
     }

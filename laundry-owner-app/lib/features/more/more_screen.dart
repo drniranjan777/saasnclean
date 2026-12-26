@@ -14,6 +14,7 @@ import '../../core/utils/format.dart';
 import '../../core/widgets/kit.dart';
 import '../alerts/new_orders.dart';
 import '../pos/bill_controller.dart';
+import '../pos/offline_bills.dart';
 import '../pos/pos_sheets.dart';
 import '../shell/store_switch.dart';
 
@@ -67,6 +68,11 @@ class MoreScreen extends ConsumerWidget {
       final held = await tryPos(context, () => ref.read(billProvider.notifier).hold());
       if (!held && (!context.mounted || !await confirm(context, title: 'Sign out anyway?', message: 'The bill could not be put on hold. The last changes may be lost.', action: 'Sign out', danger: true))) return;
     }
+    final n = ref.read(offlineCountsProvider);
+    if (n.waiting + n.refused > 0 && (!context.mounted || !await confirm(context,
+        title: '${plural(n.waiting + n.refused, 'bill')} not sent yet', message: 'They stay on this phone, but become orders only after you sign in here again with the same account.', action: 'Sign out', danger: true))) {
+      return;
+    }
     await ref.read(sessionProvider.notifier).signOut();
   }
 
@@ -76,6 +82,7 @@ class MoreScreen extends ConsumerWidget {
     final role = user?.role;
     final t = context.text;
     final switches = ref.watch(canSwitchStoreProvider);
+    final offline = [for (final b in ref.watch(offlineBillsProvider)) if (b.state != OfflineState.sent) b];
     return Scaffold(
       appBar: AppBar(titleSpacing: 16, title: const Text('More')),
       body: PageList(padding: const EdgeInsets.fromLTRB(16, 8, 16, 100), children: [
@@ -144,6 +151,14 @@ class MoreScreen extends ConsumerWidget {
                 subtitle: 'Rings while the app is open',
                 value: ref.watch(newOrdersProvider.select((n) => n.sound)),
                 onChanged: (v) => ref.read(newOrdersProvider.notifier).setSound(v),
+              ),
+            if (can(role, Cap.ordersCreate))
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('Offline bills', style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+                subtitle: Text(offline.isEmpty ? 'Bills made without internet' : '${plural(offline.length, 'bill')} not sent yet', style: t.bodySmall?.copyWith(color: offline.isEmpty ? AppColors.muted : AppColors.red)),
+                trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.faint),
+                onTap: () => context.push(Routes.offlineBills),
               ),
             TextButton.icon(
               style: TextButton.styleFrom(foregroundColor: AppColors.red, minimumSize: const Size(double.infinity, 48)),

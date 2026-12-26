@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api.dart';
+import '../../core/api/connection.dart';
 import '../../core/session/store_scope.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/forms.dart';
@@ -48,6 +49,7 @@ class PagedController extends AsyncNotifier<Paged> {
   @override
   Future<Paged> build() {
     ref.watch(storeScopeProvider);
+    reloadWhenBack(ref);
     return _fetch(1);
   }
 

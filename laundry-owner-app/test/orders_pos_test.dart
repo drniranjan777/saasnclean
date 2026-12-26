@@ -18,6 +18,7 @@ import 'package:laundry_owner/features/orders/order_screen.dart';
 import 'package:laundry_owner/features/orders/orders_screen.dart';
 import 'package:laundry_owner/features/pos/bill_controller.dart';
 import 'package:laundry_owner/features/pos/bill_math.dart';
+import 'package:laundry_owner/features/pos/offline_bills.dart';
 import 'package:laundry_owner/features/pos/pos_screen.dart';
 import 'package:laundry_owner/features/shared/garment_picture.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -177,10 +178,10 @@ void main() {
     bill.add('s1', const [Garment(itemId: 'i1', name: 'Shirt', price: 40)]);
     bill.edit((b) => b.copyWith(name: 'A', phone: '9820045610'));
     await Future<void>.delayed(Duration.zero);
-    await expectLater(bill.save(const {}), throwsA(isA<PosFailure>()));
-    expect(c.read(billProvider).garments, hasLength(1)); // still there to try again
     final two = await Future.wait([bill.save(const {}).then((_) => 'saved'), bill.save(const {}).then((_) => 'saved', onError: (_) => 'refused')]);
-    expect(two, ['saved', 'refused']);
+    expect(two, ['saved', 'refused']); // on the phone: test/offline_test.dart
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    bill.sent(c.read(offlineBillsProvider).single);
     final orders = [for (final s in api.sent) if (s.$1.endsWith('create-order')) s.$2];
     expect(orders, hasLength(2));
     expect(orders[0]['idempotencyKey'], orders[1]['idempotencyKey']);
@@ -190,16 +191,18 @@ void main() {
   });
 
   test('a changed bill after a lost answer names the earlier try', () async {
-    final api = _FakeApi()..failOrders = 1;
+    final api = _FakeApi()..failOrders = 2;
     final c = await _container(api);
     final bill = c.read(billProvider.notifier);
     bill.add('s1', const [Garment(name: 'Shirt', price: 40)]);
-    await bill.save(const {}).then((_) {}, onError: (_) {});
+    await bill.save(const {});
+    await Future<void>.delayed(const Duration(milliseconds: 20)); // sent again at once: no answer either
+    await bill.reopen(c.read(offlineBillsProvider).single);
     bill.more(c.read(billProvider).garments.first);
     await bill.save(const {});
     final orders = [for (final s in api.sent) if (s.$1.endsWith('create-order')) s.$2];
-    expect(orders[1]['idempotencyKey'], isNot(orders[0]['idempotencyKey']));
-    expect(orders[1]['earlierKeys'], [orders[0]['idempotencyKey']]);
+    expect(orders[2]['idempotencyKey'], isNot(orders[0]['idempotencyKey']));
+    expect(orders[2]['earlierKeys'], [orders[0]['idempotencyKey']]);
   });
 
   test('an app order goes accept, assign, out for pickup, picked up, receive', () {

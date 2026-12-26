@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api.dart';
+import '../../core/api/connection.dart';
 import '../../core/session/session.dart';
 import '../../core/session/store_scope.dart';
 import '../../core/theme/app_theme.dart';
@@ -12,6 +13,7 @@ import '../../core/widgets/kit.dart';
 /// The reports this user can open: { groups: [{ key, title }], reports: [{ key, title, group, description, uses… }] }
 final reportListProvider = FutureProvider.autoDispose((ref) async {
   ref.watch(sessionProvider.select((s) => s.user?.id));
+  reloadWhenBack(ref);
   return (await ref.watch(apiProvider).get('/admin/reports')).map;
 });
 
@@ -19,6 +21,7 @@ typedef ReportQuery = ({String key, String from, String to, String group, String
 
 final reportProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, ReportQuery>((ref, q) async {
   ref.watch(storeScopeProvider);
+  reloadWhenBack(ref);
   final res = await ref.watch(apiProvider).get('/admin/reports/${Uri.encodeComponent(q.key)}', query: {'from': q.from, 'to': q.to, 'group': q.group, 'type': q.type});
   return res.map;
 });

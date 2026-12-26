@@ -12,6 +12,7 @@ class Routes {
   static const more = '/more';
 
   static const pos = '/pos';
+  static const offlineBills = '/offline-bills';
   static String order(String id) => '/order/$id';
   static String garments(String id) => '/garments/$id';
   static const tagLookup = '/tag';

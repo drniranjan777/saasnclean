@@ -39,7 +39,9 @@ class _CollectSheetState extends ConsumerState<CollectSheet> {
   /// The order as it is now: maybe someone else took the payment or handed it over
   Future<Order?> _reload() async {
     try {
-      final now = fromDetail((await ref.read(apiProvider).get('/bookings/${o['id']}')).map);
+      final r = await ref.read(apiProvider).get('/bookings/${o['id']}');
+      if (r.saved) return null; // an old copy says nothing about the payment
+      final now = fromDetail(r.map);
       final due = balanceDue(now);
       // A different amount due means a payment did land: the next one is a new payment
       if (toPaise(due) != toPaise(_due)) _requestId = newRequestKey();

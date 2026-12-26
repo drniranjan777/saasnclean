@@ -5,13 +5,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/env.dart';
 import '../utils/format.dart';
+import 'connection.dart';
+import 'offline_cache.dart';
 import 'token_storage.dart';
 
 /// The server's `{ success, message, data }` envelope.
 class ApiResult {
-  const ApiResult(this.data, this.message);
+  const ApiResult(this.data, this.message, {this.saved = false});
   final dynamic data;
   final String message;
+  final bool saved; // the copy on the phone: the server didn't answer
 
   Map<String, dynamic> get map => asMap(data);
   List<Map<String, dynamic>> get list => asList(data);
@@ -19,14 +22,14 @@ class ApiResult {
 
 /// A failure with a message that can be shown to the user as is.
 class ApiException implements Exception {
-  ApiException(this.message, {this.status, this.code, this.details = const {}});
+  ApiException(this.message, {this.status, this.code, this.details = const {}, bool gateway = false}) : noAnswer = status == null || gateway;
 
   final String message;
   final int? status; // null: no answer from the server
   final String? code; // machine code in errors: [{ code }], e.g. DRAFT_OPEN
   final Map<String, dynamic> details; // that error's other fields
 
-  bool get noAnswer => status == null;
+  final bool noAnswer; // no internet, or the store's server is down: nobody said yes or no
 
   factory ApiException.from(Object error) {
     if (error is ApiException) return error;
@@ -45,11 +48,15 @@ class ApiException implements Exception {
           details: coded ?? const {},
         );
       }
-      if (status == null) return ApiException("Can't reach the server. Check your internet connection and try again.");
+      // 502-504 without a message of ours come from in front of the server, which is down
+      if (status == null || (status >= 502 && status <= 504)) return ApiException.unreachable(status);
       return ApiException('Something went wrong. Please try again.', status: status);
     }
     return ApiException('Something went wrong. Please try again.', status: 0);
   }
+
+  factory ApiException.unreachable([int? status]) =>
+      ApiException("Can't reach the server. Check your internet connection and try again.", status: status, gateway: true);
 
   @override
   String toString() => message;
@@ -81,6 +88,8 @@ final apiProvider = Provider<Api>((ref) => Api(
       store: ref.watch(activeStoreProvider),
       onEnded: (why) => ref.read(sessionEndedProvider).add(why),
       onLocked: () => ref.read(subscriptionEndedProvider).add(null),
+      cache: ref.watch(offlineCacheProvider),
+      link: ref.watch(connectionProvider.notifier),
     ));
 
 // Answers given when the account may no longer use the app at all (anything else with 403 is one refused step)
@@ -88,8 +97,9 @@ final _ended = RegExp('account has been blocked|not linked to a location|locatio
 
 /// Small typed front of dio for the store API. Every call returns the envelope or throws [ApiException].
 class Api {
-  Api({required TokenStorage tokens, required ActiveStore store, required void Function(String) onEnded, void Function()? onLocked, Dio? dio})
-      : dio = dio ??
+  Api({required TokenStorage tokens, required ActiveStore store, required void Function(String) onEnded, void Function()? onLocked, this.cache, this.link, Dio? dio})
+      : _store = store,
+        dio = dio ??
             Dio(BaseOptions(
               baseUrl: Server.apiBaseUrl,
               connectTimeout: const Duration(seconds: 15),
@@ -100,8 +110,38 @@ class Api {
   }
 
   final Dio dio;
+  final ActiveStore _store;
+  final OfflineCache? cache;
+  final Connection? link;
 
-  Future<ApiResult> get(String path, {Map<String, dynamic>? query, String? storeId}) => _send('GET', path, query: query, storeId: storeId);
+  /// How long to wait before showing the copy on the phone, and when the last request already had no answer
+  static const patience = Duration(seconds: 12), offlinePatience = Duration(seconds: 3);
+
+  /// Without an answer, what was kept of the last one ([ApiResult.saved]), for the pages of the daily work
+  Future<ApiResult> get(String path, {Map<String, dynamic>? query, String? storeId}) async {
+    final c = cache;
+    if (c == null || !OfflineCache.keeps(path, query)) return _send('GET', path, query: query, storeId: storeId);
+    final key = OfflineCache.keyOf(Server.apiBaseUrl, storeId ?? _store.id, path, query), asked = c.epoch;
+    final live = _send('GET', path, query: query, storeId: storeId).then((r) {
+      c.put(key, r.data, asked);
+      return r;
+    });
+    Future<ApiResult?> kept() async => switch (await c.get(key)) { final k? when asked == c.epoch => ApiResult(k.data, '', saved: true), _ => null };
+    try {
+      return await live.timeout(link?.offline ?? false ? offlinePatience : patience);
+    } on TimeoutException {
+      final k = await kept();
+      if (k == null) return live;
+      live.ignore();
+      link?.heard(false);
+      return k;
+    } on ApiException catch (e) {
+      final k = e.noAnswer ? await kept() : null;
+      if (k == null) rethrow;
+      return k;
+    }
+  }
+
   Future<ApiResult> post(String path, [Object? body, String? storeId]) => _send('POST', path, body: body, storeId: storeId);
   Future<ApiResult> put(String path, [Object? body, String? storeId]) => _send('PUT', path, body: body, storeId: storeId);
   Future<ApiResult> patch(String path, [Object? body]) => _send('PATCH', path, body: body);
@@ -114,10 +154,15 @@ class Api {
       final q = query == null ? null : ({...query}..removeWhere((_, v) => v == null || v == ''));
       final res = await dio.request<dynamic>(path,
           data: body, queryParameters: q, options: Options(method: method, extra: {'storeId': ?storeId}));
+      // A Wi-Fi sign-in page answers in place of the server
+      if (res.data case final String s when s.trimLeft().startsWith('<')) throw ApiException.unreachable();
+      link?.heard(true);
       final m = asMap(res.data);
       return ApiResult(m['data'], str(m['message']));
     } catch (e) {
-      throw ApiException.from(e);
+      final x = ApiException.from(e);
+      if (e is DioException || x.noAnswer) link?.heard(!x.noAnswer);
+      throw x;
     }
   }
 }

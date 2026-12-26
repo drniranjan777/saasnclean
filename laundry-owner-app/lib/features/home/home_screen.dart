@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/api.dart';
+import '../../core/api/connection.dart';
 import '../../core/router/routes.dart';
 import '../../core/session/session.dart';
 import '../../core/session/store_scope.dart';
@@ -22,6 +23,7 @@ import '../subscription/subscription_screen.dart';
 FutureProvider<Map<String, dynamic>> _figures(String path) => FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
       ref.watch(storeScopeProvider);
       ref.watch(ordersVersionProvider);
+      reloadWhenBack(ref);
       return (await ref.watch(apiProvider).get(path)).map;
     });
 

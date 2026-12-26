@@ -1,12 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api.dart';
+import '../api/connection.dart';
 import '../utils/format.dart';
 import 'session.dart';
 
 /// The stores the user may see (the owner: all; branch staff: theirs)
 final storesProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
   if (ref.watch(sessionProvider.select((s) => s.user?.id)) == null) return const [];
+  reloadWhenBack(ref);
   return (await ref.watch(apiProvider).get('/admin/locations')).list;
 });
 

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api.dart';
+import '../../core/api/connection.dart';
 import '../../core/session/session.dart';
 import '../../core/session/store_scope.dart';
 import '../../core/utils/format.dart';
@@ -11,22 +12,34 @@ import '../orders/order_data.dart';
 import '../orders/order_logic.dart' show newRequestKey;
 import '../shared/printing.dart';
 import 'bill_math.dart';
+import 'offline_bills.dart';
 
 /// Prices, services, GST and round-off of a store
 final posConfigProvider = FutureProvider.autoDispose
-    .family<Map<String, dynamic>, String>((ref, storeId) async => (await ref.watch(apiProvider).get('/admin/pos/config', query: {'locationId': storeId}, storeId: storeId)).map);
+    .family<Map<String, dynamic>, String>((ref, storeId) {
+  reloadWhenBack(ref);
+  return loadPosConfig(ref.watch(apiProvider), storeId);
+});
+
+Future<Map<String, dynamic>> loadPosConfig(Api api, String storeId) async => (await api.get('/admin/pos/config', query: {'locationId': storeId}, storeId: storeId)).map;
+
+typedef PosCatalogue = ({List<Map<String, dynamic>> categories, List<Map<String, dynamic>> items});
 
 /// The store's categories and items, in the catalogue's order. Fails when any of them can't be loaded: a missing
 /// category at the counter would look like items that don't exist.
-final posCatalogueProvider = FutureProvider.autoDispose.family<({List<Map<String, dynamic>> categories, List<Map<String, dynamic>> items}), String>((ref, storeId) async {
-  final api = ref.watch(apiProvider);
+final posCatalogueProvider = FutureProvider.autoDispose.family<PosCatalogue, String>((ref, storeId) {
+  reloadWhenBack(ref);
+  return loadPosCatalogue(ref.watch(apiProvider), storeId);
+});
+
+Future<PosCatalogue> loadPosCatalogue(Api api, String storeId) async {
   final categories = (await api.get('/categories', storeId: storeId)).list;
   final lists = await Future.wait(categories.map((c) async {
     final d = (await api.get('/categories/${c['id']}/items', query: {'limit': 1000, 'locationId': storeId}, storeId: storeId)).map;
     return [for (final i in asList(d['items'])) {...i, 'categoryId': c['id'], 'categoryName': c['name']}];
   }));
   return (categories: [for (final (n, c) in categories.indexed) if (lists[n].isNotEmpty) c], items: lists.expand((l) => l).toList());
-});
+}
 
 /// Bills on hold, and ones open on another screen
 final heldBillsProvider = FutureProvider.autoDispose
@@ -71,6 +84,7 @@ class BillController extends Notifier<Bill> {
   ({int no, Future<Draft> draft})? _reserving;
   ({int no, String signature, String key})? _try; // the last order sent
   List<({int no, String key})> _unsure = []; // tries without an answer: any of them may have been saved
+  String? _opened; // the offline bill on screen (offline_bills.dart); it stays on the phone until this one is saved
   int _nextKey = 1;
 
   Api get _api => ref.read(apiProvider);
@@ -81,6 +95,7 @@ class BillController extends Notifier<Bill> {
     ref.onDispose(() => _timer?.cancel());
     _keeping = _kept = _reserving = _try = null;
     _unsure = [];
+    _opened = null;
     return const Bill();
   }
 
@@ -138,14 +153,20 @@ class BillController extends Notifier<Bill> {
       });
 
   Bill _fresh({Map<String, dynamic>? saved}) => Bill(no: state.no + 1, saved: saved, busy: state.busy);
-  void _reset({Map<String, dynamic>? saved}) {
+  /// [done]: the server or the phone has the bill now; else one opened from the phone goes back there
+  void _reset({Map<String, dynamic>? saved, bool done = true}) {
+    if (_opened case final id?) {
+      final bills = ref.read(offlineBillsProvider.notifier);
+      done ? bills.remove(id) : bills.giveBack(id);
+      _opened = null;
+    }
     _timer?.cancel();
     _kept = null;
     state = _fresh(saved: saved);
   }
 
   void newBill() {
-    if (state.busy.isEmpty) _reset();
+    if (state.busy.isEmpty) _reset(done: state.isEmpty);
   }
 
   void dismissNotice() => state = state.copyWith(notice: () => null);
@@ -247,6 +268,8 @@ class BillController extends Notifier<Bill> {
     } catch (e) {
       final x = ApiException.from(e);
       if (ref.mounted && _elsewhere(x)) throw PosFailure(state.notice!.message, code: x.code);
+      if (x.noAnswer && name == 'hold') throw const PosFailure('Putting a bill on hold needs internet. You can save the bill instead: it stays on this phone and is sent later.');
+      if (x.noAnswer && name == 'tags') throw const PosFailure('Printing tags needs internet. Save the bill now and print the tags when it has been sent.');
       throw PosFailure(x.message, code: x.code);
     } finally {
       if (ref.mounted) {
@@ -287,7 +310,7 @@ class BillController extends Notifier<Bill> {
   Future<void> discard() => _run('clear', () async {
         await _settle();
         if (state.draft case final d? when !state.closed) _release(d, state.storeId);
-        _reset();
+        _reset(done: state.notice?.orderId != null);
       });
 
   /// Open a held bill; one with garments on screen goes on hold first. Fails with DRAFT_OPEN when it is on another
@@ -299,6 +322,7 @@ class BillController extends Notifier<Bill> {
         }
         try {
           final d = asMap((await _api.post('/admin/pos/drafts/$id/resume', {'takeOver': takeOver}, storeId)).map['draft']);
+          if (_opened != null) _reset(done: false); // one that was closed
           final b = billFromDraft(d, pictures: pictures);
           _nextKey = b.garments.length + 1;
           state = b.copyWith(no: state.no + 1, storeId: () => storeId, busy: 'resume');
@@ -327,18 +351,50 @@ class BillController extends Notifier<Bill> {
         });
       });
 
-  /// Save the order. Trying again after a lost answer is safe: the server is given the same key.
+  /// Take a bill of the phone back on screen, to change it and save it again. The server is told its first key too, so
+  /// if that one did become an order, there is no second.
+  Future<void> reopen(OfflineBill o, {Map<String, String?> pictures = const {}}) => _run('resume', () async {
+        if (!state.isEmpty && !state.closed) throw const PosFailure('There is a bill on the New bill screen. Save it or put it on hold first.');
+        await ref.read(offlineBillsProvider.notifier).opened(o.id);
+        _reset(done: false);
+        _opened = o.id;
+        final has = o.draft.isNotEmpty && o.code != 'DRAFT_TAKEN';
+        final b = billFromDraft({'bill': o.bill, if (has) ...o.draft}, pictures: pictures);
+        _nextKey = b.garments.length + 1;
+        state = b.copyWith(no: state.no + 1, storeId: () => o.storeId, busy: 'resume', draft: has ? null : () => null);
+        _unsure = [for (final k in {...o.earlier, o.id}) (no: state.no, key: k)];
+      });
+
+  /// The offline bill shown as saved has been sent: show the order it became
+  void sent(OfflineBill o) {
+    if (state.saved?['offline'] == o.id) state = state.copyWith(saved: () => {...o.result, 'storeId': o.storeId, if (o.note.isNotEmpty) 'tagNote': o.note});
+  }
+
+  /// Save the order. Without an answer from the server it is saved on the phone and sent later under the same key, so
+  /// it is never made twice, also when the answer was lost and the server did save it.
   Future<void> save(Map<String, dynamic> config) => _run('save', () async {
-        if (_reserving case final r?) await r.draft.then<void>((_) {}, onError: (_) {}).timeout(const Duration(seconds: 4), onTimeout: () {});
-        await _settle();
+        final offline = ref.read(connectionProvider).offline;
+        if (_reserving case final r? when !offline) await r.draft.then<void>((_) {}, onError: (_) {}).timeout(const Duration(seconds: 4), onTimeout: () {});
+        offline ? _timer?.cancel() : await _settle();
         final b = state;
-        final body = orderPayload(b, billTotals(b, config));
+        final totals = billTotals(b, config);
+        final body = orderPayload(b, totals);
         final signature = jsonEncode(body);
         if (_try?.signature != signature || _try?.no != b.no) _try = (no: b.no, signature: signature, key: newRequestKey());
         final key = _try!.key;
         // A changed bill is another order, unless the try before the change was saved after all: the server looks for it
         _unsure = [for (final u in _unsure) if (u.no == b.no) u];
         final earlier = [for (final u in _unsure) if (u.key != key) u.key];
+        Future<void> keep() async {
+          final bills = ref.read(offlineBillsProvider.notifier);
+          final o = await bills.keep(b, instead: _opened, order: body, total: totals.total, key: key, earlier: earlier);
+          _try = null;
+          _reset(saved: {'offline': o.id});
+          bills.send(); // the internet may be back already
+        }
+
+        if (offline) return keep();
+        if (_opened case final id?) await ref.read(offlineBillsProvider.notifier).alsoAs(id, key);
         final ApiResult r;
         try {
           r = await _api.post('/admin/pos/create-order', {
@@ -346,13 +402,10 @@ class BillController extends Notifier<Bill> {
             if (b.draft case final d?) ...{'draftId': d.id, 'draftHolder': d.holder},
             'idempotencyKey': key,
             if (earlier.isNotEmpty) 'earlierKeys': earlier,
-          }, b.storeId);
+          }, b.storeId).timeout(const Duration(seconds: 20), onTimeout: () => throw ApiException.unreachable());
         } catch (e) {
           final x = ApiException.from(e);
-          if (x.noAnswer) {
-            if (!_unsure.any((u) => u.key == key)) _unsure.add((no: b.no, key: key));
-            throw const PosFailure('No answer from the server. Check the connection and press Save bill again: the bill is never saved twice.');
-          }
+          if (x.noAnswer) return keep();
           if (x.code == 'DRAFT_GONE') {
             final d = await _renew();
             throw PosFailure('The order number was no longer free, so this bill is now #${d.orderNumber}. Press Save bill again.');

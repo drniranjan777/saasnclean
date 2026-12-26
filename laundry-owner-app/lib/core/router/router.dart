@@ -24,6 +24,7 @@ import '../../features/orders/history_screen.dart';
 import '../../features/orders/order_screen.dart';
 import '../../features/orders/orders_screen.dart';
 import '../../features/partners/partners_screen.dart';
+import '../../features/pos/offline_bills_screen.dart';
 import '../../features/pos/pos_screen.dart';
 import '../../features/receiving/receiving_screen.dart';
 import '../../features/receiving/receiving_sheet_screen.dart';
@@ -94,6 +95,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       page(Routes.tagLookup, Cap.ordersView, (_) => const TagLookupScreen()),
       page(Routes.history, Cap.ordersView, (s) => HistoryScreen(initial: s.uri.queryParameters)),
       page(Routes.pos, Cap.ordersCreate, (_) => const PosScreen()),
+      page(Routes.offlineBills, Cap.ordersCreate, (_) => const OfflineBillsScreen()),
       page('/receiving-sheet/:id', Cap.receiving, (s) => ReceivingSheetScreen(id: s.pathParameters['id']!)),
       page('/customer/:id', Cap.customersManage, (s) => CustomerScreen(id: s.pathParameters['id']!)),
       page(Routes.invoices, Cap.invoicesView, (_) => const InvoicesScreen()),

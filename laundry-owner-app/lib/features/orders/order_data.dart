@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api.dart';
+import '../../core/api/connection.dart';
 import '../../core/session/store_scope.dart';
 import '../../core/utils/format.dart';
 import '../alerts/new_orders.dart';
@@ -26,6 +27,7 @@ void ordersChanged(WidgetRef ref) {
 /// Load again when an order changes, and every [every] while the app is in view
 void _live(Ref ref, [Duration? every]) {
   ref.listen(ordersVersionProvider, (_, _) => ref.invalidateSelf());
+  reloadWhenBack(ref);
   if (every == null) return;
   final t = Timer.periodic(every, (_) {
     final life = WidgetsBinding.instance.lifecycleState;
@@ -89,6 +91,7 @@ final orderProvider = FutureProvider.autoDispose.family<Order, String>((ref, id)
 
 /// The delivery partners who can take an order now
 final activePartnersProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  reloadWhenBack(ref);
   ref.watch(storeScopeProvider);
   return (await ref.watch(apiProvider).get('/admin/delivery-boys')).list.where((d) => d['isActive'] == true).toList();
 });

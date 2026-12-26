@@ -14,6 +14,7 @@ import '../shared/garment_picture.dart';
 import '../shared/printing.dart';
 import 'bill_controller.dart';
 import 'bill_math.dart';
+import 'offline_bills.dart';
 import 'pos_sheets.dart';
 
 
@@ -69,6 +70,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     final catalogue = ref.watch(posCatalogueProvider(storeId));
     final held = (ref.watch(heldBillsProvider(storeId)).value ?? const []).where((r) => r['id'] != b.draft?.id).length;
     final saved = b.saved;
+    if (saved?['offline'] case final String id) return _SavedOffline(id, onNew: () { _bill.newBill(); setState(() => _review = false); });
     if (saved != null) return _Saved(saved, onNew: () { _bill.newBill(); setState(() => _review = false); });
 
     final error = config.hasValue ? catalogue.error : config.error;
@@ -664,6 +666,46 @@ class _PayTile extends StatelessWidget {
 }
 
 // ---- Step 3: saved ----
+/// Without internet: it is on the phone, and turns into the usual page once it has been sent
+class _SavedOffline extends ConsumerWidget {
+  const _SavedOffline(this.id, {required this.onNew});
+  final String id;
+  final VoidCallback onNew;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final o = ref.watch(offlineBillsProvider.select((l) => l.where((b) => b.id == id).firstOrNull));
+    if (o?.state == OfflineState.sent) Future.microtask(() => ref.read(billProvider.notifier).sent(o!));
+    final t = context.text;
+    final number = str(o?.draft['orderNumber']);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Bill saved on this phone'), automaticallyImplyLeading: false, leading: IconButton(tooltip: 'Close', onPressed: () { onNew(); context.canPop() ? context.pop() : context.go(Routes.home); }, icon: const Icon(Icons.close_rounded))),
+      body: PageList(children: [
+        if (o != null)
+          AppCard(
+            padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
+            child: Column(children: [
+              const CircleAvatar(radius: 38, backgroundColor: AppColors.accent, child: Icon(Icons.cloud_off_rounded, color: Colors.white, size: 40)),
+              const SizedBox(height: 16),
+              Text(rupees(fromPaise(o.total)), style: t.displaySmall?.copyWith(fontWeight: FontWeight.w800, color: AppColors.navy)),
+              const SizedBox(height: 4),
+              Pill(o.order['paymentStatus'] == 'paid' ? 'Paid · ${str(o.order['paymentMethodDetail'])}' : 'Pay later', tone: o.order['paymentStatus'] == 'paid' ? Tone.green : Tone.amber),
+              const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Divider()),
+              KeyValue('Bill', number.isEmpty ? o.title : '#$number', bold: true),
+              KeyValue('Customer', str(o.order['customerName'])),
+              KeyValue('Garments', '${o.count}'),
+            ]),
+          ),
+        if (o?.state == OfflineState.refused)
+          Banner2(o!.problem, tone: Tone.red, icon: Icons.error_outline_rounded, action: 'Open offline bills', onAction: () { onNew(); context.pushReplacement(Routes.offlineBills); })
+        else
+          Banner2('No internet. The bill is safe on this phone and is sent by itself when the internet is back.${number.isEmpty ? ' It gets its order number then.' : ''} Tags and the invoice can be printed after that. ${number.isEmpty ? 'Until then, keep the clothes together with a note “${o?.title ?? ''}”.' : ''}'.trim(), icon: Icons.cloud_off_rounded),
+        FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: AppColors.accent, minimumSize: const Size(0, 54)), onPressed: onNew, icon: const Icon(Icons.add_rounded), label: const Text('Next bill')),
+      ]),
+    );
+  }
+}
+
 class _Saved extends ConsumerWidget {
   const _Saved(this.saved, {required this.onNew});
   final Map<String, dynamic> saved;

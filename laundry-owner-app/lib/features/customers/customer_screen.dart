@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/api.dart';
+import '../../core/api/connection.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
@@ -13,7 +14,10 @@ import '../shared/paged.dart';
 import '../shared/status.dart';
 import '../orders/tell_customer.dart';
 
-final customerProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, id) async => (await ref.watch(apiProvider).get('/admin/users/$id')).map);
+final customerProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, id) async {
+  reloadWhenBack(ref);
+  return (await ref.watch(apiProvider).get('/admin/users/$id')).map;
+});
 
 /// One customer: contact, figures, latest orders, addresses, and blocking (owner only).
 class CustomerScreen extends ConsumerWidget {

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api.dart';
+import '../api/offline_cache.dart';
 import '../api/token_storage.dart';
 import '../config/env.dart';
 import '../utils/format.dart';
@@ -78,6 +79,7 @@ class SessionController extends Notifier<Session> {
       if (savedCompany(prefs)?.code != company.code) await prefs.remove(storePickKey);
       await saveCompany(prefs, company);
     }
+    await ref.read(offlineCacheProvider)?.clear();
     await prefs.setString(_key, jsonEncode(user.json));
     await prefs.remove('owner_locked'); // said of the store signed in to before
     _lastCheck = DateTime.now();
@@ -113,6 +115,7 @@ class SessionController extends Notifier<Session> {
     state = Session(notice: why);
     await ref.read(tokenStorageProvider).clear();
     await ref.read(prefsProvider).remove(_key);
+    await ref.read(offlineCacheProvider)?.clear(); // the next person must not see it
   }
 }
 
